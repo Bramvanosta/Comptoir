@@ -481,7 +481,7 @@ fn cpt_16_20_ac5_the_bindings_carry_the_deletion_of_a_channel_and_of_an_applianc
         "export type NamedProduct = {\n\tkind: ProductKind,\n\tid: string,\n\tname: string,\n};",
         "export type RecipesUsingTheAppliance = {\n\trecipes: Named[],\n\trecipesShown: string,\n\tsaid: string,\n};",
         "\"channel\" | ",
-        "\"appliance\";",
+        "\"appliance\" | ",
     ] {
         assert!(
             bindings.contains(carried),
@@ -639,7 +639,64 @@ fn cpt_29_17_ac5_the_bindings_carry_an_invoice_recorded_and_its_refusals() {
         "export type ShownPriceSource = {\n\tinvoiceId: string,\n\ttitle: string,\n\tdetail: string,\n\trecordedBy: string | null,\n\trecordedWhen: string | null,\n};",
         "\tdrawnShown: number,\n\tsource: ShownPriceSource | null,\n};",
         "daysOld: number; sinceShown: string })",
-        "\"invoice\" | \"other\";",
+        "\"invoice\" | ",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}
+
+/// CPT-27.21 AC5: the bindings carry the commands of the forecast, its sales and its calendar,
+/// each with its arguments and its answer typed, and every refusal of the forecast as a member of
+/// the typed error.
+#[test]
+fn cpt_27_21_ac5_the_bindings_carry_the_forecast_its_sales_its_calendar_and_their_refusals() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "readForecast: (options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE(\"read_forecast\", undefined, options))",
+        "startForecast: (firstMonth: string | null, options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE(\"start_forecast\", { firstMonth }, options))",
+        "changeForecast: (change: ForecastChangeGiven, options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE(\"change_forecast\", { change }, options))",
+        "listForecastSales: (options?: InvokeOptions) => typedError<ShownForecastSales, ErrorDto>(__TAURI_INVOKE(\"list_forecast_sales\", undefined, options))",
+        "readForecastSale: (id: string, options?: InvokeOptions) => typedError<ShownForecastSale, ErrorDto>(__TAURI_INVOKE(\"read_forecast_sale\", { id }, options))",
+        "addForecastSale: (addition: ForecastSaleAddition, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE(\"add_forecast_sale\", { addition }, options))",
+        "changeForecastSale: (id: string, change: ForecastSaleChange, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE(\"change_forecast_sale\", { id, change }, options))",
+        "switchForecastMarket: (id: string, to: MarketForecastKey, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE(\"switch_forecast_market\", { id, to }, options))",
+        "deleteForecastSale: (id: string, options?: InvokeOptions) => typedError<ShownForecastSales, ErrorDto>(__TAURI_INVOKE(\"delete_forecast_sale\", { id }, options))",
+        "readCalendar: (options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE(\"read_calendar\", undefined, options))",
+        "changeCalendarMonth: (month: string, change: CalendarMonthChange, options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE(\"change_calendar_month\", { month, change }, options))",
+        "{ kind: \"forecast_already_started\"; message: string }",
+        "{ kind: \"no_forecast\"; message: string }",
+        "{ kind: \"invalid_rate\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_amount\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_change\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_days\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_vat_rate\"; message: string; data: RefusedField }",
+        "{ kind: \"month_not_in_the_year\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_helper\"; message: string; data: RefusedField }",
+        "{ kind: \"shares_not_whole\"; message: string; data: RefusedField }",
+        "{ kind: \"product_listed_twice\"; message: string; data: RefusedField }",
+        "{ kind: \"name_taken\"; message: string; data: RefusedField }",
+        "{ kind: \"product_not_on_the_channel\"; message: string; data: RefusedField }",
+        "{ kind: \"unknown_formula\"; message: string; data: RefusedField }",
+        "{ kind: \"unknown_sale\"; message: string }",
+        "{ kind: \"not_a_market\"; message: string }",
+        "{ kind: \"no_last_year_spread\"; message: string }",
+        "export type ShownForecast = {\n\tstate: \"not_started\",\n} & ForecastNotStarted | {\n\tstate: \"started\",\n} & ForecastStarted;",
+        "export type ShownForecastSales = {\n\ttoolbarSubtitle: string,\n\tsales: ListedForecastSale[],\n};",
+        "export type ShownCalendar = {\n\tmonths: CalendarMonth[],\n\tdaysSaid: string,\n\tclosedSaid: string,\n};",
+        "export type CalendarMonthChange = {\n\tdays: string,\n\tseason: SeasonKey | null,\n};",
+        "export type MarketForecastKey = \"product_by_product\" | \"one_amount\";",
+        "export type ForecastInTheSidebar = {\n\tsalesShown: string,\n};",
+        "\tforecast: ForecastInTheSidebar | null,\n};",
+        "\"forecast\" | ",
+        "\"forecastSale\" | \"other\";",
+        "\"forecast_sale\";",
     ] {
         assert!(
             bindings.contains(carried),

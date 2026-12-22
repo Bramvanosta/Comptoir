@@ -254,6 +254,10 @@ pub enum JournalSaid {
     Request,
     /// An invoice, recorded or put back to review (CPT-29.17), named by its number.
     Invoice,
+    /// The forecast, started or changed (CPT-27.21), named by nothing: a station keeps one.
+    Forecast,
+    /// A sale of the forecast, named by its name (CPT-27.21).
+    ForecastSale,
     Other,
 }
 

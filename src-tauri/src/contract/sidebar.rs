@@ -4,10 +4,11 @@
 use serde::Serialize;
 use specta::Type;
 
+use super::forecast::ForecastInTheSidebar;
 use super::recipe_list::CategoryChip;
 
-/// The name of the venue, `null` while it has none, and the sub-entries of Recettes, of Achats and
-/// of Rentabilité with their counts written, read together.
+/// The name of the venue, `null` while it has none, and the sub-entries of Recettes, of Achats, of
+/// Rentabilité and of Prévisionnel with their counts written, read together.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Sidebar {
@@ -16,6 +17,8 @@ pub struct Sidebar {
     pub purchasing: PurchasingInTheSidebar,
     pub profitability: ProfitabilityInTheSidebar,
     pub activity: ActivityInTheSidebar,
+    /// Under Prévisionnel, its entries once the forecast is started: `null` before.
+    pub forecast: Option<ForecastInTheSidebar>,
 }
 
 /// Under Recettes: "À regarder" with the number of the recipes to look at on the channel the

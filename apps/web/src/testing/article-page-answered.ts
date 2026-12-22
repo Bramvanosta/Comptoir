@@ -42,6 +42,7 @@ export function answerTheSidebarOfPurchasing(
       purchasing,
       profitability: { channelsShown: "0", appliancesShown: "0" },
       activity: { requestsShown: "0" },
+      forecast: null,
     },
   });
 }

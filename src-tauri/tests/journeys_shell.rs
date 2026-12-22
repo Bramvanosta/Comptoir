@@ -31,6 +31,10 @@ use comptoir_lib::commands::{
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
 use comptoir_lib::commands::{
+    change_calendar_month_inner, list_forecast_sales_inner, read_calendar_inner,
+    read_forecast_inner, read_forecast_sale_inner, start_forecast_inner,
+};
+use comptoir_lib::commands::{
     change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
     discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner, read_invoice_inner,
     read_invoice_line_change_inner, read_invoice_preview_inner, record_invoice_inner,
@@ -3606,4 +3610,157 @@ async fn cpt_29_15_ac5_the_commands_of_the_spending_asked_over_the_loopback_answ
     assert_eq!(not_a_month.status, 422);
     assert_eq!(not_a_month.json()["kind"], json!("invalid_input"));
     assert_eq!(not_a_month.json()["data"]["field"], json!("month"));
+}
+
+/// The forecast as its operations read it on the shell's own states, as JSON: `$body` with
+/// `$ports`.
+macro_rules! on_the_forecast {
+    ($shell:expr, |$ports:ident| $body:expr) => {
+        comptoir_lib::forecast_ports!(
+            $shell.purchasing,
+            $shell.recipes,
+            $shell.venue,
+            $shell.forecast,
+            |$ports| $body
+        )
+    };
+}
+
+/// CPT-27.21 AC5: each command of the forecast, its sales and its calendar asked over the
+/// loopback answers as its operation does, on the example data with its forecast: a read as the
+/// operation reads, a write as the read after it, a refusal with the kind, the message and the
+/// field of the operation's.
+#[tokio::test]
+async fn cpt_27_21_ac5_each_command_of_the_forecast_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+    let salon = comptoir_example_data::forecast_id::sale(1);
+    let market = comptoir_example_data::forecast_id::sale(2);
+    let gouters = comptoir_example_data::forecast_id::sale(4);
+
+    let forecast = invoke(address, "read_forecast", &json!({})).await;
+    let forecast_read = on_the_forecast!(shell, |ports| as_json(read_forecast_inner(&ports).await));
+    let started_again = invoke(address, "start_forecast", &json!({ "firstMonth": null })).await;
+    let started_again_by_the_operation = on_the_forecast!(shell, |ports| as_json(
+        start_forecast_inner(&ports, None).await
+    ));
+    let changed = invoke(
+        address,
+        "change_forecast",
+        &json!({ "change": { "contributionRate": "14" } }),
+    )
+    .await;
+    let changed_read = on_the_forecast!(shell, |ports| as_json(read_forecast_inner(&ports).await));
+    let listed = invoke(address, "list_forecast_sales", &json!({})).await;
+    let listed_read = on_the_forecast!(shell, |ports| as_json(
+        list_forecast_sales_inner(&ports).await
+    ));
+    let the_salon = invoke(address, "read_forecast_sale", &json!({ "id": salon })).await;
+    let the_salon_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_sale_inner(&ports, salon).await
+    ));
+    let added = invoke(
+        address,
+        "add_forecast_sale",
+        &json!({ "addition": {
+            "name": "Traiteur exemple",
+            "channelId": comptoir_example_data::channel_id::SALON_DE_THE,
+            "way": {
+                "kind": "amount_over_the_year",
+                "amount": "1200",
+                "shares": [
+                    "0", "10", "10", "10", "10", "10", "10", "10", "10", "10", "5", "5"
+                ],
+                "hoursPer100Euros": "1",
+                "lastYearShares": null,
+            },
+            "source": "estimated",
+            "note": null,
+            "lastYear": null,
+        } }),
+    )
+    .await;
+    let added_id: uuid::Uuid =
+        serde_json::from_value(added.json()["sale"]["id"].clone()).expect("its identifier");
+    let added_read = on_the_forecast!(shell, |ports| (
+        as_json(list_forecast_sales_inner(&ports).await),
+        as_json(read_forecast_sale_inner(&ports, added_id).await),
+    ));
+    let renamed = invoke(
+        address,
+        "change_forecast_sale",
+        &json!({ "id": added_id, "change": { "name": "Traiteur deux exemple" } }),
+    )
+    .await;
+    let renamed_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_sale_inner(&ports, added_id).await
+    ));
+    let switched = invoke(
+        address,
+        "switch_forecast_market",
+        &json!({ "id": market, "to": "one_amount" }),
+    )
+    .await;
+    let switched_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_sale_inner(&ports, market).await
+    ));
+    let deleted = invoke(address, "delete_forecast_sale", &json!({ "id": gouters })).await;
+    let deleted_read = on_the_forecast!(shell, |ports| as_json(
+        list_forecast_sales_inner(&ports).await
+    ));
+    let calendar = invoke(address, "read_calendar", &json!({})).await;
+    let calendar_read = on_the_forecast!(shell, |ports| as_json(read_calendar_inner(&ports).await));
+    let thirty_two = invoke(
+        address,
+        "change_calendar_month",
+        &json!({ "month": "2027-08", "change": { "days": "32", "season": "summer" } }),
+    )
+    .await;
+    let thirty_two_by_the_operation = on_the_forecast!(shell, |ports| as_json(
+        change_calendar_month_inner(
+            &ports,
+            "2027-08".to_string(),
+            serde_json::from_value(json!({ "days": "32", "season": "summer" })).expect("a change"),
+        )
+        .await
+    ));
+
+    assert_eq!((forecast.status, forecast.json()), (200, forecast_read));
+    assert_eq!(
+        (started_again.status, started_again.json()),
+        (422, started_again_by_the_operation)
+    );
+    assert_eq!(
+        started_again.json()["kind"],
+        json!("forecast_already_started")
+    );
+    assert_eq!((changed.status, changed.json()), (200, changed_read));
+    assert_eq!(changed.json()["contributionRate"], json!("14"));
+    assert_eq!((listed.status, listed.json()), (200, listed_read));
+    assert_eq!((the_salon.status, the_salon.json()), (200, the_salon_read));
+    assert_eq!(
+        (
+            added.status,
+            added.json()["sales"].clone(),
+            added.json()["sale"].clone()
+        ),
+        (200, added_read.0, added_read.1)
+    );
+    assert_eq!(
+        (renamed.status, renamed.json()["sale"].clone()),
+        (200, renamed_read)
+    );
+    assert_eq!(
+        (switched.status, switched.json()["sale"].clone()),
+        (200, switched_read)
+    );
+    assert_eq!(switched.json()["sale"]["way"]["asOneAmount"], json!(true));
+    assert_eq!((deleted.status, deleted.json()), (200, deleted_read));
+    assert_eq!((calendar.status, calendar.json()), (200, calendar_read));
+    assert_eq!(
+        (thirty_two.status, thirty_two.json()),
+        (422, thirty_two_by_the_operation)
+    );
+    assert_eq!(thirty_two.json()["data"], json!({ "field": "days" }));
 }

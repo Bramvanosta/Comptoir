@@ -222,6 +222,7 @@ export function sidebarCounting(invoices: string): Sidebar {
     purchasing: { articlesShown: "15", suppliersShown: "6", invoicesShown: invoices },
     profitability: { channelsShown: "4", appliancesShown: "4" },
     activity: { requestsShown: "0" },
+    forecast: null,
   };
 }
 

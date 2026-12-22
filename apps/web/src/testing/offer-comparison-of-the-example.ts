@@ -635,6 +635,7 @@ export const SIDEBAR_OF_THE_EXAMPLE: Sidebar = {
     appliancesShown: "5",
   },
   activity: { requestsShown: "0" },
+  forecast: null,
 };
 
 /**

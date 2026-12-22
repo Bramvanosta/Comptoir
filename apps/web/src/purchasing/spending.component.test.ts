@@ -96,6 +96,7 @@ function answerTheExample(
       purchasing: { articlesShown: "15", suppliersShown: "6", invoicesShown: "0" },
       profitability: { channelsShown: "0", appliancesShown: "0" },
       activity: { requestsShown: "0" },
+      forecast: null,
     },
   });
   for (const { month, period: read, answer } of spendings) {

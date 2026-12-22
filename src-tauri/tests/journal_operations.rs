@@ -6,6 +6,8 @@
 //! shop.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
+mod forecast_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
 
 use std::sync::Arc;
@@ -2166,5 +2168,84 @@ async fn cpt_16_11_the_actors_leave_the_askings_out_of_their_chips_and_counts() 
             counted(assistant_actor(), "1", "blue"),
             counted(person_actor(STATION, "Ce poste"), "1", "slate"),
         ], "countShown": "3" }))
+    );
+}
+
+/// CPT-27.21 AC4: on the example data with its forecast, its venue not subject to VAT, the
+/// market deleted then its deletion undone from the banner: Activité says the deletion of the
+/// sale by its name, `a supprimé la vente` then `Marché du samedi` on the screen, then its undo.
+#[tokio::test]
+async fn cpt_27_21_ac4_activite_says_the_sale_of_the_forecast_deleted_by_its_name_then_its_undo() {
+    let options = comptoir_lib::example_data::LoadOptions {
+        forecast: true,
+        subject_to_vat: false,
+    };
+    let station = forecast_support::ForecastStation::loaded(options).await;
+    let market = comptoir_example_data::forecast_id::sale(2);
+    comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            comptoir_lib::commands::delete_forecast_sale_inner(&ports, market)
+                .await
+                .expect("the market deleted");
+            comptoir_lib::commands::undo_forecast_deletion_inner(
+                ports.unit,
+                ports.actor,
+                comptoir_forecast::SaleId::from(market),
+            )
+            .await
+            .expect("its deletion undone");
+        }
+    );
+    let journal = Journal::on(
+        &station.database,
+        station.station,
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+
+    let page = as_json(
+        list_shown_changes_inner(
+            &journal.ports().await.expect("the ports"),
+            serde_json::from_value(json!({})).expect("a query"),
+        )
+        .await,
+    )
+    .expect("the page");
+
+    let of_the_sale: Vec<(Value, Value, Value, bool)> = (page["days"].as_array())
+        .expect("its days")
+        .iter()
+        .flat_map(|day| day["changes"].as_array().expect("its changes").clone())
+        .filter(|change| change["said"] == json!("forecastSale"))
+        .take(2)
+        .map(|change| {
+            (
+                change["action"].clone(),
+                change["namesShown"]["name"].clone(),
+                change["verbShown"].clone(),
+                change["undoes"].is_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        of_the_sale,
+        [
+            (
+                json!("created"),
+                json!("March\u{E9} du samedi"),
+                Value::Null,
+                true
+            ),
+            (
+                json!("deleted"),
+                json!("March\u{E9} du samedi"),
+                Value::Null,
+                false
+            ),
+        ],
+        "the undo, then the deletion it undoes, newest first, before the sales the set added"
     );
 }

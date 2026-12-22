@@ -5,6 +5,10 @@
 //! field's (a journal written by an earlier version) is said by nothing, never guessed. The words
 //! of the objects of every context meet here, as their names do in `journal_to_read`.
 
+use comptoir_forecast::{
+    CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, FORECAST_OBJECT_KIND,
+    SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND,
+};
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
 use comptoir_kernel::{
     Amount, BEFORE_A_COLON, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, said_day,
@@ -143,7 +147,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 21] = [
+static KINDS: [Kind; 23] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -356,6 +360,69 @@ static KINDS: [Kind; 21] = [
         fields: &[],
         named_by: Some("number"),
     },
+    // The forecast is said by its settings a person types, its calendar and its lists of months
+    // said by nothing (CPT-27.21).
+    Kind {
+        kind: FORECAST_OBJECT_KIND,
+        said: JournalSaid::Forecast,
+        fields: &[
+            labelled(
+                "contributionRate",
+                Shape::PercentAsTyped,
+                "Taux de cotisations",
+            ),
+            labelled(
+                "netPayAimedFor",
+                Shape::Amount,
+                "R\u{E9}mun\u{E9}ration nette vis\u{E9}e",
+            ),
+            labelled(
+                "changeOfTheSecondYear",
+                Shape::PercentAsTyped,
+                "\u{C9}volution de l'ann\u{E9}e 2",
+            ),
+            labelled(
+                "changeOfTheThirdYear",
+                Shape::PercentAsTyped,
+                "\u{C9}volution de l'ann\u{E9}e 3",
+            ),
+            labelled("ownContribution", Shape::Amount, "Apport personnel"),
+            labelled("purchasesVatRate", Shape::PercentAsTyped, "TVA des achats"),
+        ],
+        named_by: None,
+    },
+    // A sale of the forecast is said by its name and the figures a person types, its basket, its
+    // pieces and its lists of months said by nothing (CPT-27.21).
+    Kind {
+        kind: FORECAST_SALE_OBJECT_KIND,
+        said: JournalSaid::ForecastSale,
+        fields: &[
+            NAME,
+            labelled(
+                "visitorsInWinter",
+                Shape::Number,
+                "Clients par jour l'hiver",
+            ),
+            labelled(
+                "visitorsInSummer",
+                Shape::Number,
+                "Clients par jour l'\u{E9}t\u{E9}",
+            ),
+            labelled("placement", Shape::Amount, "Emplacement"),
+            labelled("pricePerPerson", Shape::Amount, "Prix par personne"),
+            labelled("peopleInWinter", Shape::Number, "Participants l'hiver"),
+            labelled(
+                "peopleInSummer",
+                Shape::Number,
+                "Participants l'\u{E9}t\u{E9}",
+            ),
+            labelled("hoursPerDate", Shape::Number, "Heures par date"),
+            labelled("amount", Shape::Amount, "Montant sur l'ann\u{E9}e"),
+            labelled("lastYear", Shape::Amount, "L'an dernier"),
+            NOTE,
+        ],
+        named_by: Some("name"),
+    },
 ];
 
 fn kind_of(kind: &str) -> Option<&'static Kind> {
@@ -396,6 +463,8 @@ pub(super) fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
         JournalSaid::SalePackaging => ("emballage", "emballages"),
         JournalSaid::Request => ("demande", "demandes"),
         JournalSaid::Invoice => ("facture", "factures"),
+        JournalSaid::Forecast => ("pr\u{E9}visionnel", "pr\u{E9}visionnels"),
+        JournalSaid::ForecastSale => ("vente", "ventes"),
         JournalSaid::Other => ("objet", "objets"),
     }
 }
@@ -413,6 +482,10 @@ pub fn others_shown(others: &[(String, u64)]) -> Option<String> {
             // counted by the glossary's word.
             let (singular, plural) = if kind == LABEL_CONFIRMED_OBJECT_KIND {
                 ("libell\u{E9}", "libell\u{E9}s")
+            } else if kind == FORECAST_CHARGE_OBJECT_KIND {
+                // The charges the start of the forecast proposes, which their own ticket says
+                // (CPT-27.22), counted by the glossary's word.
+                ("charge", "charges")
             } else {
                 counted_as(said_of(kind))
             };
@@ -991,6 +1064,7 @@ pub fn named_in_a_sentence(kind: &str, names: &JournalNamesShown) -> String {
         }
         JournalSaid::KwhPrice => format!("Le prix du kWh du {}", names.name),
         JournalSaid::Invoice => format!("La facture {}", names.name),
+        JournalSaid::Forecast => "Le pr\u{E9}visionnel".to_string(),
         JournalSaid::Sale => format!("La vente de {} sur {}", names.product, names.channel),
         JournalSaid::SalePackaging => {
             format!("L'emballage de {} sur {}", names.product, names.channel)

@@ -26,7 +26,10 @@ use comptoir_lib::commands::{
 use comptoir_lib::contract::{
     CountedParts, InvoiceFileGiven, MarginStateShown, RecipeTiles, TileOfARecipe, TileOnAChannel,
 };
-use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
+use comptoir_lib::example_data::{
+    LoadOptions, load_example_data, load_example_data_with, the_invoice_to_read_as_read,
+};
+use comptoir_lib::forecast::ForecastOfTheStation;
 use comptoir_lib::invoice_reading::InvoiceReadings;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::purchasing::Purchasing;
@@ -54,15 +57,24 @@ async fn the_example_data() -> (TestDatabase, Contexts) {
 }
 
 async fn the_example_data_and_its_station() -> (TestDatabase, StationId) {
+    the_example_data_as(None).await
+}
+
+/// The example data loaded as `options` ask, the whole set for none.
+async fn the_example_data_as(options: Option<LoadOptions>) -> (TestDatabase, StationId) {
     let database = TestDatabase::new().await;
     let station = database
         .database()
         .station(&UuidV7Generator)
         .await
         .expect("the station");
-    load_example_data(database.database(), station, &example_data())
-        .await
-        .expect("the example data is loaded");
+    match options {
+        Some(options) => {
+            load_example_data_with(database.database(), station, &example_data(), options).await
+        }
+        None => load_example_data(database.database(), station, &example_data()).await,
+    }
+    .expect("the example data is loaded");
     let zone = TimeZone::parse("Europe/Paris").expect("a zone of the tz database");
     let making = VenueMakingPorts {
         clock: Arc::new(SystemClock),
@@ -101,11 +113,12 @@ async fn the_venue_named(database: &Database, station: StationId, name: &str) {
         .expect("the venue is named");
 }
 
-/// Purchasing, Recipes and the venue settings of the person at the station.
+/// Purchasing, Recipes, the venue settings and the forecast of the person at the station.
 struct Contexts {
     purchasing: Purchasing,
     recipes: Recipes,
     venue: VenueSettings,
+    forecast: ForecastOfTheStation,
 }
 
 async fn the_contexts(database: &Database, station: StationId) -> Contexts {
@@ -116,6 +129,13 @@ async fn the_contexts(database: &Database, station: StationId) -> Contexts {
         .await
         .expect("a noon");
     let purchasing = Purchasing::of_the_person_at_the_station(
+        database,
+        station,
+        Arc::clone(&clock),
+        Arc::new(UuidV7Generator),
+        Arc::clone(&station_time),
+    );
+    let forecast = ForecastOfTheStation::of_the_person_at_the_station(
         database,
         station,
         Arc::clone(&clock),
@@ -133,6 +153,7 @@ async fn the_contexts(database: &Database, station: StationId) -> Contexts {
         purchasing,
         recipes,
         venue,
+        forecast,
     }
 }
 
@@ -147,7 +168,8 @@ async fn the_sidebar_on(contexts: &Contexts, shown_on: ShownOn) -> Value {
     let (purchasing, recipes) = (contexts.purchasing.ports().await, contexts.recipes.ports());
     let venue = contexts.venue.ports().await;
     let full_costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-    let sidebar = read_sidebar_inner(&purchasing, &full_costs, shown_on)
+    let forecast = contexts.forecast.ports().await;
+    let sidebar = read_sidebar_inner(&purchasing, &full_costs, forecast.unit, shown_on)
         .await
         .expect("the sidebar is read");
     serde_json::to_value(sidebar).expect("the sidebar as JSON")
@@ -860,4 +882,41 @@ async fn cpt_16_11_ac1_the_sidebar_counts_the_requests_waiting_beside_activite()
 
     assert_eq!(before["activity"], json!({ "requestsShown": "0" }));
     assert_eq!(after["activity"], json!({ "requestsShown": "3" }));
+}
+
+/// CPT-27.21 AC1: the example data without its forecast has no entry under Prévisionnel; started,
+/// the forecast gains its entries, no sale beside "Ventes".
+#[tokio::test]
+async fn cpt_27_21_ac1_the_sidebar_gains_the_entries_of_the_forecast_once_it_is_started() {
+    let options = LoadOptions {
+        forecast: false,
+        subject_to_vat: false,
+    };
+    let (database, station) = the_example_data_as(Some(options)).await;
+    let contexts = the_contexts(database.database(), station).await;
+    let before = the_sidebar(&contexts).await;
+
+    comptoir_lib::forecast_ports!(
+        contexts.purchasing,
+        contexts.recipes,
+        contexts.venue,
+        contexts.forecast,
+        |ports| comptoir_lib::commands::start_forecast_inner(&ports, None)
+            .await
+            .expect("the forecast is started")
+    );
+    let after = the_sidebar(&contexts).await;
+
+    assert_eq!(before["forecast"], Value::Null);
+    assert_eq!(after["forecast"], json!({ "salesShown": "0" }));
+}
+
+/// CPT-27.21 AC2: the example data with its forecast counts its 4 sales beside "Ventes".
+#[tokio::test]
+async fn cpt_27_21_ac2_the_sidebar_counts_the_four_sales_of_the_forecast_beside_ventes() {
+    let (_database, contexts) = the_example_data().await;
+
+    let sidebar = the_sidebar(&contexts).await;
+
+    assert_eq!(sidebar["forecast"], json!({ "salesShown": "4" }));
 }

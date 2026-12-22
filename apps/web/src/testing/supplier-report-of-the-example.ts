@@ -22,6 +22,7 @@ export const SIDEBAR_OF_THE_REPORT: Sidebar = {
   purchasing: { articlesShown: "15", suppliersShown: "6", invoicesShown: "0" },
   profitability: { channelsShown: "4", appliancesShown: "4" },
   activity: { requestsShown: "0" },
+  forecast: null,
 };
 
 /**

@@ -2054,6 +2054,16 @@ export const catalog = {
         changed: "a enregistré la facture",
         deleted: "a supprimé la facture",
       },
+      forecast: {
+        created: "a commencé le prévisionnel",
+        changed: "a modifié le prévisionnel",
+        deleted: "a supprimé le prévisionnel",
+      },
+      forecastSale: {
+        created: "a ajouté la vente",
+        changed: "a modifié la vente",
+        deleted: "a supprimé la vente",
+      },
       other: {
         created: "a créé un objet",
         changed: "a modifié un objet",

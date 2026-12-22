@@ -195,6 +195,7 @@ impl LoadedSet {
             DeletionOf::Profitability(object) => {
                 undo_profitability_deletion_inner(&self.venue.ports().await, object).await
             }
+            DeletionOf::Forecast(_) => unreachable!("this set deletes nothing of the forecast"),
         }
     }
 
