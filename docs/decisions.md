@@ -2976,3 +2976,12 @@ Claude's calls of 2026-12-22, made while drawing the row "Logo et couleur" and b
 - **A venue without them.** Without a logo, the first letter of its name, a capital; without a name either, the shop of the catalogue (`store`); on its colour, or on the plum without one. The core says it (`mark` of the venue), with what a screen reader says of it (`Logo : Cupcake, sur Prune`).
 - **Chosen, never removed.** The popover offers no "none": a logo or a colour once chosen is changed, never removed, as the name is; the undo of the first choice takes it away. The colour is checked by the table, the logo by the application against its catalogue, as the icon of an article.
 - **The popover stays open.** An icon or a colour chosen shows at once on the row and the popover stays open for the other; Escape or a click outside closes it. The grid keeps the hues of the catalogue, as a recipe's.
+
+### The facts of the project on the export sheet
+
+Claude's calls of 2026-12-23, made while drawing the four fields of choice 23 of "The choices of the tickets of M4" (gap G-27.16-2) and building the first step of CPT-27.16, where the choice leaves a detail open; Bram can reverse each. The drawing is on the canvas page "En cours" (`docs/design/prune-a/build/in-progress.mjs`), its captures in `docs/tickets/27-forecast/assets/27.16/mockup-forecast-export-pdf-facts-*.png`.
+
+- **Where they sit.** In the part "Ta présentation" of the tab "Dossier PDF", under the text and its line "Reprise en page 2 du dossier.", before "Les pages": a label on the left and its field, one a line, in the order and with the words page 2 of the dossier lists them, "Activité", "Lieu", "Ouverture", "Statut". The opening's field is narrower (180 points), the others take the width.
+- **None is required.** Each is one short line, kept as typed without its spaces at either end; empty, it is none. Nothing limits its length: a part that does not fit its page is CPT-27.30's.
+- **What an empty field says.** The activity and the opening say what page 2 writes without them, as the mockup of the page does: the forecast's sales, by their names in lower case, and its first month open ("février 2027"). The place says "Où, en quelques mots : un local, un quartier, un marché" and the status "Ta forme juridique et ton régime".
+- **The sheet scrolls.** With the four fields the tab is higher than the window: it scrolls under its head as every sheet does since the acceptance of 0.3.0-rc.2, "Annuler" and "Exporter" at its foot (`mockup-forecast-export-pdf-facts-foot-light-1280.png`).
