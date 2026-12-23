@@ -23,21 +23,13 @@ The order inside the epic:
 7. The exports: the Excel workbook and the export sheet, [CPT-27.15](27.15-the-excel-workbook.md); the PDF dossier, its tab of the sheet and its first pages, [CPT-27.16](27.16-the-pdf-dossier-its-sheet-and-its-first-pages.md); its pages from the income statement to the scenarios, [CPT-27.33](27.33-the-dossier-from-the-income-statement-to-the-scenarios.md); a part that does not fit, [CPT-27.30](27.30-the-dossier-when-a-part-does-not-fit.md).
 8. The assistant and the export of the data: the forecast read, [CPT-27.17](27.17-the-forecast-read-by-the-assistant.md); written, with the export of the forecast, [CPT-27.34](27.34-the-forecast-written-by-the-assistant.md); in the export of the data, [CPT-27.35](27.35-the-forecast-in-the-export-of-the-data.md).
 9. The journeys: [CPT-27.31](27.31-journeys-of-the-forecast.md).
-10. With milestone IA: CPT-27.18, the AI in the forecast, still titled below.
+10. With milestone IA: the AI in the forecast, titled CPT-27.18 until 2026-12-23, written in epic 28 (below).
 
 The titled list of 2026-12-04 was split by layer, as M2, M3 and M5 were: CPT-27.1 to CPT-27.9 kept the core on in-memory adapters, and gave SQLite to CPT-27.20 and the commands to CPT-27.21 to CPT-27.24 and CPT-27.32; CPT-27.10 to CPT-27.14 kept their screens, the market and the gatherings going to CPT-27.27, the charges to CPT-27.28 and the cash plan and the three years to CPT-27.29, so that each screen ticket stays one or two screens; CPT-27.15 and CPT-27.16 kept the exports, the dossier's last six pages going to CPT-27.33 and a part that does not fit to CPT-27.30; CPT-27.17 kept the reading tools, the writing tools going to CPT-27.34 and the export of the data to CPT-27.35. CPT-27.19 is new for the example data, as CPT-29.11 was in M5, CPT-27.25 for the logo and the colour the dossier needs and the venue does not hold, CPT-27.26 for the PDF engine no crate holds yet, and CPT-27.31 for the journeys. No ticket was canceled.
 
 The points that were a choice were decided by Bram on 2026-12-21 ([`../../decisions.md`](../../decisions.md), "The choices of the tickets of M4"); each ticket says what applies to it.
 
-CPT-27.18 stays titled until milestone IA approaches (Q-603):
-
-- **CPT-27.18 The AI in the forecast.** Milestone IA, on what epic 24 brings and the palette of CPT-28.5. Four uses:
-  - a forecast made in a spreadsheet becomes a draft, each value keeping its cell as source and what does not hold flagged;
-  - "Relire" gives remarks, not corrections;
-  - the export proposes the presentation text of the dossier;
-  - a sentence in the palette becomes a scenario, with what it gives computed before it is created.
-
-  Mockups `Previsionnel-ia-import`, `Previsionnel-ia-relire`, `Previsionnel-ia-texte`, `Previsionnel-ia-demander`. "Relire", "Depuis un classeur" and "Proposer un texte", which the mockups of M4 draw, are not shown before it.
+The AI in the forecast, titled as CPT-27.18 on 2026-12-04, was written in full on 2026-12-23 with the tickets of milestone IA, in epic 28, since a ticket has its epic's milestone: the presentation of the dossier proposed, [CPT-28.22](../28-ai-in-the-application/28.22-the-presentation-of-the-dossier-proposed.md); the forecast reviewed and its sheet, [CPT-28.23](../28-ai-in-the-application/28.23-the-forecast-reviewed.md) and [CPT-28.24](../28-ai-in-the-application/28.24-the-sheet-of-the-review-of-the-forecast.md); a scenario from a sentence, [CPT-28.25](../28-ai-in-the-application/28.25-a-scenario-from-a-sentence.md); a workbook read into a draft, the forecast created from it and its sheet, [CPT-28.26](../28-ai-in-the-application/28.26-a-workbook-read-into-a-draft.md) to [CPT-28.28](../28-ai-in-the-application/28.28-the-sheet-of-a-forecast-from-a-workbook.md). The tickets of this epic that name CPT-27.18 mean those; where they live is asked of Bram ([`../28-ai-in-the-application/questions-for-bram.md`](../28-ai-in-the-application/questions-for-bram.md), Q1). "Relire", "Depuis un classeur" and "Proposer un texte" are not shown before them (G-27.10-1).
 
 Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5"): the workbook is written by the core with `rust_xlsxwriter`; the dossier is a PDF made by the Typst engine of the core. The technical sheet of M1 was printed by the webview (CPT-07.7), so the engine is built for the dossier, CPT-27.26, and the technical sheet takes it later.
 
