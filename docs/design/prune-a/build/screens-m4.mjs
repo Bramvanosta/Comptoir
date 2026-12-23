@@ -1154,7 +1154,7 @@ export function forecast(EX) {
     return [page(7, "Les charges", grid(T("div", {}, h3("Chaque mois et chaque année"), ptab(head, rows.slice(0, fit))), right)),
       page(8, "Les charges (suite)", grid(T("div", {}, h3("Chaque mois et chaque année, suite"), ptab(head, [...rows.slice(fit), total]), fc), T("div")))];
   };
-  const sens = [0.8, 0.9, 1, 1.1].map((f) => { const y = f === 1 ? Y1 : year(EX, { f }); return [f, y.sum("ca"), y.sum("net") / 12, Math.min(...y.rows.map((r) => r.close))]; });
+  const sens = [0.8, 0.9, 1, 1.1, 1.2].map((f) => { const y = f === 1 ? Y1 : year(EX, { f }); return [f, y.sum("ca"), y.sum("net") / 12, Math.min(...y.rows.map((r) => r.close))]; });
   // the two tables, then the curve; the curve goes on to the next page when the tables leave it too little room
   const pScenarios = () => {
     const headLines = Math.max(1, ...SCS.map((sc) => Math.ceil(sc.name.length / 11)));
@@ -1166,10 +1166,11 @@ export function forecast(EX) {
       T("div", {}, h3("Si les ventes varient"), ptab(["Ventes", "Chiffre d'affaires", "Rémunération par mois", "Trésorerie au plus bas"],
         sens.map(([f, ca, nm, lo]) => [f === 1 ? "total" : "row", f === 1 ? "Base" : (f > 1 ? "+ " : "− ") + Math.round(Math.abs(f - 1) * 100) + " %", ca, nm, lo])),
         T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, "Clients, volumes, participants et montants varient ensemble ; les charges restent les mêmes.")));
-    // the base and at least one scenario: always the rows of figures under the curve
-    const h = 150, curveH = 26 + h + 8 + (SCS.length + 1) * 19;
+    // the base and at least one scenario: always the rows of figures under the curve; 135 high, so that the five rows
+    // of the sensitivity leave it on the page
+    const h = 135, curveH = 26 + h + 8 + (SCS.length + 1) * 19;
     return paginate(13, "Scénarios et sensibilité", [
-      { h: Math.max(26 + 11 + headLines * 18 + 5 * 31.5 + SCS.length * 18 + 6, 26 + 47 + 4 * 31.5 + 40), el: tables },
+      { h: Math.max(26 + 11 + headLines * 18 + 5 * 31.5 + SCS.length * 18 + 6, 26 + 47 + 5 * 31.5 + 40), el: tables },
       { h: curveH, el: T("div", {}, h3(SCS.length > 1 ? "Le compte en fin de mois, scénario par scénario" : `Le compte en fin de mois, base et ${lower(SCS[0].name)}`), cashCurve(h, [["Base", Y1], ...SCS.map((sc) => [sc.name, sc.Y])])) },
     ]);
   };
@@ -1223,7 +1224,7 @@ export function forecast(EX) {
     ["Previsionnel-pdf-tresorerie-courbe", "PDF, le compte en fin de mois", pCashCurve, "La suite de la trésorerie : la courbe du compte, en grand, avec son plus bas, son plus haut et la fin d'année."],
     ["Previsionnel-pdf-tresorerie-suivantes", "PDF, la trésorerie des années 2 et 3", pCashNext, "Les deux années suivantes, mois par mois, en bref : ce qui entre, ce qui sort et le compte en fin de mois. Le détail ligne à ligne est dans l'Excel, une feuille par année."],
     ["Previsionnel-pdf-financement", "PDF, le financement", pFinancing, "Le plan de financement, avec sous lui les conditions de chaque prêt, et les investissements retenus."],
-    ["Previsionnel-pdf-scenarios", "PDF, scénarios et sensibilité", pScenarios, "La base et chaque scénario côte à côte, une colonne et une ligne de la courbe chacun (pleine, tirets, pointillés), puis ce que deviennent le revenu et la trésorerie si les ventes varient de 20 % en dessous à 10 % au-dessus."],
+    ["Previsionnel-pdf-scenarios", "PDF, scénarios et sensibilité", pScenarios, "La base et chaque scénario côte à côte, une colonne et une ligne de la courbe chacun (pleine, tirets, pointillés), puis ce que deviennent le revenu et la trésorerie si les ventes varient de 20 % en dessous à 20 % au-dessus."],
   ];
 
   // ---------- 14. the assistant in the forecast ----------
