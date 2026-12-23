@@ -3087,3 +3087,9 @@ Claude's calls of 2026-12-23, made while building CPT-27.30 where choice 20 of "
 - **Assumptions in two columns that do not fit.** No mockup draws it: while they fit, the first half on the left as before; otherwise they fill the left column, then the right, then those of the next page, in their order.
 - **The widths of the columns.** As the mockups' `ptab` counts them: 7.6 points a character of a figure, 7.8 a character of the longest word of the head, 22 of insets, the months or the years at the widest of theirs, the labels or a long text taking the rest. A column is never narrower than its longest figure and the longest word of its head measure; when the count leaves the labels less than their longest (200 points at most for a long text, which wraps), what it adds gives way in proportion, and when even the measure leaves them too little, the insets of the cells narrow, down to 3 points a side, the type keeping its size.
 - **The numbers of the pages.** Counted once every page is laid out: a page that goes on takes the next number with its title and "(suite)", and every page after it moves on; the cover's "Sommaire" names the parts without their numbers, as before.
+
+### Anthropic's Rust SDK in beta
+
+Claude's call of 2026-12-23, made while writing the tickets of IA; Bram can reverse it.
+
+- **`claude-api` stays on `reqwest`.** IA1 wrote its own client because Anthropic had no Rust SDK ("IA1, a recipe from a photo"); Anthropic's page SDKs, CLI, and libraries (https://platform.claude.com/docs/en/api/client-sdks, read on 2026-12-23) now lists one, "Rust (beta)". A beta may change under a release, and `claude-api` already holds what IA needs but a message about a text, which CPT-28.12 adds. The SDK is weighed again once it leaves beta, in a ticket of its own.

@@ -17,7 +17,7 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
 | UI | Redesign on Prune A | The interface redesigned on Prune A: the Mac frame, its tokens, icons and components, every screen of M1 and IA1 on them, "Aller à…", the menus, the Réglages window, updates in the background and the dark appearance | 30, written in full (epic 25, CPT-25.1 to CPT-25.30), merged on 2026-12-05 |
 | AL | Allergens, nutrition values and labels | An article's allergens and values per 100 g; a recipe's drawn from its ingredients, on its technical sheet, in a tab Étiquette and on the printed sheet; printed alone as a poster, window labels (8 to an A4 sheet) and the product label with ingredients, allergens and values (21 to a sheet). Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-al.mjs`) | 24, written in full for the Rust core and Prune A on 2026-12-23; their questions answered by Bram on 2026-12-23 |
-| IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, a recipe from a text, the panel Demander, allergens proposed, a product's label read; and the AI in the forecast (CPT-27.18 until 2026-12-23) | 28, written in full on 2026-12-23 (epic 28), its questions for Bram open (`28-ai-in-the-application/questions-for-bram.md`); mockups validated by Bram on 2026-12-04 |
+| IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, a recipe from a text, the panel Demander, allergens proposed, a product's label read; and the AI in the forecast (CPT-27.18 until 2026-12-23) | 30, written in full on 2026-12-23 (epic 28), its questions for Bram open (`28-ai-in-the-application/questions-for-bram.md`); mockups validated by Bram on 2026-12-04 |
 
 The tickets of M0, M1, M2, M3, M4, M5, IA1 and UI are written in full, but CPT-27.18, which goes with IA; the mockups of M1 were validated by Bram on 2026-11-30, those of IA1 on 2026-12-03, the Prune A reference as the mockup of UI on 2026-12-04, those of M2 on 2026-12-01, then redrawn on Prune A, on which the tickets of M2 were rewritten on 2026-12-04; the drinks (`Boissons`, `Boisson-tasse`) were validated on 2026-12-04. Those of AL were validated on 2026-12-04, the nutrition values joining the allergens ([`../decisions.md`](../decisions.md), "A recipe's allergens and nutrition values, in milestone AL"); its tickets were written in full on 2026-12-23. Those of M4 were redrawn from a forecast made in a spreadsheet and validated on 2026-12-04 ([`../decisions.md`](../decisions.md), "The forecast, redrawn from a spreadsheet"); its tickets were written in full on 2026-12-21. Those of M3 and IA were validated on 2026-12-04; the tickets of M3 were written in full on 2026-12-07, those of IA are titled in the notes of their epic's README and written in full when the milestone approaches (Q-603).
 
@@ -159,8 +159,8 @@ IA runs in this order, written on 2026-12-23 on the mockups of IA (`AI_SCREENS` 
 3. The uses on a recipe: CPT-28.1, CPT-28.2, CPT-28.3, CPT-28.4, then their screens, CPT-28.14, CPT-28.15, CPT-28.16.
 4. The palette: CPT-28.5, CPT-28.6, CPT-28.17.
 5. "Demander": CPT-28.7, CPT-28.18.
-6. The articles, once CPT-26.1, CPT-26.2 and CPT-26.3 are merged: CPT-28.8, CPT-28.19, CPT-28.9, CPT-28.20.
-7. The forecast: CPT-28.22, CPT-28.23, CPT-28.24, CPT-28.25, CPT-28.26, CPT-28.27, CPT-28.28.
+6. The articles, once CPT-26.1, CPT-26.2, CPT-26.16, CPT-26.17, CPT-26.3 and CPT-26.4 are merged: CPT-28.8, CPT-28.19, CPT-28.9, CPT-28.20.
+7. The forecast: CPT-28.22, CPT-28.23, CPT-28.24, CPT-28.25, CPT-28.26, CPT-28.29, CPT-28.30, CPT-28.27, CPT-28.28.
 8. The journeys: CPT-28.21.
 
 The tickets of M2 were first written for the web on 2026-12-01, read by an independent agent and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01.
@@ -240,5 +240,5 @@ AL:
 
 IA (each live run with his key, on the fixtures of the repository, never in CI):
 
-- CPT-28.12, CPT-28.1 to CPT-28.9, CPT-28.22, CPT-28.23, CPT-28.25 and CPT-28.26: the live run of each use with his key, its answer and its cost noted in the ticket's evidence.
-- CPT-28.21: every use of IA once on a copy of the example data, each proposal read before it is kept, what he would not keep and the month's spending after the run noted in the evidence.
+- CPT-28.12, CPT-28.1 to CPT-28.9, CPT-28.22, CPT-28.23, CPT-28.25 and CPT-28.30: the live run of each use with his key, its answer and its cost noted in the ticket's evidence.
+- CPT-28.21: every use of IA once on a copy of the example data, each proposal read before it is kept, what he would not keep and the spending of the month after the run noted in the evidence.
