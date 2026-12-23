@@ -1,24 +1,26 @@
 //! The tools of a change of the unit an article is dosed in (CPT-6). `preview_article_dose` reads
-//! what the change would do, as the sheet "Doser … en …" shows it; `change_article_dose` calls
-//! `change_article_dose_inner` on the Purchasing the assistant writes, the article, its offers, the
-//! lines of its recipes and its packaging in one write, applied at once and journaled with its
-//! name, which Activité undoes whole.
+//! what the change would do, as the sheet "Doser … en …" shows it. The change writes the article,
+//! its offers, the lines of its recipes and its packaging in one write, so the assistant only asks
+//! it (decided by Bram on 2026-12-23): `change_article_dose` reads its preview, asks it as a
+//! request to validate (`ask_request_inner`, CPT-16.11), writes nothing in Purchasing, Recipes nor
+//! Profitability, and answers the preview with the sentence of the core saying a person validates
+//! it in Activité, where `accept_request` runs it in one write, which Activité undoes whole.
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, JsonObject};
 use rmcp::schemars::JsonSchema;
 use rmcp::{ErrorData, tool, tool_router};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::answers::{answer_of, input_of, input_schema_of, refused};
+use super::deletions::RequestWaiting;
 use super::profitability::{CountedPartsInput, counted_parts_of};
 use super::server::ComptoirMcp;
-use crate::commands::{change_article_dose_inner, preview_article_dose_inner};
-use crate::contract::{ArticleDoseTyped, present};
+use crate::commands::preview_article_dose_inner;
+use crate::contract::{ArticleDoseTyped, ErrorDto, RequestAsked, ShownArticleDose, present};
 use crate::profitability::{CostsPorts, FullCostsPorts};
-use crate::purchasing::WhatFollowsADoseInTheContexts;
 
 /// A change of the unit an article is dosed in.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -35,16 +37,41 @@ pub struct ArticleDoseInput {
     pub dose: ArticleDoseTyped,
     /// The parts of a cost the figures of the preview count beside the material, which they
     /// always count: `labour`, `energy` and `workshop`, each `true` unless the call says `false`;
-    /// left out of the call, every part is counted. The change itself ignores it.
+    /// left out of the call, every part is counted. The request itself ignores it.
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "CountedPartsInput")]
     pub counted_parts: Option<CountedPartsInput>,
+}
+
+/// A change of dose asked: the request that waits for a person, what the core says of it, and what
+/// the change would do, as its preview reads it.
+#[derive(Debug, Serialize)]
+struct DoseAsked {
+    #[serde(flatten)]
+    waiting: RequestWaiting,
+    dose: ShownArticleDose,
 }
 
 impl ComptoirMcp {
     /// The router of the tools of a change of dose.
     pub(super) fn doses_tools() -> ToolRouter<Self> {
         Self::doses_router()
+    }
+
+    /// What the change of dose would do, today at the venue on the parts counted asked, or the
+    /// refusal of the change.
+    async fn dose_previewed(&self, input: &ArticleDoseInput) -> Result<ShownArticleDose, ErrorDto> {
+        let (purchasing, recipes) = (self.purchasing().ports().await, self.recipes().ports());
+        let venue = self.venue().ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        preview_article_dose_inner(
+            &purchasing,
+            &costs,
+            input.article_id,
+            input.dose.clone(),
+            counted_parts_of(input.counted_parts),
+        )
+        .await
     }
 }
 
@@ -72,29 +99,17 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        let (purchasing, recipes) = (self.purchasing().ports().await, self.recipes().ports());
-        let venue = self.venue().ports().await;
-        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer_of(
-            preview_article_dose_inner(
-                &purchasing,
-                &costs,
-                input.article_id,
-                input.dose,
-                counted_parts_of(input.counted_parts),
-            )
-            .await,
-        )
+        answer_of(self.dose_previewed(&input).await)
     }
 
-    /// `change_article_dose_inner`.
+    /// `preview_article_dose_inner`, then `ask_request_inner` of the change of dose.
     #[tool(
         name = "change_article_dose",
         input_schema = input_schema_of::<ArticleDoseInput>(),
-        title = "Change the unit of an article",
-        description = "Doses an article (`articleId`) in another unit (`dose`), with what follows, in one change: the weights given kept on the article; each offer and each line of a recipe that still converts stays as typed, and those that would stop converting take the value given in `values`, or the one their mass gives between pieces and litres, or stay as they are, their cost incomplete; each packaging takes its quantity per piece in the new unit, from the weight of a piece or from `values`, refused when neither. An article sold on a channel stays in pieces (`article_sold`). Read `preview_article_dose` first. Answers `write`, which `undo_write` undoes whole, and `said`, the sentence of the application. Kept in the change journal with your name.",
+        title = "Ask to change the unit of an article",
+        description = "Asks a person to dose an article (`articleId`) in another unit (`dose`), with what follows, in one change: the weights given kept on the article; each offer and each line of a recipe that still converts stays as typed, and those that would stop converting take the value given in `values`, or the one their mass gives between pieces and litres, or stay as they are, their cost incomplete; each packaging takes its quantity per piece in the new unit, from the weight of a piece or from `values`, refused when neither. An article sold on a channel stays in pieces (`article_sold`). Read `preview_article_dose` first. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which doses the article in one change `undo_write` undoes whole, or refuses it. A change the rules refuse is refused now and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, `request`, what the person will be asked, the request as Activité lists it (`verbShown`, `objectShown`, `detailShown`), and `dose`, what it would change as `preview_article_dose` reads it. The request is kept in the change journal with your name.",
         annotations(
-            title = "Change the unit of an article",
+            title = "Ask to change the unit of an article",
             read_only_hint = false,
             destructive_hint = true,
             idempotent_hint = false,
@@ -109,15 +124,16 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        let purchasing = self.purchasing().ports().await;
-        answer_of(
-            change_article_dose_inner(
-                &purchasing,
-                &WhatFollowsADoseInTheContexts,
-                input.article_id,
-                input.dose,
-            )
-            .await,
-        )
+        // The preview is read first, outside any write: a change it refuses asks nothing.
+        let dose = match self.dose_previewed(&input).await {
+            Ok(dose) => dose,
+            Err(refusal) => return refused(&refusal),
+        };
+        let asked = RequestAsked::Dose {
+            article_id: input.article_id,
+            dose: input.dose,
+        };
+        let waiting = self.request_asked(asked).await;
+        answer_of(waiting.map(|waiting| DoseAsked { waiting, dose }))
     }
 }

@@ -107,7 +107,26 @@ const sheetC = X("Sheet", { x: 426, width: 660, hue: EGG[1], icon: EGG[0], title
     T("div", { style: { marginTop: 12 } }, B("Ouvrir Marché", { size: "small", icon: "store" })))),
   X("Actions", {}, B("Annuler"), B("Doser en grammes", { variant: "primary", disabled: true })));
 
+// the invoices still to review that hold the article (CPT-6, 2026-12-23): named with their supplier and
+// their day, each opened from the sheet; recorded later, their line is checked in the new unit
+const INVOICE = { hue: "slate", icon: "receipt" };
+const sheetD = X("Sheet", { x: 426, width: 660, hue: EGG[1], icon: EGG[0], title: "Doser Œufs exemple en pièces", text: "Ce qui se convertit reste tel que tu l'as saisi." },
+  weightPart(true),
+  part("Offres",
+    X("List", {},
+      drow({ ...OFFER, title: "Grossiste exemple", sub: "Carton de 3 kg à 16,80 €, soit 60 pièces" }, converts()),
+      drow({ ...OFFER, title: "Ferme exemple", sub: "Plateau de 30 pièces à 9,00 €" }, converts("déjà en pièces")))),
+  part("Factures à relire",
+    X("List", {},
+      drow({ ...INVOICE, title: "Facture GR-55140", sub: "Grossiste exemple, 18 déc. 2026. Sa ligne se compte en pièces." }, B("Ouvrir", { size: "small" })),
+      drow({ ...INVOICE, title: "Facture sans numéro", sub: "Ferme exemple, 20 déc. 2026. Il lui faut un format en pièces.", subTone: "warn" }, B("Ouvrir", { size: "small" }))),
+    T("p", { style: { marginTop: 6 } }, "Elles restent à relire : chaque ligne est vérifiée de nouveau à l'enregistrement.")),
+  part("Ce que ça change",
+    X("Lines", {}, X("Line", { label: "Prix de l'offre retenue", before: "5,60 € / kg", value: "0,28 € / pièce" }))),
+  X("Actions", {}, B("Annuler"), B("Doser en pièces", { variant: "primary" })));
+
 const scrDoseConverts = () => eggScreen(sheetA);
+const scrDoseInvoices = () => eggScreen(sheetD);
 const scrDoseMissing = () => eggScreen(sheetB);
 const scrDoseBlocked = () => eggScreen(sheetC, true);
 
@@ -219,6 +238,7 @@ export const RC3_PROPOSALS = [
   ["Dosage-conversions", "CPT-6. Se dose en, dans les conversions", scrDosePop, "Le tag « En grammes » ouvre les conversions de l'article. « Se dose en » vient en tête : Grammes, Pièces, Litres. Choisir une autre unité n'enregistre rien, elle ouvre la feuille qui dit ce qui change.", 1280, 800],
   ["Dosage-convertit", "CPT-6. Doser en pièces, tout se convertit", scrDoseConverts, "Le poids d'une pièce est connu : il est repris en tête, modifiable, enregistré avec le changement. Les offres et les lignes de recettes restent telles que tu les as saisies et se convertissent, la valeur en pièces dite à côté. Le prix de l'offre retenue passe au prix par pièce ; aucun coût ne change.", 1280, 800],
   ["Dosage-poids-manquant", "CPT-6. Doser en pièces, sans poids d'une pièce", scrDoseMissing, "Sans le poids, ce qui est en grammes ne se convertit pas : chaque ligne prend sa valeur en pièces, ou reste vide. Une ligne vide rend son coût incomplet, dit avant de confirmer, avec les recettes qui l'utilisent. Donner le poids en tête remplit les lignes.", 1280, 800],
+  ["Dosage-factures", "CPT-6. Doser en pièces, des factures à relire", scrDoseInvoices, "Décidé le 23 déc. 2026 : une facture encore à relire dont une ligne est reliée à l'article est nommée, avec son fournisseur et son jour, et s'ouvre de la feuille. Elle reste à relire ; à son enregistrement, sa ligne est vérifiée dans la nouvelle unité : elle se convertit avec les poids de l'article, sinon l'enregistrement est refusé en disant ce qui manque.", 1280, 800],
   ["Dosage-bloque", "CPT-6. Un article vendu reste en pièces", scrDoseBlocked, "Q-1102 : sur un canal, seul ce qui se compte en pièces se vend. La feuille nomme le canal et y mène ; « Doser en grammes » reste grisé.", 1280, 800],
   ["Dosage-fait", "CPT-6. Après le changement", scrDoseDone, "Le bandeau dit ce qui a suivi, avec Annuler ; l'article dit « En pièces » et son prix par pièce. Activité écrit « Dosage de Œufs exemple : grammes, puis pièces ».", 1280, 800],
   ["Ligne-prefillee", "CPT-2. Une ligne d'emballage, préremplie depuis sa lecture", scrPrefilled, "La lecture propose l'article à créer : le nom garde ce qui distingue le produit (les dimensions : une autre taille est un autre article) et laisse le conditionnement ; le type, le dosage, le format et le contenant du paquet ; la référence du fournisseur va dans la note de l'offre. Chaque champ proposé porte les étincelles du brouillon de recette, « Interprété par l'IA », jusqu'à ce que tu le modifies. Le prix par pièce de la première offre est celui de Comptoir.", 1280, 800],

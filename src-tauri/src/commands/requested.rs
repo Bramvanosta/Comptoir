@@ -30,11 +30,12 @@ use comptoir_profitability::{
 };
 use comptoir_purchasing::{
     ARTICLE_OBJECT_KIND, AddPurchasePricesOutcome, AddPurchasePricesPorts,
-    AddPurchasePricesRequest, DeleteArticlePorts, DeleteArticleRequest, DeleteOfferPorts,
-    DeleteOfferRequest, DeleteSupplierPorts, DeleteSupplierRequest, DeleteVariantPorts,
-    DeleteVariantRequest, MergeArticlesPorts, MergeArticlesRequest, OFFER_OBJECT_KIND,
-    PURCHASE_PRICE_OBJECT_KIND, PriceOfTheList, PriceOfTheListOutcome, RemovePurchasePricePorts,
-    RemovePurchasePriceRequest, SUPPLIER_OBJECT_KIND, VARIANT_OBJECT_KIND, add_purchase_prices,
+    AddPurchasePricesRequest, ChangeArticleDosePorts, ChangeArticleDoseRequest, DeleteArticlePorts,
+    DeleteArticleRequest, DeleteOfferPorts, DeleteOfferRequest, DeleteSupplierPorts,
+    DeleteSupplierRequest, DeleteVariantPorts, DeleteVariantRequest, MergeArticlesPorts,
+    MergeArticlesRequest, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, PriceOfTheList,
+    PriceOfTheListOutcome, RemovePurchasePricePorts, RemovePurchasePriceRequest,
+    SUPPLIER_OBJECT_KIND, VARIANT_OBJECT_KIND, add_purchase_prices, change_article_dose,
     delete_article, delete_offer, delete_supplier, delete_variant, merge_articles,
     remove_purchase_price,
 };
@@ -53,6 +54,7 @@ use super::appliances::appliance_not_deleted;
 use super::articles::article_not_deleted;
 use super::channels::channel_not_deleted;
 use super::components::component_not_removed;
+use super::doses::{dose_asked, dose_of_a_request, dose_refused};
 use super::moves::{ArticleMergeAsked, merge_refused};
 use super::offers::offer_not_deleted;
 use super::purchase_prices::price_not_removed;
@@ -63,7 +65,7 @@ use super::suppliers::supplier_not_deleted;
 use super::variants::variant_not_deleted;
 use crate::contract::{DraftCreation, ErrorDto, PriceOfTheListReason, PriceOfTheListRefused};
 use crate::purchasing::PurchasingPorts;
-use crate::purchasing::{WhatUsesAnArticle, WhereAnArticleIsUsed};
+use crate::purchasing::{WhatFollowsADoseInTheContexts, WhatUsesAnArticle, WhereAnArticleIsUsed};
 use crate::recipes::{AppliancesOfProfitability, IngredientsOfPurchasing, RecipesAndPurchasing};
 use crate::sales::SalesOfProfitability;
 
@@ -267,6 +269,29 @@ impl RequestedOperations<SqliteStores> for OperationsOfTheRequests<'_> {
                 ran(merge_articles(ports, request).await, |refusal| {
                     merge_refused(refusal, asked)
                 })?
+            }
+            Asked::Dose { article_id, dose } => {
+                // The dose as the tool sent it, read again as its command reads it.
+                let asked = dose_of_a_request(dose)
+                    .ok_or_else(|| ErrorDto::invalid_input("dose", "the dose asked is not one"))
+                    .and_then(|typed| dose_asked(&typed));
+                match asked {
+                    Err(refused) => Err(refused),
+                    Ok(asked) => {
+                        let unit = WithinTheUnit::of(stores, entries);
+                        let ports = ChangeArticleDosePorts {
+                            writes: &unit,
+                            follows: &WhatFollowsADoseInTheContexts,
+                            sales: &SalesOfProfitability,
+                        };
+                        let request = ChangeArticleDoseRequest {
+                            article_id: (*article_id).into(),
+                            asked,
+                            actor: actor.clone(),
+                        };
+                        ran(change_article_dose(ports, request).await, dose_refused)?
+                    }
+                }
             }
         };
         Ok(ran.map_err(refusal_of))

@@ -2066,3 +2066,102 @@ async fn cpt_41_one_other_line_is_said_in_the_singular_from_either_line() {
         "line 3"
     );
 }
+
+/// CPT-6 (decided by Bram on 2026-12-23): EX-2041 to review, its mascarpone linked to "Mascarpone
+/// exemple", an ingredient dosed in grams that has no offer yet, to gain its pot of 500 g. The
+/// sheet that doses the mascarpone in pieces names EX-2041 with its supplier and its day: without
+/// the weight of a piece its line says it lacks it, with 125 g it is counted in pieces. Dosed in
+/// pieces without a weight, the recording of EX-2041 is refused on that line, the pack lacking
+/// the conversion from the mass to the piece, and nothing is recorded.
+#[tokio::test]
+async fn cpt_6_an_invoice_to_review_holding_an_article_is_named_by_the_sheet_of_its_dose_and_checked_again_at_its_recording()
+ {
+    use comptoir_lib::commands::{
+        change_article_dose_inner, create_article_inner, preview_article_dose_inner,
+    };
+    use comptoir_lib::contract::ShownArticleDose;
+    use comptoir_lib::purchasing::WhatFollowsADoseInTheContexts;
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041().await;
+    let mascarpone_line = line(&loaded.read(id).await.expect("read"), MASCARPONE).id;
+    let ports = loaded.purchasing.ports().await;
+    let creation = serde_json::json!({
+        "name": "Mascarpone exemple",
+        "type": "ingredient",
+        "unit": "gram",
+    });
+    let created = create_article_inner(&ports, serde_json::from_value(creation).expect("JSON"))
+        .await
+        .expect("the article");
+    let mascarpone: Uuid = created.id.parse().expect("a UUID");
+    let link = InvoiceLineLinkGiven::Article {
+        article_id: mascarpone,
+        pack_size: Some(TypedQuantity {
+            value: "500".to_string(),
+            unit: Unit::Gram,
+        }),
+        variant: None,
+    };
+    link_invoice_line_inner(&ports, id, mascarpone_line, link)
+        .await
+        .expect("the line linked");
+    let previewed = async |dose: serde_json::Value| -> ShownArticleDose {
+        let (purchasing, recipes) = (loaded.purchasing.ports().await, loaded.recipes.ports());
+        let venue = loaded.venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let typed = serde_json::from_value(dose).expect("a dose");
+        preview_article_dose_inner(&purchasing, &costs, mascarpone, typed, CountedParts::ALL)
+            .await
+            .expect("the preview")
+    };
+
+    let without_a_weight = previewed(serde_json::json!({ "unit": "piece" })).await;
+    let with_a_weight = previewed(serde_json::json!({
+        "unit": "piece",
+        "pieceWeight": { "value": "125", "unit": "gram" },
+    }))
+    .await;
+    let in_pieces = serde_json::from_value(serde_json::json!({ "unit": "piece" })).expect("a dose");
+    change_article_dose_inner(
+        &ports,
+        &WhatFollowsADoseInTheContexts,
+        mascarpone,
+        in_pieces,
+    )
+    .await
+    .expect("dosed in pieces");
+    let recorded = loaded.record(id).await;
+
+    let [invoice] = without_a_weight.invoices.as_slice() else {
+        panic!("one invoice: {:?}", without_a_weight.invoices);
+    };
+    assert_eq!(invoice.invoice_id, id.to_string());
+    assert_eq!(invoice.title, "Facture EX-2041");
+    assert_eq!(
+        invoice.detail,
+        "Laiterie exemple, 28 nov. 2026. Il lui faut le poids d'une pi\u{E8}ce."
+    );
+    assert!(invoice.warns);
+    assert_eq!(
+        without_a_weight.invoices_said.as_deref(),
+        Some(
+            "Elle reste \u{E0} relire\u{202F}: sa ligne est v\u{E9}rifi\u{E9}e de nouveau \u{E0} l'enregistrement."
+        )
+    );
+    let [invoice] = with_a_weight.invoices.as_slice() else {
+        panic!("one invoice: {:?}", with_a_weight.invoices);
+    };
+    assert_eq!(
+        invoice.detail,
+        "Laiterie exemple, 28 nov. 2026. Sa ligne se compte en pi\u{E8}ces."
+    );
+    assert!(!invoice.warns);
+    let Err(ErrorDto::PackDoesNotConvert { data, .. }) = recorded else {
+        panic!("refused on the mascarpone: {recorded:?}");
+    };
+    assert_eq!(data.line_id, Some(mascarpone_line.to_string()));
+    assert_eq!(data.field, "articleId");
+    assert_eq!((data.from.as_str(), data.to.as_str()), ("mass", "piece"));
+    let read = loaded.read(id).await.expect("read");
+    assert_eq!(read.state, ShownInvoiceState::ToReview);
+}

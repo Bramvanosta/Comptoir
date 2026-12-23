@@ -55,7 +55,8 @@ pub struct AskedPrice {
 }
 
 /// What a request asks, as data its operation reads when it runs: the requests Bram kept on
-/// 2026-12-04 and the merge of two articles (CPT-15.14). The rules of each are those of its
+/// 2026-12-04, the merge of two articles (CPT-15.14) and the change of the unit an article is
+/// dosed in (CPT-6, decided on 2026-12-23). The rules of each are those of its
 /// operation, which the app crate composes: nothing here judges them.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Asked {
@@ -77,6 +78,9 @@ pub enum Asked {
         kept_article_id: Uuid,
         preferred_offer_id: Option<Uuid>,
     },
+    /// The change of the unit the article is dosed in, as the tool that asks it sends it, a JSON
+    /// value its operation reads: the unit, the weights and the values typed (CPT-6).
+    Dose { article_id: Uuid, dose: Value },
 }
 
 impl Asked {
@@ -87,13 +91,14 @@ impl Asked {
             Self::SupplierPrices { .. } => "supplier-prices",
             Self::WholeRecipe { .. } => "whole-recipe",
             Self::Merge { .. } => "merge",
+            Self::Dose { .. } => "dose",
         }
     }
 
     /// The identifiers of the objects what is asked names, whatever their kinds: the supplier and
-    /// each offer of the prices, the two articles of a merge and the offer it prefers. The object of
-    /// a deletion is named with its kind (`Request::objects`); a recipe written whole names its
-    /// objects through the entries its operation records.
+    /// each offer of the prices, the two articles of a merge and the offer it prefers, the article
+    /// of a change of dose. The object of a deletion is named with its kind (`Request::objects`); a
+    /// recipe written whole names its objects through the entries its operation records.
     pub fn named_ids(&self) -> Vec<String> {
         match self {
             Self::Deletion { .. } | Self::WholeRecipe { .. } => Vec::new(),
@@ -118,6 +123,7 @@ impl Asked {
             .flatten()
             .map(|id| id.to_string())
             .collect(),
+            Self::Dose { article_id, .. } => vec![article_id.to_string()],
         }
     }
 
@@ -170,6 +176,13 @@ impl Asked {
                     "preferredOfferId",
                     preferred_offer_id.map_or(Value::Null, |id| json!(id.to_string())),
                 ));
+            }
+            Self::Dose { article_id, dose } => {
+                fields.push(FieldChange::created(
+                    "articleId",
+                    json!(article_id.to_string()),
+                ));
+                fields.push(FieldChange::created("dose", dose.clone()));
             }
         }
         fields

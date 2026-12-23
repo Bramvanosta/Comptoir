@@ -515,7 +515,7 @@ fn cpt_16_11_ac5_the_bindings_carry_the_requests_their_decisions_and_their_refus
         "{ kind: \"changed_since\"; message: string; data: RequestNotDecided }",
         "export type RequestQuery = {\n\tstates?: RequestStateShown[],\n};",
         "export type RequestStateShown = \"waiting\" | \"accepted\" | \"refused\";",
-        "export type RequestAsks = \"deletion\" | \"supplierPrices\" | \"wholeRecipe\" | \"merge\";",
+        "export type RequestAsks = \"deletion\" | \"supplierPrices\" | \"wholeRecipe\" | \"merge\" | \"dose\";",
         "export type ShownRequests = {\n\tcountShown: string,\n\twaitingShown: string,\n\trequests: ShownRequest[],\n};",
         "export type ShownRequest = {\n\tid: string,\n\tstate: RequestStateShown,\n\tasks: RequestAsks,\n\tactor: JournalActor,\n\tverbShown: string,\n\tobjectShown: string,\n\tdetailShown: string,\n\ttime: string,\n\taskedAt: string,\n};",
         "export type RequestNotDecided = {\n\tsaid: string,\n};",

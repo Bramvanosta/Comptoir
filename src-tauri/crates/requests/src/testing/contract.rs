@@ -166,7 +166,8 @@ pub async fn reads_no_request_before_one_is_kept<H: RequestsHarness>() {
 }
 
 /// Each kind of asking is read back whole: the deletion of an object, the prices of a supplier
-/// with an amount whose fraction has thirty-nine digits, a recipe written whole, a merge; a request accepted keeps its
+/// with an amount whose fraction has thirty-nine digits, a recipe written whole, a merge, a change of
+/// dose with its weight and its values as typed; a request accepted keeps its
 /// time and its write, a refused one its time, to the nanosecond.
 pub async fn keeps_what_each_request_asks_and_reads_it_back_whole<H: RequestsHarness>() {
     let harness = harness::<H>().await;
@@ -196,6 +197,14 @@ pub async fn keeps_what_each_request_asks_and_reads_it_back_whole<H: RequestsHar
         merged_article_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0c01),
         kept_article_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0c02),
         preferred_offer_id: Some(offer),
+    };
+    let dose = Asked::Dose {
+        article_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0c03),
+        dose: json!({
+            "unit": "piece",
+            "pieceWeight": { "value": "60", "unit": "gram" },
+            "values": [{ "kind": "offer", "id": offer.to_string(), "value": "50" }],
+        }),
     };
     let offer_object = JournalObject {
         kind: "offer".to_string(),
@@ -227,6 +236,10 @@ pub async fn keeps_what_each_request_asks_and_reads_it_back_whole<H: RequestsHar
                 vec![offer.to_string(), "c-1".to_string()],
             )
             .referencing(vec!["a-1".to_string()])
+            .build(),
+        a_request()
+            .with_id(a_request_id(5))
+            .asking(dose, vec![], vec![offer.to_string()])
             .build(),
     ];
 

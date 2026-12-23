@@ -15,14 +15,15 @@ use crate::{
     ArticleReplacement, ArticleRepository, ArticleSales, ArticleUse, ArticleUses,
     ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion, ArticlesToMerge,
     EveryPurchasePrice, Invoice, InvoiceFile, InvoiceId, InvoiceLineLink, InvoiceLineMatching,
-    InvoiceListing, InvoiceRepository, LabelConfirmed, LabelConfirmedId, ListedInvoice,
-    NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferMoveReading, OfferOfArticle,
-    OfferOfSupplier, OfferReading, OfferRepository, OfferToMove, PreferredOfferOfArticle,
-    PurchasePrice, PurchasePriceAddition, PurchasePriceDescription, PurchasePriceFault,
-    PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, QuantityNotConverting,
-    RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading, SupplierReplacement,
-    SupplierRepository, SupplierUses, Variant, VariantId, VenueVat, current_price_among,
-    in_the_order_named, in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
+    InvoiceListing, InvoiceRepository, InvoiceState, LabelConfirmed, LabelConfirmedId,
+    ListedInvoice, NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferMoveReading,
+    OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, OfferToMove,
+    PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition, PurchasePriceDescription,
+    PurchasePriceFault, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository,
+    QuantityNotConverting, RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading,
+    SupplierReplacement, SupplierRepository, SupplierUses, Variant, VariantId, VenueVat,
+    current_price_among, in_the_order_named, in_the_order_of_their_names, read_articles_to_merge,
+    read_offer_to_move,
 };
 use crate::{
     ArticleDoseReading, ArticleToDose, ComponentId, ComponentToDose, PackagingId, PackagingToDose,
@@ -855,6 +856,29 @@ impl InvoiceListing for InMemoryWriteUnit<InMemoryPurchasing> {
             .map(|(invoice, _)| invoice);
         Ok(invoices
             .filter(|invoice| invoice.state().is_recorded() && invoice.date().is_some_and(within))
+            .collect())
+    }
+
+    async fn invoices_to_review_holding(
+        &self,
+        article_id: ArticleId,
+    ) -> Result<Vec<Invoice>, InMemoryFailure> {
+        let stores = self.stores();
+        let holds = |link: &InvoiceLineLink| match link {
+            InvoiceLineLink::Offer { offer_id, .. } => stores
+                .offers
+                .iter()
+                .any(|offer| offer.id() == *offer_id && offer.article_id() == article_id),
+            InvoiceLineLink::Article { article_id: id, .. } => *id == article_id,
+            _ => false,
+        };
+        Ok(stores
+            .invoices
+            .iter()
+            .map(|(invoice, _)| invoice)
+            .filter(|invoice| *invoice.state() == InvoiceState::ToReview)
+            .filter(|invoice| invoice.lines().iter().any(|line| holds(line.link())))
+            .cloned()
             .collect())
     }
 }

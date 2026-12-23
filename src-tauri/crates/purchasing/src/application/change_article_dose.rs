@@ -14,7 +14,13 @@ use crate::domain::article_dose::{
     dosed_again,
 };
 use crate::domain::channel::{NamedChannel, PackagingId};
+use crate::domain::invoice::{Invoice, InvoiceId, InvoiceLineId};
+use crate::domain::invoice_line_link::InvoiceLineLink;
+use crate::domain::invoice_line_price::{
+    line_pack_for, line_pack_named, line_packs_in_one, pack_of_a_unit,
+};
 use crate::domain::offer::{Offer, OfferField, OfferReplacement, OffersToWrite};
+use crate::domain::offer_price::{PackDoesNotConvert, pack_in_the_unit_of};
 use crate::domain::recipe::ComponentId;
 use crate::domain::variant::Variant;
 
@@ -299,4 +305,66 @@ fn judged_asked(read: Option<ArticleToDose>, id: ArticleId, asked: &DoseAsked) -
         outcome: ChangeArticleDoseOutcome::Dose(refusal.outcome),
         message: refusal.message,
     })
+}
+
+/// A line of an invoice still to review that holds the article whose dose changes, as its
+/// recording will check it in the new unit (CPT-6, decided by Bram on 2026-12-23): the invoice,
+/// the line, and what its pack lacks to be counted in the new unit, `None` when it converts with
+/// the weights of the article after the change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvoiceLineDosed {
+    pub invoice_id: InvoiceId,
+    pub line_id: InvoiceLineId,
+    pub missing: Option<PackDoesNotConvert>,
+}
+
+/// The lines of the invoices given that hold the article of the dose, in the order of the
+/// invoices and of their lines, each checked as `record_invoice` checks it once the dose is
+/// changed: a line linked to an offer, its pack against the offer's after the change; a line
+/// linked to the article to gain an offer of it, the pack it gains in the unit of the article, then
+/// its pack printed against the one it gains.
+pub fn invoice_lines_after_the_dose(
+    dose: &ArticleDose,
+    invoices: &[Invoice],
+) -> Vec<InvoiceLineDosed> {
+    let offers: Vec<Offer> = dose
+        .offers
+        .iter()
+        .map(|dosed| dosed.after.clone())
+        .collect();
+    let article = &dose.after;
+    let mut dosed = Vec::new();
+    for invoice in invoices {
+        for line in invoice.lines() {
+            let missing = match line.link() {
+                InvoiceLineLink::Offer { offer_id, .. } => {
+                    let Some(offer) = offers.iter().find(|offer| offer.id() == *offer_id) else {
+                        continue;
+                    };
+                    let line_pack = line_pack_for(line.pack_name(), offer, &offers);
+                    line_packs_in_one(article, offer.pack().size(), line_pack.as_ref()).err()
+                }
+                InvoiceLineLink::Article {
+                    article_id, pack, ..
+                } if *article_id == article.id() => {
+                    let unit = line.pack_name().and_then(pack_of_a_unit);
+                    let named = line_pack_named(line.pack_name(), &offers);
+                    let line_pack = unit
+                        .as_ref()
+                        .or(named.as_ref())
+                        .filter(|size| *size != pack.size());
+                    pack_in_the_unit_of(article, pack.size())
+                        .and_then(|_| line_packs_in_one(article, pack.size(), line_pack))
+                        .err()
+                }
+                _ => continue,
+            };
+            dosed.push(InvoiceLineDosed {
+                invoice_id: invoice.id(),
+                line_id: line.id(),
+                missing,
+            });
+        }
+    }
+    dosed
 }

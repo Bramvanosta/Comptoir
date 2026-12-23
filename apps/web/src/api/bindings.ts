@@ -865,7 +865,8 @@ export type ArticleCreation = {
 
 /**
  *  The dose a person asks of an article: the unit, the weight of a piece and of a litre to keep
- *  with it, each left out (or `null`) to keep the article's, and the values typed.
+ *  with it, each left out (or `null`) to keep the article's, and the values typed. Written back as
+ *  it was typed when a tool of the connector asks the change as a request (CPT-6, 2026-12-23).
  */
 export type ArticleDoseTyped = {
 	unit: Unit,
@@ -1620,6 +1621,7 @@ export type DoseRowKind = "offer" | "component" | "packaging";
 /**
  *  A value typed in the new unit for a row that would stop converting: the pack size of an offer,
  *  the quantity of a line, the quantity per piece of a packaging, a decimal text such as `60`.
+ *  Written back as it was typed when a tool of the connector asks the change as a request.
  */
 export type DoseValueTyped = {
 	kind: DoseRowKind,
@@ -4483,7 +4485,7 @@ export type ReportDayChoice = {
 };
 
 /**  What a request asks, by its kind. */
-export type RequestAsks = "deletion" | "supplierPrices" | "wholeRecipe" | "merge";
+export type RequestAsks = "deletion" | "supplierPrices" | "wholeRecipe" | "merge" | "dose";
 
 /**
  *  A request accepted or refused: the write that journaled its decision, whose line of the journal
@@ -4950,7 +4952,8 @@ export type ShownArticle = {
  *  What dosing an article in another unit would change, as the sheet shows it, written nowhere:
  *  its title (`Doser Œufs exemple en pièces`), its text, the words of its button (`Doser en
  *  pièces`), the weights it needs, the offers, the lines of the recipes and the packaging touched,
- *  "Ce que ça change" with what is said under it (`Aucun coût ne change : chaque quantité garde son
+ *  the invoices still to review that hold the article with what is said under them (`null` for
+ *  none), "Ce que ça change" with what is said under it (`Aucun coût ne change : chaque quantité garde son
  *  poids.`, `null` for nothing), the recipes whose cost would be incomplete (`null` for none), what
  *  blocks the change (`null` for nothing), and whether it can be made as typed.
  */
@@ -4964,6 +4967,8 @@ export type ShownArticleDose = {
 	offers: ShownDoseRow[],
 	recipes: ShownDoseRow[],
 	packaging: ShownDoseRow[],
+	invoices: ShownDoseInvoice[],
+	invoicesSaid: string | null,
 	changes: ShownDoseChange[],
 	changesSaid: string | null,
 	incomplete: ShownDoseNotice | null,
@@ -5228,6 +5233,20 @@ export type ShownDoseChange = {
 	label: string,
 	before: string | null,
 	value: string,
+};
+
+/**
+ *  An invoice still to review with a line that holds the article, named in the sheet (CPT-6,
+ *  decided by Bram on 2026-12-23): its identifier, its title (`Facture GR-55140`, `Facture sans
+ *  numéro`), what is said under it, its supplier, its day and what its line becomes at its
+ *  recording (`Grossiste exemple, 18 déc. 2026. Sa ligne se compte en pièces.`), and whether that
+ *  says the recording would be refused until something is given.
+ */
+export type ShownDoseInvoice = {
+	invoiceId: string,
+	title: string,
+	detail: string,
+	warns: boolean,
 };
 
 /**  A notice of the sheet: its title and its text. */

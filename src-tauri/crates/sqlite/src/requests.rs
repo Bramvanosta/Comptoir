@@ -97,6 +97,10 @@ fn asked_of(asks: &Asked) -> Value {
             "keptArticleId": kept_article_id.to_string(),
             "preferredOfferId": preferred_offer_id.map(|id| id.to_string()),
         }),
+        Asked::Dose { article_id, dose } => json!({
+            "articleId": article_id.to_string(),
+            "dose": dose,
+        }),
     }
 }
 
@@ -193,6 +197,13 @@ fn asks_of(
                 Value::Null => None,
                 Value::String(text) => Some(uuid_in(&text, "its preferredOfferId", said)?),
                 _ => return Err(said("its preferred offer is no identifier")),
+            },
+        },
+        "dose" => Asked::Dose {
+            article_id: fields.id("articleId")?,
+            dose: match fields.take("dose")? {
+                dose @ Value::Object(_) => dose,
+                _ => return Err(said("the dose it asks is no JSON object")),
             },
         },
         _ => return Err(said("what it asks is of no known kind")),

@@ -62,8 +62,9 @@ pub use application::change_article::{
 };
 pub use application::change_article_dose::{
     ArticleDoseReading, ArticleToDose, ChangeArticleDoseOutcome, ChangeArticleDosePorts,
-    ChangeArticleDoseRequest, DoseChanged, PreviewArticleDoseRequest, WhatFollowsADose,
-    change_article_dose, preview_article_dose, read_article_to_dose,
+    ChangeArticleDoseRequest, DoseChanged, InvoiceLineDosed, PreviewArticleDoseRequest,
+    WhatFollowsADose, change_article_dose, invoice_lines_after_the_dose, preview_article_dose,
+    read_article_to_dose,
 };
 pub use application::change_offer::{
     ChangeOfferOutcome, ChangeOfferPorts, ChangeOfferRequest, ChangedOffer, change_offer,

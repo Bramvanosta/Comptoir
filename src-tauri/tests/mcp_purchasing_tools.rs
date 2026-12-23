@@ -1643,3 +1643,96 @@ async fn cpt_15_17_ac5_a_component_changed_after_the_merge_was_asked_makes_its_a
     assert_eq!(message, EGGS_NOT_CONVERTING);
     assert_eq!(entries_journaled(folder.path()).await.len(), journaled);
 }
+
+/// CPT-6 (decided by Bram on 2026-12-23): "Œufs exemple", dosed in grams with a carton of 3 kg,
+/// asked in pieces of 60 g by the assistant: the article and its offers are as they were, one
+/// request to validate waits for the change, the answer gives the preview `preview_article_dose`
+/// reads and says a person validates it in Activité; a change in the unit it has already is
+/// refused at once and asks nothing.
+#[tokio::test]
+async fn cpt_6_a_dose_asked_by_the_assistant_changes_nothing_and_waits_in_activite_with_its_preview()
+ {
+    use comptoir_example_data::supplier_id;
+    use comptoir_lib::commands::request_waiting_said;
+    use comptoir_requests::{Asked, list_waiting_requests};
+    let folder = mcp_example_support::example_folder().await;
+    let client = mcp_example_support::client_on(folder.path()).await;
+    let article = answered(
+        &client,
+        "create_article",
+        json!({"name": "\u{152}ufs exemple", "type": "ingredient", "unit": "gram"}),
+    )
+    .await;
+    let eggs = id_of(article["id"].as_str().expect("an id"));
+    answered(
+        &client,
+        "add_offer",
+        json!({
+            "articleId": eggs,
+            "supplierId": supplier_id::GROSSISTE,
+            "packSize": {"value": "3", "unit": "kilogram"},
+            "packName": "carton",
+        }),
+    )
+    .await;
+    let dose = json!({"unit": "piece", "pieceWeight": {"value": "60", "unit": "gram"}});
+    let preview = answered(
+        &client,
+        "preview_article_dose",
+        json!({"articleId": eggs, "dose": dose}),
+    )
+    .await;
+    let before = answered(&client, "read_article", json!({"id": eggs})).await;
+    let journaled = entries_journaled(folder.path()).await.len();
+
+    let answer = answered(
+        &client,
+        "change_article_dose",
+        json!({"articleId": eggs, "dose": dose}),
+    )
+    .await;
+    let same_unit = called(
+        &client,
+        "change_article_dose",
+        json!({"articleId": eggs, "dose": {"unit": "gram"}}),
+    )
+    .await;
+    let after = answered(&client, "read_article", json!({"id": eggs})).await;
+    closed(client).await;
+
+    let station = mcp_example_support::Station::opened(folder.path()).await;
+    let waiting = list_waiting_requests(station.purchasing.ports().await.unit)
+        .await
+        .expect("the requests");
+    station.closed().await;
+    assert_eq!(after, before);
+    let entries = entries_journaled(folder.path()).await;
+    assert!(entries.len() > journaled, "{entries:?}");
+    assert!(
+        entries[journaled..]
+            .iter()
+            .all(|(kind, _)| kind == "request"),
+        "{entries:?}"
+    );
+    let [request] = waiting.as_slice() else {
+        panic!("one request waits: {waiting:?}");
+    };
+    assert_eq!(answer["requestId"], request.id.to_string());
+    assert_eq!(request.asked_by, CLIENT_NAME);
+    let Asked::Dose {
+        article_id,
+        dose: asked,
+    } = &request.asks
+    else {
+        panic!("a dose: {:?}", request.asks);
+    };
+    assert_eq!(*article_id, eggs);
+    assert_eq!(asked["unit"], "piece");
+    assert_eq!(asked["pieceWeight"], json!({"value": "60", "unit": "gram"}));
+    assert_eq!(answer["dose"], preview);
+    assert_eq!(answer["state"], "waiting");
+    assert_eq!(answer["said"], request_waiting_said());
+    assert_eq!(answer["request"]["id"], answer["requestId"]);
+    let (refusal, _) = refusal_of(&same_unit);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+}

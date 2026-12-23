@@ -54,6 +54,7 @@ An invoice is read and recorded by a person in the application: the tools read t
 recorded and the spending (`read_invoice`, `read_spending`), but none sends a file to be read nor
 records an invoice. When the person has an invoice, say they drop it on Factures.
 
-A deletion, a removal or a merge of two articles (`merge_articles`) is not applied by a tool: it
-waits in Activité for a person to validate it (see `conventions`), as a recipe written whole
-(`create_whole_recipe`) and the prices of a supplier changed together (`add_supplier_prices`) do.
+A deletion, a removal, a merge of two articles (`merge_articles`) or a change of the unit an
+article is dosed in (`change_article_dose`) is not applied by a tool: it waits in Activité for a
+person to validate it (see `conventions`), as a recipe written whole (`create_whole_recipe`) and
+the prices of a supplier changed together (`add_supplier_prices`) do.

@@ -128,6 +128,11 @@ fn asked_of(asked: RequestAsked, station_time: &dyn StationTime) -> Result<Asked
             kept_article_id,
             preferred_offer_id,
         },
+        RequestAsked::Dose { article_id, dose } => Asked::Dose {
+            article_id,
+            dose: serde_json::to_value(dose)
+                .unwrap_or_else(|e| panic!("A dose typed is written as JSON: {e}")),
+        },
     })
 }
 
@@ -177,6 +182,7 @@ pub(super) fn not_decided(
 fn decision_refused(
     refusal: Refusal<RequestOutcome<ErrorDto>>,
     changed: Option<String>,
+    dosing: bool,
 ) -> ErrorDto {
     let message = sentence_of(&refusal.message);
     match not_decided(refusal, changed) {
@@ -188,7 +194,7 @@ fn decision_refused(
         refused => ErrorDto::OperationRefused {
             message,
             data: crate::contract::OperationNotAccepted {
-                said: operation_refused_said(&refused, Refused::Now),
+                said: operation_refused_said(&refused, Refused::Now, dosing),
                 refused: Box::new(refused),
             },
         },
@@ -205,9 +211,14 @@ pub(super) enum Refused {
 
 /// Why the operation of a request is refused, as the row and the inspector of the request say it,
 /// before the request can only be refused: what keeps a recipe or an article from its deletion,
-/// named; any other refusal in one sentence, in the mood `when` gives.
-pub(super) fn operation_refused_said(refused: &ErrorDto, when: Refused) -> String {
+/// or an article from a change of its dose (`dosing`), named; any other refusal in one sentence,
+/// in the mood `when` gives.
+pub(super) fn operation_refused_said(refused: &ErrorDto, when: Refused, dosing: bool) -> String {
     let why = match refused {
+        ErrorDto::ArticleSold { data, .. } if dosing => format!(
+            "Cet article ne peut pas changer de dosage tant qu'il est vendu sur {}.",
+            data.channels_shown
+        ),
         ErrorDto::RecipeSold { data, .. } => format!(
             "Cette recette ne peut pas \u{EA}tre supprim\u{E9}e tant qu'elle est vendue sur {}.",
             data.channels_shown
@@ -610,6 +621,7 @@ fn request_shown<J>(
             Asked::SupplierPrices { .. } => RequestAsks::SupplierPrices,
             Asked::WholeRecipe { .. } => RequestAsks::WholeRecipe,
             Asked::Merge { .. } => RequestAsks::Merge,
+            Asked::Dose { .. } => RequestAsks::Dose,
         },
         actor: actor_of(&actor, journal),
         verb_shown: said.asked,
@@ -688,7 +700,7 @@ pub(super) struct RequestSaid {
 
 /// What a request asks as its sentences say it, its object named from the names of the entry of
 /// its asking: the object of a deletion, as the journal names it; the supplier of prices; the
-/// article merged.
+/// article merged; the article dosed again.
 pub(super) fn request_said(told: &AskedTold, names: &[ObjectName]) -> RequestSaid {
     let said = |verb: &str, infinitive: String, noun: Option<&str>, object: String| {
         // "de" elided before a vowel, as French writes it: "demande d'arrêter de vendre".
@@ -725,6 +737,10 @@ pub(super) fn request_said(told: &AskedTold, names: &[ObjectName]) -> RequestSai
                 .clone()
                 .unwrap_or_else(|| "sans nom".to_string());
             said("propose", "cr\u{E9}er la recette".to_string(), None, name)
+        }
+        "dose" => {
+            let article = names_shown(ARTICLE_OBJECT_KIND, names).name;
+            said("propose", "doser".to_string(), None, article)
         }
         _ => {
             let merged = names
@@ -820,7 +836,8 @@ fn owner_named(names: &[ObjectName], kind: &str) -> Option<String> {
 /// What a request holds, said before the time it was asked: what a deletion deletes with its
 /// object, counted by kind (`5 composants, 3 étapes.`); the articles of the prices, three named
 /// and the others counted, and their day (`Sucre, oeufs, thé vert et 3 autres, à partir du 1er
-/// déc.`); the components, the new articles and the steps of a recipe; the article a merge keeps.
+/// déc.`); the components, the new articles and the steps of a recipe; the article a merge keeps;
+/// the unit a change of dose asks (`en pièces.`).
 fn held_said(
     station_time: &dyn StationTime,
     request: &Request,
@@ -895,6 +912,10 @@ fn held_said(
                 }
             })
         }
+        Asked::Dose { dose, .. } => Some(super::doses::unit_of_a_dose_asked(dose).map_or_else(
+            || "dans une autre unit\u{E9}.".to_string(),
+            |unit| format!("en {}.", super::doses::units_said(unit)),
+        )),
     }
 }
 
@@ -1036,7 +1057,17 @@ where
         }
         _ => None,
     };
-    Err(decision_refused(refusal, changed))
+    // Only a refusal of the operation is said by what it asks.
+    let dosing = match &refusal.outcome {
+        RequestOutcome::Operation(_) => purchasing
+            .unit
+            .find_request(RequestId::from(id))
+            .await
+            .map_err(ErrorDto::database)?
+            .is_some_and(|request| matches!(request.asks, Asked::Dose { .. })),
+        _ => false,
+    };
+    Err(decision_refused(refusal, changed, dosing))
 }
 
 /// The write that journaled a decision, as the line of the journal names it.
@@ -1062,7 +1093,7 @@ pub async fn refuse_request_inner(
         .map_err(failed)?
     {
         Ok(decided) => Ok(written(&decided)),
-        Err(refusal) => Err(decision_refused(refusal, None)),
+        Err(refusal) => Err(decision_refused(refusal, None, false)),
     }
 }
 

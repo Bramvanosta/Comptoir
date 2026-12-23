@@ -51,6 +51,7 @@ use comptoir_requests::{
 use uuid::Uuid;
 
 use super::articles::failed;
+use super::doses::{dose_of_a_request, preview_article_dose_inner, units_said};
 use super::full_costs::{costs_at_another_price, full_cost_of_a_recipe_to_be};
 use super::journal::actor_of;
 use super::journal_said::{counted_as, said_of};
@@ -75,7 +76,7 @@ use super::undo::changed_since_said;
 use crate::contract::{
     CountedParts, ErrorDto, JournalActor, RequestAsks, RequestFigure, RequestLine,
     RequestNotAccepted, RequestObjectOpened, RequestOpens, RequestSection, RequestStateShown,
-    ShownChange, ShownRequestToDecide,
+    ShownArticleDose, ShownChange, ShownDoseRow, ShownRequestToDecide,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -108,6 +109,9 @@ const DELETION_UNDONE_HERE: &str = "Valid\u{E9}e, la suppression s'annule ici.";
 
 /// What a merge says under what it changes.
 const MERGE_UNDONE_HERE: &str = "Valid\u{E9}e, la fusion s'annule ici.";
+
+/// What a change of dose says under what it changes.
+const DOSE_UNDONE_HERE: &str = "Valid\u{E9}e, le changement de dosage s'annule ici.";
 
 /// What the prices of a supplier and a recipe written whole say under what they change.
 const WHOLE: &str = "Se valide ou se refuse en entier.";
@@ -239,7 +243,8 @@ where
     // never against today, and without the dry run of its acceptance.
     let waiting = request.state.kind() == RequestStateKind::Waiting;
     let not_accepted = if waiting {
-        not_accepted(purchasing, journal, request_id).await?
+        let dosing = matches!(request.asks, Asked::Dose { .. });
+        not_accepted(purchasing, journal, request_id, dosing).await?
     } else {
         None
     };
@@ -346,6 +351,37 @@ where
             }
             "Fusionner".to_string()
         }
+        Asked::Dose { article_id, dose } => {
+            shown.asks = RequestAsks::Dose;
+            let typed = dose_of_a_request(dose);
+            let units = typed
+                .as_ref()
+                .map(|typed| units_said(typed.unit.into()))
+                .unwrap_or("une autre unit\u{E9}");
+            shown.subtitle = format!("Dosage en {units} demand\u{E9} {by}");
+            shown.footnote = Some(DOSE_UNDONE_HERE.to_string());
+            // A change its preview refuses can only be refused: `notAccepted` says why.
+            let previewed = match typed {
+                Some(typed) if waiting => Some(
+                    preview_article_dose_inner(
+                        purchasing,
+                        costs,
+                        *article_id,
+                        typed,
+                        counted_parts,
+                    )
+                    .await,
+                ),
+                _ => None,
+            };
+            match previewed {
+                Some(Ok(previewed)) => {
+                    shown.sections = dose_sections(&previewed);
+                    previewed.action
+                }
+                _ => format!("Doser en {units}"),
+            }
+        }
     };
     let refused = request.state.kind() == RequestStateKind::Refused;
     let (icon, opens) = icon_and_opens(purchasing, journal, &request, refused).await?;
@@ -411,6 +447,7 @@ where
     let (refused, accepted) = match &request.asks {
         Asked::Deletion { .. } => ("Suppression refus\u{E9}e", "Suppression valid\u{E9}e"),
         Asked::Merge { .. } => ("Fusion refus\u{E9}e", "Fusion valid\u{E9}e"),
+        Asked::Dose { .. } => ("Dosage refus\u{E9}", "Dosage valid\u{E9}"),
         Asked::SupplierPrices { .. } => ("Refus\u{E9}s", "Valid\u{E9}s"),
         Asked::WholeRecipe { .. } => ("Refus\u{E9}e", "Valid\u{E9}e"),
     };
@@ -602,6 +639,17 @@ where
                     page_opens(purchasing, RequestObjectOpened::Article, &merged).await?,
                 )),
                 // The article merged is gone: no icon of another under its name.
+                None => Ok((None, None)),
+            }
+        }
+        Asked::Dose { article_id, .. } => {
+            let article = article_id.to_string();
+            match article_icon(purchasing, &article).await? {
+                Some(icon) if !refused => Ok((Some(icon), None)),
+                Some(icon) => Ok((
+                    Some(icon),
+                    page_opens(purchasing, RequestObjectOpened::Article, &article).await?,
+                )),
                 None => Ok((None, None)),
             }
         }
@@ -799,6 +847,7 @@ async fn not_accepted<J>(
     purchasing: &SqlitePurchasingPorts<'_>,
     journal: &JournalPorts<'_, J>,
     id: RequestId,
+    dosing: bool,
 ) -> Result<Option<RequestNotAccepted>, ErrorDto>
 where
     J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
@@ -830,7 +879,9 @@ where
         ErrorDto::UnknownRequest { data, .. }
         | ErrorDto::NoLongerWaiting { data, .. }
         | ErrorDto::ChangedSince { data, .. } => data.said.clone(),
-        operation if of_the_operation => operation_refused_said(operation, Refused::WouldBe),
+        operation if of_the_operation => {
+            operation_refused_said(operation, Refused::WouldBe, dosing)
+        }
         _ => ONLY_REFUSED.to_string(),
     };
     Ok(Some(RequestNotAccepted { said, refused }))
@@ -1704,6 +1755,118 @@ fn merge_sections(previewed: &MergePreviewed, kept: String) -> Vec<RequestSectio
         section("Ce que la fusion change", None, lines),
         section("Co\u{FB}t", None, cost_lines),
     ]
+}
+
+/// What a change of dose would change, as its inspector says it from its preview, the sheet "Doser
+/// … en …" in the sections of a request (decided by Bram on 2026-12-23): the weights it needs, the
+/// offers, the lines of the recipes, the packaging and the invoices to review it touches, each with
+/// what becomes of it, then "Ce que ça change" with the recipes whose cost would be incomplete. A
+/// change its sales block shows what blocks it alone.
+fn dose_sections(previewed: &ShownArticleDose) -> Vec<RequestSection> {
+    if let Some(blocked) = &previewed.blocked {
+        let mut said = line(&blocked.title, String::new());
+        said.value = None;
+        said.detail = Some(blocked.text.clone());
+        said.warns = true;
+        return vec![section("Ce que le dosage change", None, vec![said])];
+    }
+    let mut sections = Vec::new();
+    if !previewed.weights.is_empty() {
+        let weights = previewed
+            .weights
+            .iter()
+            .map(|weight| {
+                let value = weight.value.as_ref().map_or_else(
+                    || "inconnu".to_string(),
+                    |held| format!("{} {}", held.value, mass_unit_said(held.unit)),
+                );
+                let mut weighed = line(&weight.label, value);
+                weighed.detail = Some(weight.hint.clone());
+                weighed
+            })
+            .collect();
+        sections.push(section("Poids", None, weights));
+    }
+    let rows = |title: &str, rows: &[ShownDoseRow]| {
+        (!rows.is_empty()).then(|| {
+            let lines = rows
+                .iter()
+                .map(|row| RequestLine {
+                    label: row.title.clone(),
+                    detail: Some(row.detail.clone()),
+                    before: None,
+                    value: row
+                        .tag
+                        .clone()
+                        .or_else(|| match (&row.value, &row.unit_shown) {
+                            (Some(value), Some(unit)) if !value.is_empty() => {
+                                Some(format!("{value} {unit}"))
+                            }
+                            _ => None,
+                        }),
+                    icon: None,
+                    warns: row.warns,
+                })
+                .collect();
+            section(title, Some(number(rows.len())), lines)
+        })
+    };
+    sections.extend(rows("Offres", &previewed.offers));
+    sections.extend(rows("Recettes", &previewed.recipes));
+    sections.extend(rows("Emballages", &previewed.packaging));
+    if !previewed.invoices.is_empty() {
+        let invoices = previewed
+            .invoices
+            .iter()
+            .map(|invoice| {
+                let mut named = line(&invoice.title, String::new());
+                named.value = None;
+                named.detail = Some(invoice.detail.clone());
+                named.warns = invoice.warns;
+                named
+            })
+            .collect();
+        let mut to_review = section(
+            "Factures \u{E0} relire",
+            Some(number(previewed.invoices.len())),
+            invoices,
+        );
+        to_review.note = previewed.invoices_said.clone();
+        sections.push(to_review);
+    }
+    let mut changes: Vec<RequestLine> = previewed
+        .changes
+        .iter()
+        .map(|change| RequestLine {
+            label: change.label.clone(),
+            detail: None,
+            before: change.before.clone(),
+            value: Some(change.value.clone()),
+            icon: None,
+            warns: false,
+        })
+        .collect();
+    if let Some(incomplete) = &previewed.incomplete {
+        let mut said = line(&incomplete.title, String::new());
+        said.value = None;
+        said.detail = Some(incomplete.text.clone());
+        said.warns = true;
+        changes.push(said);
+    }
+    if !changes.is_empty() || previewed.changes_said.is_some() {
+        let mut changed = section("Ce que \u{E7}a change", None, changes);
+        changed.note = previewed.changes_said.clone();
+        sections.push(changed);
+    }
+    sections
+}
+
+/// The unit of a weight as a line writes it after its value: `g`, `kg`.
+fn mass_unit_said(unit: crate::contract::Unit) -> &'static str {
+    match unit {
+        crate::contract::Unit::Kilogram => "kg",
+        _ => "g",
+    }
 }
 
 /// The Tauri command of the inspector of a request, on the database of the application, with the

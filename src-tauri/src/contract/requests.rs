@@ -14,7 +14,8 @@ use super::journal::JournalActor;
 /// (`recipe`, `recipe-component`, `fixed-charge-amount`…) and its identifier; the prices of offers
 /// of one supplier from one day, each amount as it was typed; a recipe written whole, as a draft
 /// kept is written (`DraftCreation`); the merge of an article into another, with the offer the
-/// kept article prefers after it when the assistant chose one.
+/// kept article prefers after it when the assistant chose one; the change of the unit an article
+/// is dosed in, as `change_article_dose` is sent it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(
     tag = "asks",
@@ -40,6 +41,10 @@ pub enum RequestAsked {
         kept_article_id: Uuid,
         #[serde(default)]
         preferred_offer_id: Option<Uuid>,
+    },
+    Dose {
+        article_id: Uuid,
+        dose: super::ArticleDoseTyped,
     },
 }
 
@@ -69,6 +74,7 @@ pub enum RequestAsks {
     SupplierPrices,
     WholeRecipe,
     Merge,
+    Dose,
 }
 
 /// The requests a list asks: those of the states given, the waiting ones when it gives none.
