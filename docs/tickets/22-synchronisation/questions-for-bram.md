@@ -1,6 +1,8 @@
 # Questions for Bram, milestone S
 
-The choices the framing study of S ([`README.md`](README.md)) cannot make alone, written on 2026-12-23. Each gives its context in two lines, its options with Claude's recommendation first, and why. The answers go to `decisions.md` with their date; then the screens are drawn and the tickets written.
+The choices the framing study of S ([`README.md`](README.md)) cannot make alone, written on 2026-12-23. Each gives its context in two lines, its options with Claude's recommendation first, and why.
+
+**Answered by Bram on 2026-12-23**: "Oui, tes recos". Every recommendation, option A of each question, is decided and written in [`../../decisions.md`](../../decisions.md), "The choices of the synchronisation (S)". The plan of ChatGPT the venue uses, asked with question 8, is not answered yet: it stays open in [`../../questions.md`](../../questions.md), and the design does not depend on it.
 
 ## 1. "The last write wins": per field or per object?
 

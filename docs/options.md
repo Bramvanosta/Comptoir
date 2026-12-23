@@ -18,7 +18,7 @@ The state without the history, one line each. The history is in [`decisions.md`]
 | Format and lint | Biome (default of the engineering rules, lot 2 may change it) | 2026-11-30 |
 | First usable version | Recipe sheets at full cost; the forecast after | 2026-11-30 |
 | First forecast | Prepared outside the tool; no milestone carries a deadline | 2026-11-30 |
-| Accounts | None in the first version: one station, one venue; several stations planned, with a synchronisation | 2026-12-02 |
+| Accounts | None: one venue; several stations share its data through a synchronisation server, each linked by a key made on a station already linked | 2026-12-23 |
 | Device | A macOS application, installed; a native mobile application later | 2026-12-02 |
 | Supported Macs | Macs with Apple Silicon and an Intel Mac on macOS 10.13 High Sierra: one universal application, minimum macOS 10.13, one interface built for the WebKit of Safari 13.1; the assistant only where its client runs (macOS 13 or later) | 2026-12-02 |
 | Labour in a recipe | Working time of the steps at the target hourly rate; the time is optional and the cost shows with or without labour | 2026-11-30 |
@@ -28,7 +28,7 @@ The state without the history, one line each. The history is in [`decisions.md`]
 | Invoice reading | In the milestone after the first; prices typed by hand first | 2026-11-30 |
 | MCP connector | A local MCP server delivered with the application, reads and writes | 2026-12-02 |
 | Out of scope | Till, accounting, ordering from the table, automatic price of made-to-order cakes, real-time stock, staff planning and payroll | 2026-11-30 |
-| Hosting | None: the data lives on the station; a synchronisation server, optional, is deployed by whoever runs it | 2026-12-02 |
+| Hosting | The data lives on the station; the synchronisation server, optional, is deployed by whoever runs it, from a Docker image for Linux published on GitHub with each release, on a small VPS behind Caddy | 2026-12-23 |
 | Processes | The Tauri application (Rust core, React interface) and its local MCP server; later the core in a server mode for the synchronisation | 2026-12-02 |
 | Database | SQLite on the station | 2026-12-02 |
 | Storage model | Tables plus a journal of changes | 2026-11-30 |
@@ -37,8 +37,8 @@ The state without the history, one line each. The history is in [`decisions.md`]
 | What the interface does | It shows what the core answers, computing and formatting nothing; a write sends what was typed, read by the core | 2026-12-02 |
 | Interface target | The WebKit of Safari 13.1 (`safari >= 13.1` in the root `package.json`), checked mechanically | 2026-12-02 |
 | Interface components | Native elements and components of `packages/ui`, the popups placed by `@floating-ui/dom` and the focus held by `focus-trap`; no Base UI | 2026-12-02 |
-| Sign-in | None in the first version; only between the application and its synchronisation server, later | 2026-12-02 |
-| Connector sign-in | None: the MCP server is local, started by the assistant's client on the station | 2026-12-02 |
+| Sign-in | None on the station; a station speaks to its synchronisation server with its own secret, kept in the Keychain and hashed on the server | 2026-12-23 |
+| Connector sign-in | None for the local MCP server, started by the assistant's client on the station; OAuth 2.1 served by the synchronisation server for its remote endpoint, the access approved by a code of six digits made on a linked station | 2026-12-23 |
 | Assistant writes | Applied at once, journaled, undoable; deletions and bulk changes validated in the application | 2026-11-30 |
 | Offline | Everything works offline; the technical sheet prints | 2026-12-02 |
 | Repository layout | A pnpm workspace for the interface and its packages, a Cargo workspace for the core, as Ranch is laid out | 2026-12-02 |
@@ -84,7 +84,7 @@ The state without the history, one line each. The history is in [`decisions.md`]
 | Security level | A desktop application: signed, notarized, signed updates, no port opened; the minimum of an exposed service for the synchronisation server | 2026-12-02 |
 | Accessibility | Automatic check on every screen, blocking | 2026-11-30 |
 | Example data | One fictional set shared by mockups, journeys and development | 2026-11-30 |
-| Backups | Daily, off the server, thirty days, restore tried at every milestone; built once the deployment is decided | 2026-11-30 |
+| Backups | Daily, encrypted, off the server, thirty days, restore tried at every milestone; built with the synchronisation server (milestone S) | 2026-12-23 |
 | Definition of done | Criteria, named tests seen failing, checks green, screenshots, glossary, docs | 2026-12-02 |
 | Slices | The first usable version in three milestones, M1 to M3, each accepted by Bram, the connector growing with each. Steps and their times are typed and read from M1; labour and energy are computed from them in M2 | 2026-11-30 |
 | After the first usable version | Forecast (M4), then invoice reading (M5) | 2026-11-30 |
@@ -97,7 +97,7 @@ The state without the history, one line each. The history is in [`decisions.md`]
 | Navigation entries | An entry appears with its first screen | 2026-11-30 |
 | Password recovery | By e-mail, sent through Resend | 2026-11-30 |
 | Loss on an ingredient | The quantity typed goes into the recipe; the loss is added to find what is bought | 2026-11-30 |
-| Reachability | Through a tunnel, from the web | 2026-11-30 |
+| Reachability | The synchronisation server, over HTTPS; no tunnel or relay to a station | 2026-12-23 |
 | Password rules | Twelve characters at least, not a most common password, the two entries alike; each shown under the field and green once met | 2026-11-30 |
 | Journal before M3 | A read-only list of the journal from M1; undo and validations in M3 | 2026-11-30 |
 | Unit that does not convert | Accepted; the cost is incomplete and names the missing conversion | 2026-11-30 |
@@ -109,5 +109,5 @@ The state without the history, one line each. The history is in [`decisions.md`]
 | Desktop framework | Tauri 2, on the model of Ranch | 2026-12-02 |
 | Distribution | A DMG signed and notarized with Bram's Apple account, signed updates, a release workflow that builds without secrets and signs apart | 2026-12-02 |
 | Backup | A manual export of the data, read back by an import | 2026-12-02 |
-| Synchronisation | Later: a server set in the application, the same core in a server mode; the last write wins, no lock | 2026-12-02 |
+| Synchronisation | A server set in the application, the same core in a server mode, ordering the writes of the journal; the last write wins per field, a write that breaks a rule made to fit or refused and said, no lock; one version of the schema for all; a station that joins takes the server's data, a copy kept | 2026-12-23 |
 | Identifiers | Made by the core (UUID v7), so two stations never make the same | 2026-12-02 |

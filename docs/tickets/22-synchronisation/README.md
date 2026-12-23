@@ -6,7 +6,7 @@ Milestone: S, synchronisation.
 
 ## Notes
 
-This README is the framing study of S, written on 2026-12-23. Nothing in it is decided: the choices it raises are asked of Bram in [`questions-for-bram.md`](questions-for-bram.md), each with its options and Claude's recommendation. Once he has answered, his answers go to `decisions.md` with their date, the screens listed under "The screens to draw" are drawn and validated, and only then are the tickets below written in full, one file each (Q-603). Until then the tickets are titled only, at the end of this file.
+This README is the framing study of S, written on 2026-12-23. The choices it raises were asked of Bram in [`questions-for-bram.md`](questions-for-bram.md) and decided the same day, each by its recommendation ([`../../decisions.md`](../../decisions.md), "The choices of the synchronisation (S)"). Now that he has answered, his answers go to `decisions.md` with their date, the screens listed under "The screens to draw" are drawn and validated, and only then are the tickets below written in full, one file each (Q-603). Until then the tickets are titled only, at the end of this file.
 
 The facts about ChatGPT, the MCP specification and rmcp were read on 2026-12-23 on the official pages named where they are used. They change often: each ticket that builds on one reads its page again.
 
