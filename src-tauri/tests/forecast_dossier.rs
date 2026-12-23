@@ -6,7 +6,8 @@
 //! written, then read back with a reader of PDF: its pages, A4 landscape, their head, sentence and
 //! footer (AC1); their text, in the third person, every figure the screens' (AC2); their colours
 //! (AC3); the pages left out and a cost missing (AC4); the file written where the save dialog says,
-//! the same bytes for the same day (AC5).
+//! the same bytes for the same day (AC5). CPT-27.33: the six last pages, from the income
+//! statement to the scenarios, read back the same way.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod forecast_support;
@@ -16,13 +17,14 @@ mod support;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use comptoir_example_data::channel_id;
+use comptoir_example_data::{channel_id, forecast_id};
 use comptoir_journal::testing::contract::time;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::commands::{
     add_forecast_sale_inner, change_forecast_inner, export_forecast_dossier_inner,
-    forecast_dossier_inner, list_shown_changes_inner, read_forecast_export_inner,
-    read_forecast_summary_inner, read_forecast_year_inner, undo_write_inner,
+    forecast_dossier_inner, list_shown_changes_inner, read_forecast_cash_inner,
+    read_forecast_export_inner, read_forecast_summary_inner, read_forecast_year_inner,
+    undo_write_inner,
 };
 use comptoir_lib::contract::{
     ForecastDossierChoice, ForecastExported, ForecastPageKey, JournalAction, JournalSaid,
@@ -35,7 +37,9 @@ use forecast_support::ForecastStation;
 use forecast_support::in_memory::{
     InMemoryStation, as_json, given, on_both, the_same, the_two_stations,
 };
-use lopdf::{Document, Object};
+use std::collections::BTreeMap;
+
+use lopdf::{Document, Encoding, Object};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -213,21 +217,33 @@ async fn step_1_activite_says_the_facts_typed_and_their_undo_takes_them_away() {
 // ---------- the dossier read back ----------
 
 /// Every page of the sheet, as it opens.
-const EVERY_PAGE: [ForecastPageKey; 5] = [
+const EVERY_PAGE: [ForecastPageKey; 9] = [
     ForecastPageKey::Cover,
     ForecastPageKey::Project,
     ForecastPageKey::Sales,
     ForecastPageKey::Assumptions,
     ForecastPageKey::Charges,
+    ForecastPageKey::IncomeStatement,
+    ForecastPageKey::CashPlan,
+    ForecastPageKey::Financing,
+    ForecastPageKey::Scenarios,
 ];
+
+/// The pages of the dossier with every page checked.
+const PAGES: usize = 13;
 
 /// The footer of every page but the cover, on the set's today.
 const FOOTER: &str = "\u{C9}tabli le 30 nov. 2026, sc\u{E9}nario de base, sans TVA";
 
+/// The pages chosen with the base, "Prudent" and "Ambitieux", as the sheet opens.
 fn the_choice(pages: &[ForecastPageKey]) -> ForecastDossierChoice {
     ForecastDossierChoice {
         pages: pages.to_vec(),
-        scenarios: vec![None],
+        scenarios: vec![
+            None,
+            Some(forecast_id::scenario(1).to_string()),
+            Some(forecast_id::scenario(2).to_string()),
+        ],
     }
 }
 
@@ -361,16 +377,16 @@ fn commandes_de_fetes() -> Value {
 
 // ---------- AC1 ----------
 
-/// AC1: every page chosen, the dossier holds the seven pages of this ticket in A4 landscape, each
-/// but the cover with the head, its title and the footer with its number out of seven; the cover
-/// says the venue, the years and the figures of the example as the screens write them.
+/// AC1: every page chosen, the dossier holds its pages in A4 landscape, each but the cover with the
+/// head, its title and the footer with its number out of all; the cover says the venue, the years
+/// and the figures of the example as the screens write them, and names every part.
 #[tokio::test]
-async fn ac1_the_seven_pages_their_frame_and_the_figures_of_the_cover() {
+async fn ac1_the_pages_their_frame_and_the_figures_of_the_cover() {
     let station = ForecastStation::loaded(WITHOUT_VAT).await;
     let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
     let dossier = read_back(&bytes);
 
-    assert_eq!(dossier.sizes, vec![(297.0, 210.0); 7]);
+    assert_eq!(dossier.sizes, vec![(297.0, 210.0); PAGES]);
     let titles = [
         "02 Le projet",
         "03 Les ventes",
@@ -378,6 +394,12 @@ async fn ac1_the_seven_pages_their_frame_and_the_figures_of_the_cover() {
         "05 Les hypoth\u{E8}ses, les ventes",
         "06 Les hypoth\u{E8}ses, le calendrier et les charges",
         "07 Les charges",
+        "08 Compte de r\u{E9}sultat et seuil",
+        "09 Plan de tr\u{E9}sorerie 2027",
+        "10 Le compte en fin de mois",
+        "11 Tr\u{E9}sorerie 2028 et 2029",
+        "12 Financement",
+        "13 Sc\u{E9}narios et sensibilit\u{E9}",
     ];
     for (at, title) in titles.iter().enumerate() {
         let number = at + 2;
@@ -387,7 +409,7 @@ async fn ac1_the_seven_pages_their_frame_and_the_figures_of_the_cover() {
             "Dossier pr\u{E9}visionnel 2027 \u{E0} 2029",
             title,
             FOOTER,
-            &format!("{number} sur 7"),
+            &format!("{number} sur {PAGES}"),
         ] {
             assert!(page.contains(said), "page {number} says {said}: {page}");
         }
@@ -429,7 +451,7 @@ async fn ac1_the_seven_pages_their_frame_and_the_figures_of_the_cover() {
         "81 % des d\u{E9}penses sur devis ou contrat",
         "28 459 \u{20AC} de seuil de rentabilit\u{E9}, 59 493 \u{20AC} avec la r\u{E9}mun\u{E9}ration vis\u{E9}e",
         "Chiffre d'affaires 54 614 58 983 61 932",
-        "Sommaire : le projet, les ventes, les hypoth\u{E8}ses, les charges.",
+        "Sommaire : le projet, les ventes, les hypoth\u{E8}ses, les charges, le compte de r\u{E9}sultat, la tr\u{E9}sorerie, le financement, les sc\u{E9}narios.",
     ] {
         assert!(cover.contains(said), "the cover says {said}: {cover}");
     }
@@ -467,7 +489,8 @@ async fn ac2_the_third_person_the_project_typed_and_the_figures_of_the_screens()
     let dossier = read_back(&bytes);
 
     for (at, page) in dossier.texts.iter().enumerate() {
-        let words: Vec<String> = page
+        // "Comptoir et rangements" is an investment of the set, a counter, not the application.
+        let words: Vec<String> = (page.replace("Comptoir et rangements", ""))
             .split(|c: char| !c.is_alphabetic())
             .map(str::to_lowercase)
             .collect();
@@ -569,8 +592,8 @@ async fn ac3_the_plum_of_the_venue_nothing_green_and_the_first_letter_without_a_
     assert_eq!(the_dossier_in_memory(&in_memory).await, bytes);
 
     let without = read_back(&the_dossier_in_memory(&in_memory.without_a_logo()).await);
-    assert_eq!(without.texts.len(), 7);
-    for number in 2..=7 {
+    assert_eq!(without.texts.len(), PAGES);
+    for number in 2..=PAGES {
         let page = without.page(number);
         assert!(
             page.contains("P P\u{E2}tisserie exemple") || page.starts_with("P "),
@@ -653,7 +676,7 @@ async fn ac4_a_cost_missing_is_said_on_the_cover_and_on_each_page_it_reaches() {
     let (bytes, _) = the_dossier(&on_sqlite, &EVERY_PAGE).await;
     let dossier = read_back(&bytes);
     let note = "Un co\u{FB}t manque : le co\u{FB}t de \u{AB} Commandes de f\u{EA}tes \u{BB} est compt\u{E9} sans";
-    for number in [1, 3, 4, 5] {
+    for number in [1, 3, 4, 5, 8, 9, 10, 11, 12, 13] {
         let page = dossier.page(number);
         assert!(page.contains(note), "page {number}: {page}");
         assert!(page.contains("au plus"), "page {number}: {page}");
@@ -758,4 +781,367 @@ async fn ac5_the_dossier_is_written_where_the_save_dialog_says_the_same_bytes_ea
     .expect("the export run");
     assert_eq!(outcome, ForecastExported::Cancelled);
     assert!(cancelled.said.lock().expect("said").is_empty());
+}
+
+// ---------- CPT-27.33 ----------
+
+/// The cells of a row of a screen's table as the dossier writes them, one after the other.
+fn written_row(row: &comptoir_lib::contract::FigureRow) -> String {
+    (row.cells.iter())
+        .map(|cell| normalized(cell.text.trim_end_matches('\u{20AC}')))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// CPT-27.33 AC1: page 8 gives the income statement over the three years, its result and its
+/// self-financing capacity, then the break-even without pay and with the pay aimed for.
+#[tokio::test]
+async fn cpt_27_33_ac1_the_income_statement_and_the_break_even() {
+    let station = ForecastStation::loaded(WITHOUT_VAT).await;
+    let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
+    let page = read_back(&bytes).page(8).to_string();
+
+    for said in [
+        "08 Compte de r\u{E9}sultat et seuil",
+        "1 517 \u{20AC} de r\u{E9}mun\u{E9}ration par mois la premi\u{E8}re ann\u{E9}e, 1 922 \u{20AC} la troisi\u{E8}me ; sans r\u{E9}mun\u{E9}ration, le seuil est atteint fin juillet.",
+        "2027 2028 2029 Chiffre d'affaires 54 614 58 983 61 932",
+        "Achats consomm\u{E9}s \u{2212} 6 198",
+        "Cotisations de l'exploitant \u{2212} 7 100",
+        "Exc\u{E9}dent brut d'exploitation 21 096",
+        "R\u{E9}sultat de l'exercice 18 204 21 536 23 066",
+        "Par mois 1 517 1 795 1 922",
+        "Capacit\u{E9} d'autofinancement 20 757 24 089 25 620",
+        "Seuil sans r\u{E9}mun\u{E9}ration 28 459 \u{20AC} atteint fin juillet 2027",
+        "Seuil avec 1 800 \u{20AC} par mois 59 493 \u{20AC} il manque 4 880 \u{20AC}",
+        "Taux de marge 69,6 % cotisations d\u{E9}duites",
+    ] {
+        assert!(page.contains(said), "page 8 says {said}: {page}");
+    }
+}
+
+/// CPT-27.33 AC2: page 9 ends the months as Trésorerie writes them, from 6 770 to 8 453; page 10
+/// says the lowest point, the highest and the year end of the curve.
+#[tokio::test]
+async fn cpt_27_33_ac2_the_cash_plan_and_the_curve_of_the_account() {
+    let station = ForecastStation::loaded(WITHOUT_VAT).await;
+    let cash = comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| read_forecast_cash_inner(&ports, None).await
+    )
+    .expect("Tr\u{E9}sorerie read");
+    let ends = (cash.table.rows.iter())
+        .find(|row| row.label == "Fin du mois")
+        .map(written_row)
+        .expect("the end of each month");
+    let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
+    let dossier = read_back(&bytes);
+
+    assert!(
+        ends.starts_with("6 770 ") && ends.ends_with(" 8 453"),
+        "{ends}"
+    );
+    let plan = dossier.page(9);
+    for said in [
+        "Le compte ne passe jamais sous z\u{E9}ro ; au plus bas, 5 754 \u{20AC} fin mars.",
+        "janv. f\u{E9}vr. mars avr. mai juin juil. ao\u{FB}t sept. oct. nov. d\u{E9}c. Total",
+        "D\u{E9}marrage 7 850",
+        "Pr\u{E9}l\u{E8}vements \u{2013} \u{2212} 1 800",
+        &format!("Fin du mois {ends}"),
+    ] {
+        assert!(plan.contains(said), "page 9 says {said}: {plan}");
+    }
+    let curve = dossier.page(10);
+    for said in [
+        "10 Le compte en fin de mois",
+        "De 5 754 \u{20AC} au plus bas \u{E0} 10 281 \u{20AC} au plus haut",
+        &format!("0 {ends} janv."),
+        "Au plus bas 5 754 \u{20AC} fin mars 2027",
+        "Au plus haut 10 281 \u{20AC} fin septembre 2027",
+        "En fin d'ann\u{E9}e 8 453 \u{20AC} apr\u{E8}s 19 800 \u{20AC} de pr\u{E9}l\u{E8}vements",
+    ] {
+        assert!(curve.contains(said), "page 10 says {said}: {curve}");
+    }
+}
+
+/// The text of a page as it is drawn, run by run, each with the colour it is filled with; and the
+/// dash of each line it strokes, as the lengths of its dashes and gaps.
+struct Drawn {
+    runs: Vec<([f64; 3], String)>,
+    dashes: Vec<Vec<f64>>,
+}
+
+fn drawn(bytes: &[u8], number: u32) -> Drawn {
+    let document = Document::load_mem(bytes).expect("a PDF a reader opens");
+    let page = document.get_pages()[&number];
+    let encodings: BTreeMap<Vec<u8>, Encoding> = (document.get_page_fonts(page))
+        .expect("the fonts of the page")
+        .into_iter()
+        .filter_map(|(name, font)| Some((name, font.get_font_encoding(&document).ok()?)))
+        .collect();
+    let content = document
+        .get_and_decode_page_content(page)
+        .expect("the content of the page");
+    let (mut fill, mut saved) = ([0.0; 3], Vec::new());
+    let mut encoding = None;
+    let (mut runs, mut dashes) = (Vec::new(), Vec::new());
+    for operation in &content.operations {
+        let operands = &operation.operands;
+        match operation.operator.as_str() {
+            "q" => saved.push(fill),
+            "Q" => fill = saved.pop().unwrap_or(fill),
+            "rg" | "sc" | "scn" if operands.len() == 3 => {
+                let channel = |at: usize| operands[at].as_float_f64().unwrap_or(0.0);
+                fill = [channel(0), channel(1), channel(2)];
+            }
+            "Tf" => {
+                encoding = (operands.first())
+                    .and_then(|name| name.as_name().ok())
+                    .and_then(|name| encodings.get(name));
+            }
+            "Tj" | "TJ" => {
+                let Some(encoding) = encoding else { continue };
+                let mut text = String::new();
+                let mut add = |object: &Object| {
+                    if let Object::String(bytes, _) = object {
+                        text.push_str(&Document::decode_text(encoding, bytes).unwrap_or_default());
+                    }
+                };
+                for operand in operands {
+                    match operand {
+                        Object::Array(items) => items.iter().for_each(&mut add),
+                        other => add(other),
+                    }
+                }
+                runs.push((fill, normalized(&text)));
+            }
+            "d" => {
+                if let Some(Object::Array(lengths)) = operands.first() {
+                    dashes.push(
+                        (lengths.iter())
+                            .filter_map(|length| length.as_float_f64().ok())
+                            .collect(),
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+    Drawn { runs, dashes }
+}
+
+/// The red of a figure of trouble, `#b3261e`, as a PDF writes it.
+fn is_red(colour: &[f64; 3]) -> bool {
+    let red = [0xb3, 0x26, 0x1e].map(|channel| f64::from(channel) / 255.0);
+    (colour.iter().zip(red)).all(|(one, other)| (one - other).abs() < 0.01)
+}
+
+/// CPT-27.33 AC1: pages 8 to 13 are the six of this ticket, in the order of the mockups, every one
+/// carrying the note of a cost missing when one is (in `ac4_a_cost_missing_is_said_…`); page 12
+/// gives the plan of financing, the terms of each loan and the investments.
+#[tokio::test]
+async fn cpt_27_33_ac1_the_last_pages_in_their_order_and_the_financing() {
+    let station = ForecastStation::loaded(WITHOUT_VAT).await;
+    let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
+    let dossier = read_back(&bytes);
+
+    for (number, title) in [
+        (8, "08 Compte de r\u{E9}sultat et seuil"),
+        (9, "09 Plan de tr\u{E9}sorerie 2027"),
+        (10, "10 Le compte en fin de mois"),
+        (11, "11 Tr\u{E9}sorerie 2028 et 2029"),
+        (12, "12 Financement"),
+        (13, "13 Sc\u{E9}narios et sensibilit\u{E9}"),
+    ] {
+        let page = dossier.page(number);
+        assert!(page.contains(title), "page {number} is {title}: {page}");
+    }
+    let financing = dossier.page(12);
+    for said in [
+        "14 150 \u{20AC} de besoins au d\u{E9}part, couverts par 8 000 \u{20AC} d'apport et 14 000 \u{20AC} de pr\u{EA}ts, puis 1 500 \u{20AC} d'aide.",
+        "Plan de financement 2027 2028 2029 Investissements",
+        "Capacit\u{E9} d'autofinancement 20 757 24 089 25 620",
+        "Tr\u{E9}sorerie en fin d'ann\u{E9}e 8 453 8 030 9 060",
+        "Investissements Retenu Amorti",
+    ] {
+        assert!(financing.contains(said), "page 12 says {said}: {financing}");
+    }
+}
+
+/// CPT-27.33 AC2: page 11 gives the years after the first in brief, ending at 8 030 € and
+/// 9 060 €, and no page of the six speaks to the person nor names the application.
+#[tokio::test]
+async fn cpt_27_33_ac2_the_following_years_and_the_third_person() {
+    let station = ForecastStation::loaded(WITHOUT_VAT).await;
+    let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
+    let dossier = read_back(&bytes);
+
+    let years = dossier.page(11);
+    for said in [
+        "8 030 \u{20AC} sur le compte fin 2028, 9 060 \u{20AC} fin 2029",
+        "2028 janv.",
+        "2029 janv.",
+        "Encaissements",
+        "D\u{E9}caissements",
+        "Le d\u{E9}tail de chaque ligne, mois par mois, est dans le classeur Excel, une feuille par ann\u{E9}e.",
+    ] {
+        assert!(years.contains(said), "page 11 says {said}: {years}");
+    }
+    let ends: Vec<&str> = years.split("Fin du mois ").skip(1).collect();
+    assert_eq!(ends.len(), 2, "{years}");
+    assert!(ends[0].contains(" 8 030"), "{years}");
+    assert!(ends[1].contains(" 9 060"), "{years}");
+    for number in 8..=13 {
+        let page = dossier.page(number);
+        // "Comptoir et rangements" is an investment of the set, a counter, not the application.
+        let words: Vec<String> = (page.replace("Comptoir et rangements", ""))
+            .split(|c: char| !c.is_alphabetic())
+            .map(str::to_lowercase)
+            .collect();
+        for word in ["tu", "ton", "ta", "tes", "comptoir"] {
+            assert!(
+                !words.iter().any(|one| one == word),
+                "page {number} says {word}"
+            );
+        }
+    }
+}
+
+/// CPT-27.33 AC3: with "Prudent" and "Ambitieux" chosen, the page of the scenarios holds a column
+/// each beside the base, the base's line solid, "Prudent" dashed and "Ambitieux" dotted, the
+/// figures of each month in a row a line under the curve as Trésorerie writes them in each, and
+/// the sensitivity with the base and the sales at 80, 90, 110 and 120 %.
+#[tokio::test]
+async fn cpt_27_33_ac3_the_scenarios_their_lines_and_the_sensitivity() {
+    let station = ForecastStation::loaded(WITHOUT_VAT).await;
+    let mut ends = Vec::new();
+    for scenario in [
+        None,
+        Some(forecast_id::scenario(1)),
+        Some(forecast_id::scenario(2)),
+    ] {
+        let cash = comptoir_lib::forecast_ports!(
+            station.purchasing,
+            station.recipes,
+            station.venue,
+            station.forecast,
+            |ports| read_forecast_cash_inner(&ports, scenario).await
+        )
+        .expect("Tr\u{E9}sorerie read");
+        ends.push(
+            (cash.table.rows.iter())
+                .find(|row| row.label == "Fin du mois")
+                .map(written_row)
+                .expect("the end of each month"),
+        );
+    }
+    let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
+    let page = read_back(&bytes).page(13).to_string();
+
+    for said in [
+        "La base et les sc\u{E9}narios Base Prudent Ambitieux Chiffre d'affaires 54 614",
+        "R\u{E9}mun\u{E9}ration par mois 1 517",
+        "Prudent : toutes les ventes \u{E0} 80 %, go\u{FB}ters d'entreprise \u{E0} 3 000 \u{20AC}.",
+        "Ambitieux : toutes les ventes \u{E0} 115 %.",
+        "Si les ventes varient Ventes Chiffre d'affaires R\u{E9}mun\u{E9}ration par mois Tr\u{E9}sorerie au plus bas",
+        "Clients, volumes, participants et montants varient ensemble ; les charges restent les m\u{EA}mes.",
+        "Le compte en fin de mois, sc\u{E9}nario par sc\u{E9}nario",
+        &format!("Base {}", ends[0]),
+        &format!("Prudent {}", ends[1]),
+        &format!("Ambitieux {}", ends[2]),
+    ] {
+        assert!(page.contains(said), "page 13 says {said}: {page}");
+    }
+    for (label, pay) in [
+        ("\u{2212} 20 %", "883"),
+        ("\u{2212} 10 %", "1 200"),
+        ("+ 10 %", "1 834"),
+        ("+ 20 %", "2 151"),
+    ] {
+        let row = page.split(&format!("{label} ")).nth(1).expect("the row");
+        let figures = row.split(" %").next().unwrap_or_default();
+        assert!(
+            figures.contains(&format!(" {pay} ")),
+            "{label} gives {pay} a month: {figures}"
+        );
+    }
+    assert!(page.contains("Base 54 614 1 517 5 754"), "{page}");
+
+    let lines = drawn(&bytes, 13).dashes;
+    let is = |dash: &Vec<f64>, dashes: f64, gaps: f64| {
+        dash.len() == 2 && ((dash[0] / dash[1]) - dashes / gaps).abs() < 0.01
+    };
+    assert!(
+        lines.iter().any(|dash| is(dash, 7.0, 5.0)),
+        "Prudent dashed: {lines:?}"
+    );
+    assert!(
+        lines.iter().any(|dash| is(dash, 2.0, 4.0)),
+        "Ambitieux dotted: {lines:?}"
+    );
+    assert!(
+        !lines.iter().any(|dash| dash.len() == 4),
+        "no fourth line, no dash and dot: {lines:?}"
+    );
+}
+
+/// CPT-27.33 AC4: with a pay of 3 000 € a month, the cash goes under zero: each figure of the cash
+/// under zero is red with its minus sign, each charge black with its own, and nothing is green.
+#[tokio::test]
+async fn cpt_27_33_ac4_the_cash_under_zero_in_red_the_charges_black_nothing_green() {
+    let station = ForecastStation::loaded(WITHOUT_VAT).await;
+    comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            change_forecast_inner(&ports, given(json!({ "netPayAimedFor": "3000" })))
+                .await
+                .expect("the pay changed");
+        }
+    );
+    let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
+    let dossier = read_back(&bytes);
+
+    assert!(
+        dossier
+            .page(9)
+            .contains("Le compte passe sous z\u{E9}ro fin"),
+        "{}",
+        dossier.page(9)
+    );
+    for number in 8..=13 {
+        let runs = drawn(&bytes, u32::try_from(number).expect("a page")).runs;
+        let red: Vec<&String> = (runs.iter())
+            .filter(|(colour, _)| is_red(colour))
+            .map(|(_, text)| text)
+            .collect();
+        for text in &red {
+            assert!(text.starts_with('\u{2212}'), "page {number}: red {text}");
+        }
+        if [9, 10, 11, 13].contains(&number) {
+            assert!(
+                !red.is_empty(),
+                "page {number} has the cash under zero in red"
+            );
+        }
+        if number == 9 {
+            assert!(
+                (runs.iter()).any(|(colour, text)| {
+                    !is_red(colour) && text.starts_with("\u{2212} 1 080")
+                }),
+                "the charges paid black: {runs:?}"
+            );
+        }
+    }
+    let read = read_back(&bytes);
+    let green: Vec<_> = read
+        .colours
+        .iter()
+        .filter(|colour| is_green(colour))
+        .collect();
+    assert!(green.is_empty(), "nothing green: {green:?}");
 }

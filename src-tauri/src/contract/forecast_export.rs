@@ -35,7 +35,8 @@ pub struct ForecastPartShown {
 }
 
 /// A page of the dossier, or the pages that go together under one check: the sales one by one and
-/// month by month, the assumptions of the sales and those of the calendar and the charges.
+/// month by month, the assumptions of the sales and those of the calendar and the charges, the
+/// cash plan of the first year, the curve of its account and the years after it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum ForecastPageKey {
@@ -44,6 +45,10 @@ pub enum ForecastPageKey {
     Sales,
     Assumptions,
     Charges,
+    IncomeStatement,
+    CashPlan,
+    Financing,
+    Scenarios,
 }
 
 /// A page offered on the tab "Dossier PDF": its name, what it holds, and whether it is checked when

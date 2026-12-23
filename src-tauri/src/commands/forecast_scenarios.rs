@@ -1295,13 +1295,17 @@ fn sensitivity_row(label: String, figures: &FiguresOfTheFirstYear, total: bool) 
 }
 
 /// How far sales at a percentage are from the base, said: `− 20 %`, `+ 10 %`.
-fn varied_said(percentage: &Ratio) -> String {
+pub(super) fn varied_said(percentage: &Ratio) -> String {
     let apart = percentage.minus(&Ratio::from(WHOLE_PERCENT));
     match apart.sign() {
         Sign::Negative => format!("{MINUS}{}", percent(&Ratio::zero().minus(&apart))),
         _ => format!("{PLUS}{}", percent(&apart)),
     }
 }
+
+/// What the sensitivity says under its table, on the screen and in the dossier.
+pub(super) const SENSITIVITY_SAID: &str = "Clients, volumes, participants et montants varient \
+                                           ensemble\u{202F}; les charges restent les m\u{EA}mes.";
 
 /// What the pay and the cash become when the sales vary: the base, then every sale at 80, 90, 110
 /// and 120 %, in the order of their percentages, the base among them.
@@ -1383,9 +1387,7 @@ where
             ],
             rows,
         },
-        text: "Clients, volumes, participants et montants varient ensemble\u{202F}; les charges \
-               restent les m\u{EA}mes."
-            .to_string(),
+        text: SENSITIVITY_SAID.to_string(),
     };
     Ok(WithExact { shown, exact })
 }

@@ -1,4 +1,4 @@
-// The dossier of the forecast (CPT-27.16), in A4 landscape, as the mockups draw it
+// The dossier of the forecast (CPT-27.16, CPT-27.33), in A4 landscape, as the mockups draw it
 // (`Previsionnel-pdf-*`, docs/design/prune-a/build/screens-m4.mjs): its data is read as
 // `sys.inputs`, written by `forecast_dossier.rs`, every figure and sentence the core's. A length
 // is given in the points of the mockups, a page 1112 of them wide (`u`). The venue's colour is
@@ -123,6 +123,139 @@
     body
   })
 })
+
+// A table whose rows are lines, totals under a rule of ink, or lines under a total in the soft ink,
+// as the income statement and the cash plan draw them: a hairline above each line.
+#let shown-in(c, kind) = if type(c) == dictionary {
+  text(fill: if c.bad { bad } else if kind == "sub" { soft } else { ink }, c.text)
+} else { c }
+
+#let lined(columns, aligns, head, rows) = {
+  let cells = ()
+  for (at, r) in rows.enumerate() {
+    if r.kind == "total" {
+      cells.push(table.hline(stroke: 1.5 * u + ink))
+    } else if at > 0 {
+      cells.push(table.hline(stroke: 1 * u + rule))
+    }
+    cells += r.cells.map(c => text(
+      size: 12.5 * u,
+      weight: if r.kind == "total" { "bold" } else { "regular" },
+      fill: if r.kind == "sub" { soft } else { ink },
+      shown-in(c, r.kind),
+    ))
+  }
+  table(
+    columns: columns,
+    align: (x, y) => aligns.at(x) + horizon,
+    stroke: none,
+    inset: (x: 10 * u, y: 10 * u),
+    fill: (x, y) => if y == 0 { tint } else { none },
+    table.header(..head.map(h => text(size: 12.5 * u, weight: "semibold", h))),
+    table.hline(stroke: 1.5 * u + acc.lighten(35%)),
+    ..cells,
+  )
+}
+
+// A figure in a box under a rule of the colour: its label, its value in the face of the titles,
+// red with its minus sign when it is of trouble, and what it says.
+#let boxed(k) = block(
+  width: 100%,
+  fill: tint,
+  stroke: (top: 3 * u + acc),
+  inset: (x: 16 * u, top: 12 * u, bottom: 12 * u),
+  stack(
+    spacing: 10 * u,
+    text(size: 12 * u, fill: soft, k.label),
+    text(font: titles, weight: "extrabold", size: 28 * u, fill: if k.bad { bad } else { ink }, k.value),
+    text(size: 12 * u, fill: soft, k.detail),
+  ),
+)
+
+// A text set with its baseline at `y`, its anchor at `x`: centred, or its right or left edge.
+#let set-at(x, y, size, anchor, body, width: 90 * u) = {
+  let dx = if anchor == center { x - width / 2 } else if anchor == right { x - width } else { x }
+  place(top + left, dx: dx, dy: y - 0.727 * size, box(width: width, align(anchor, text(size: size, body))))
+}
+
+// The dash of each line of a curve, as decision 18 lists them: solid for the base, then dashed,
+// dotted, dash and dot, so that they read apart in black and white; past four, from dashed again.
+#let dashes = (none, (7, 5), (2, 4), (10, 4, 2, 4))
+#let stroke-of(s) = {
+  let thickness = if s == 0 { 3 * u } else { 2 * u }
+  let d = if s == 0 { none } else { dashes.at(calc.rem(s - 1, 3) + 1) }
+  if d == none { (paint: acc, thickness: thickness) } else {
+    (paint: acc, thickness: thickness, dash: d.map(n => n * u))
+  }
+}
+
+// The account at the end of each month as a curve, as the mockups draw it in a frame 1000 points
+// wide and `h` high: one line has its figures over its points; several have none on the lines,
+// where they would cross, and a row of figures each under the months, its stroke before its name.
+#let curve-of(c, h) = {
+  let w = 1000
+  let lines = c.lines
+  let one = lines.len() == 1
+  let all = lines.map(l => l.values).flatten()
+  let lo = calc.min(0, ..all)
+  let hi = calc.max(..all)
+  if hi <= lo { hi = lo + 1 }
+  let row-h = 19
+  let high = h + if one { 0 } else { 8 + lines.len() * row-h }
+  let from = if one { 40 } else {
+    calc.max(120, ..lines.map(l => 64 + l.name.clusters().len() * 7.2))
+  }
+  let last = c.months.len() - 1
+  let x(i) = (from + i / calc.max(last, 1) * (w - 90 - from)) * u
+  let y(v) = (22 + (1 - (v - lo) / (hi - lo)) * (h - 42)) * u
+  box(width: w * u, height: high * u, {
+    place(top + left, line(
+      start: (from * u, y(0)),
+      end: ((w - 90) * u, y(0)),
+      stroke: (paint: soft, thickness: 1 * u, dash: (2 * u, 3 * u)),
+    ))
+    set-at((from - 6) * u, y(0) + 4 * u, 11 * u, right, text(fill: soft, "0"))
+    for (s, l) in lines.enumerate() {
+      let points = l.values.enumerate().map(((i, v)) => (x(i), y(v)))
+      place(top + left, curve(
+        stroke: stroke-of(s),
+        curve.move(points.at(0)),
+        ..points.slice(1).map(point => curve.line(point)),
+      ))
+      for (i, v) in l.values.enumerate() {
+        let r = if s == 0 { 3.5 * u } else { 3 * u }
+        let hollow = s > 0 or l.figures.at(i).bad
+        place(top + left, dx: x(i) - r, dy: y(v) - r, circle(
+          radius: r,
+          fill: if hollow { white } else { acc },
+          stroke: 2 * u + acc,
+        ))
+        if one {
+          let f = l.figures.at(i)
+          set-at(x(i), y(v) - 9 * u, 12 * u, center, text(fill: if f.bad { bad } else { ink }, f.text))
+        }
+      }
+    }
+    for (i, m) in c.months.enumerate() {
+      set-at(x(i), (h - 4) * u, 11.5 * u, center, text(fill: soft, m))
+    }
+    if not one {
+      for (s, l) in lines.enumerate() {
+        let ry = (h + 8 + s * row-h + 13) * u
+        place(top + left, line(start: (0pt, ry - 14 * u), end: (w * u, ry - 14 * u), stroke: 1 * u + rgb("#e4dde2")))
+        place(top + left, line(start: (0pt, ry - 4 * u), end: (22 * u, ry - 4 * u), stroke: stroke-of(s)))
+        set-at(28 * u, ry, 11.5 * u, left, text(weight: "bold", l.name), width: 200 * u)
+        for (i, f) in l.figures.enumerate() {
+          set-at(x(i), ry, 11.5 * u, center, text(
+            weight: if s == 0 { "bold" } else { "regular" },
+            fill: if f.bad { bad } else { ink },
+            f.text,
+          ))
+        }
+      }
+    }
+  })
+}
 
 // ---------- the pages ----------
 
@@ -372,6 +505,128 @@
   )
 })
 
+// The income statement over the three years, the break-even beside it.
+#let income(p, number) = framed(p, number, {
+  grid(
+    columns: (1fr, 300 * u),
+    column-gutter: 32 * u,
+    lined(
+      (1fr,) + p.columns.map(_ => 75 * u),
+      (left,) + p.columns.map(_ => right),
+      ([],) + p.columns,
+      p.rows,
+    ),
+    stack(spacing: 14 * u, ..p.boxes.map(boxed)),
+  )
+  note-of(p)
+})
+
+// The cash plan of the first year: each flow month by month and over the year, then the account.
+#let cash(p, number) = framed(p, number, {
+  lined(
+    (1fr,) + p.columns.slice(0, -1).map(_ => 64 * u) + (70 * u,),
+    (left,) + p.columns.map(_ => right),
+    ([],) + p.columns,
+    p.rows,
+  )
+  note-of(p)
+})
+
+// The account at the end of each month, then its lowest point, its highest and the year end.
+#let cash-curve(p, number) = framed(p, number, {
+  curve-of(p.curve, 250)
+  v(18 * u)
+  grid(columns: (1fr, 1fr, 1fr), column-gutter: 16 * u, ..p.boxes.map(boxed))
+  note-of(p)
+})
+
+// The years after the first, each in brief: what comes in, what goes out, the account.
+#let cash-years(p, number) = framed(p, number, {
+  for (at, y) in p.years.enumerate() {
+    if at > 0 { v(18 * u) }
+    heading-of(y.heading)
+    v(6 * u)
+    lined(
+      (1fr,) + y.columns.slice(0, -1).map(_ => 64 * u) + (70 * u,),
+      (left,) + y.columns.map(_ => right),
+      ([],) + y.columns,
+      y.rows,
+    )
+  }
+  v(18 * u)
+  text(size: 11.5 * u, fill: soft, p.text)
+  note-of(p)
+})
+
+// The financing: the plan of the three years and the terms of each loan, the investments beside.
+#let financing(p, number) = framed(p, number, {
+  grid(
+    columns: (1fr, 1fr),
+    column-gutter: 32 * u,
+    {
+      heading-of("Plan de financement")
+      v(6 * u)
+      lined(
+        (1fr,) + p.columns.map(_ => 67 * u),
+        (left,) + p.columns.map(_ => right),
+        ([],) + p.columns,
+        p.rows,
+      )
+      if p.terms.len() > 0 {
+        v(8 * u)
+        set par(leading: 0.6em, spacing: 0.6em)
+        for t in p.terms { par(text(size: 11.5 * u, fill: soft, t)) }
+      }
+    },
+    {
+      heading-of("Investissements")
+      v(6 * u)
+      lined((1fr, 80 * u, 70 * u), (left, right, right), ([], "Retenu", "Amorti"), p.investments)
+    },
+  )
+  note-of(p)
+})
+
+// The scenarios side by side and the sensitivity, then the account of each, a line in its dash.
+#let scenarios(p, number) = framed(p, number, {
+  grid(
+    columns: (1fr, 1fr),
+    column-gutter: 32 * u,
+    {
+      heading-of(p.compared.heading)
+      v(6 * u)
+      lined(
+        (1fr,) + p.compared.columns.map(_ => auto),
+        (left,) + p.compared.columns.map(_ => right),
+        ([],) + p.compared.columns,
+        p.compared.rows,
+      )
+      if p.compared.said.len() > 0 {
+        v(8 * u)
+        set par(leading: 0.6em, spacing: 0.6em)
+        for t in p.compared.said { par(text(size: 11.5 * u, fill: soft, t)) }
+      }
+    },
+    {
+      heading-of(p.varied.heading)
+      v(6 * u)
+      lined(
+        (1fr, 100 * u, 105 * u, 100 * u),
+        (left, right, right, right),
+        p.varied.head,
+        p.varied.rows,
+      )
+      v(8 * u)
+      text(size: 11.5 * u, fill: soft, p.varied.text)
+    },
+  )
+  v(18 * u)
+  heading-of(p.curve.heading)
+  v(6 * u)
+  curve-of(p.curve, 135)
+  note-of(p)
+})
+
 // ---------- the dossier ----------
 
 #for (at, p) in data.pages.enumerate() {
@@ -383,4 +638,10 @@
   else if p.kind == "assumptions" { assumptions(p, number) }
   else if p.kind == "assumptions-charges" { assumptions-charges(p, number) }
   else if p.kind == "charges" { charges(p, number) }
+  else if p.kind == "income" { income(p, number) }
+  else if p.kind == "cash" { cash(p, number) }
+  else if p.kind == "cash-curve" { cash-curve(p, number) }
+  else if p.kind == "cash-years" { cash-years(p, number) }
+  else if p.kind == "financing" { financing(p, number) }
+  else if p.kind == "scenarios" { scenarios(p, number) }
 }

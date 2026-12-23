@@ -15,18 +15,20 @@
 use std::fmt::Display;
 
 use comptoir_forecast::{
-    AssumptionSource, ChargeKind, ChargeReading, ContributionBase, FinancingReading,
+    AssumptionSource, CashFlows, CashMonth, ChargeKind, ChargeReading, ContributionBase,
+    FiguresOfTheFirstYear, Financing, FinancingKind, FinancingPlanYear, FinancingReading,
     FixedChargesOfTheVenue, ForecastReading, InvestmentReading, ProductsForTheForecast,
-    SaleReading, SaleWay, ScenarioReading, Season, SharedSales, StaffReading,
-    TargetHourlyRateOfTheVenue, TheStart, VenueVat,
+    ResultPorts, SaleReading, SaleWay, SalesAt, ScenarioReading, Season, Sensitivity, SharedSales,
+    StaffReading, TargetHourlyRateOfTheVenue, TheStart, VenueVat, read_sensitivity,
 };
 use comptoir_journal::WriteUnit;
 use comptoir_kernel::{
-    Amount, Ratio, Sign, shown_amount, shown_amount_in_a_sentence, shown_day,
-    shown_number_to_the_unit, shown_share,
+    Amount, Ratio, Sign, shown_amount, shown_amount_in_a_sentence, shown_amount_to_the_euro,
+    shown_day, shown_month, shown_number_to_the_unit, shown_percentage, shown_share,
 };
 use comptoir_typeset::{Date, Image, typeset};
 use serde_json::{Map, Value, json};
+use uuid::Uuid;
 
 use super::forecast::{
     ForecastOperationPorts, ForecastStores, closed_said, database, list_forecast_sales_inner,
@@ -34,13 +36,16 @@ use super::forecast::{
 };
 use super::forecast_charges::{change_said, lower_first, range_of};
 use super::forecast_figures::{
-    FiguresRead, bound_word, bounded, euros, figures_read, read_forecast_summary_inner,
-    read_forecast_three_years_inner, read_forecast_year_inner, sales_of_the_first_year,
-    with_its_minus, year_heading,
+    FiguresRead, bound_word, bounded, calendar_year_of, euros, figures_read,
+    read_forecast_summary_inner, read_forecast_three_years_inner, read_forecast_year_inner,
+    sales_of_the_first_year, with_its_minus, year_heading,
 };
+use super::forecast_investments::{depreciation_said, loan_said};
+use super::forecast_scenarios::{SENSITIVITY_SAID, read_scenario_inner, varied_said};
 use super::forecast_workbook::{missing_said, project_shown, scenarios_of, written};
 use crate::contract::{
     ErrorDto, FigureRow, FigureTone, ForecastDossierChoice, ForecastExported, ForecastPageKey,
+    ScenarioChangeOf, ShownScenario,
 };
 use crate::export::{ExportDialogs, ExportSaid, THE_FORECAST_DOSSIER};
 use crate::forecast::ForecastNeedsReading;
@@ -49,13 +54,23 @@ use crate::forecast::ForecastNeedsReading;
 const SOURCE: &str = include_str!("dossier.typ");
 
 /// The pages in their order, the cover first: a check of the sheet may stand for two.
-const ORDER: [ForecastPageKey; 5] = [
+const ORDER: [ForecastPageKey; 9] = [
     ForecastPageKey::Cover,
     ForecastPageKey::Project,
     ForecastPageKey::Sales,
     ForecastPageKey::Assumptions,
     ForecastPageKey::Charges,
+    ForecastPageKey::IncomeStatement,
+    ForecastPageKey::CashPlan,
+    ForecastPageKey::Financing,
+    ForecastPageKey::Scenarios,
 ];
+
+/// What a cell of a table of the dossier writes for nothing.
+const NOTHING: &str = "\u{2013}";
+
+/// The years of the forecast.
+const YEARS: usize = 3;
 
 /// The name of the image of the logo in the venue's colour, and of the one in white.
 const LOGO: &str = "logo.svg";
@@ -90,6 +105,43 @@ fn value_of(ratio: &Ratio) -> f64 {
 /// A cell of a table: its text, red when it is a figure of trouble below zero.
 fn cell(text: impl Into<String>, is_trouble: bool) -> Value {
     json!({ "text": text.into(), "bad": is_trouble })
+}
+
+/// A figure of a table to the euro without its sign, a dash for nothing, red when it is a figure of
+/// trouble below zero once written: `− 1 080`, `–`.
+fn figure(amount: &Amount, trouble: bool) -> Value {
+    let shown = shown_number_to_the_unit(amount.euros());
+    if shown == "0" {
+        return cell(NOTHING, false);
+    }
+    cell(
+        with_its_minus(shown.clone()),
+        trouble && shown.starts_with('-'),
+    )
+}
+
+/// An amount taken, below zero: a charge, black whatever its sign.
+fn out(amount: &Amount) -> Amount {
+    Amount::zero().minus(amount)
+}
+
+/// Whether an amount is below zero once rounded to the euro: a figure of trouble.
+fn below_zero(amount: &Amount) -> bool {
+    shown_amount_to_the_euro(amount).starts_with('-')
+}
+
+/// A row of a table of the dossier: a line, a total or a line under a total, in the soft ink.
+fn line_of(kind: &str, label: &str, figures: Vec<Value>) -> Value {
+    let mut cells = vec![json!(label)];
+    cells.extend(figures);
+    json!({ "kind": kind, "cells": cells })
+}
+
+/// A figure in a box, as the mockups draw the break-even and the account: its label, its value,
+/// what it says.
+fn boxed(label: impl Into<String>, value: String, detail: impl Into<String>) -> Value {
+    let bad = value.contains('\u{2212}');
+    json!({ "label": label.into(), "value": value, "detail": detail.into(), "bad": bad })
 }
 
 /// A row of a screen's table as the dossier writes its cells, without their euro.
@@ -175,6 +227,10 @@ struct DossierRead {
     venue: Option<String>,
     mark: comptoir_profitability::VenueMark,
     today: comptoir_kernel::CalendarDay,
+    /// The scenarios chosen, each computed and as its screen shows it, in the order of the choice.
+    scenarios: Vec<(FiguresRead, ShownScenario)>,
+    /// The sensitivity of the base, read only for the page of the scenarios.
+    sensitivity: Option<Sensitivity>,
 }
 
 impl DossierRead {
@@ -241,6 +297,7 @@ impl DossierRead {
 
 async fn dossier_read<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenarios: Option<&[Uuid]>,
 ) -> Result<DossierRead, ErrorDto>
 where
     U: ForecastReading<Error = E>
@@ -259,6 +316,23 @@ where
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
+    let mut chosen = Vec::new();
+    let mut sensitivity = None;
+    if let Some(scenarios) = scenarios {
+        for id in scenarios {
+            chosen.push((
+                figures_read(ports, Some(*id)).await?,
+                read_scenario_inner(ports, *id).await?,
+            ));
+        }
+        let result_ports = ResultPorts {
+            forecast: ports.unit,
+            products: ports.products,
+            venue: ports.venue,
+        };
+        sensitivity =
+            Some(database(read_sensitivity(result_ports).await)?.ok_or_else(no_forecast)?);
+    }
     Ok(DossierRead {
         base: figures_read(ports, None).await?,
         summary: read_forecast_summary_inner(ports, None).await?,
@@ -268,6 +342,8 @@ where
         venue: database(ports.around.venue_name().await)?,
         mark: database(ports.around.venue_mark().await)?,
         today: ports.station_time.today(),
+        scenarios: chosen,
+        sensitivity,
     })
 }
 
@@ -374,6 +450,10 @@ fn cover(read: &DossierRead, chosen: &[ForecastPageKey]) -> Result<Value, ErrorD
             ForecastPageKey::Sales => Some("les ventes"),
             ForecastPageKey::Assumptions => Some("les hypoth\u{E8}ses"),
             ForecastPageKey::Charges => Some("les charges"),
+            ForecastPageKey::IncomeStatement => Some("le compte de r\u{E9}sultat"),
+            ForecastPageKey::CashPlan => Some("la tr\u{E9}sorerie"),
+            ForecastPageKey::Financing => Some("le financement"),
+            ForecastPageKey::Scenarios => Some("les sc\u{E9}narios"),
         })
         .collect();
     Ok(json!({
@@ -1050,6 +1130,737 @@ fn charges(read: &DossierRead) -> Value {
     })
 }
 
+/// The months of a year of the cash plan as the head of a table writes them: `janv.`, `févr.`.
+fn months_of(read: &DossierRead, year: usize) -> Vec<String> {
+    (read.base.cash.year(year).iter())
+        .map(|month| {
+            month.month.first_day().map_or_else(
+                || month.month.to_string(),
+                |day| shown_month(&day).to_string(),
+            )
+        })
+        .collect()
+}
+
+/// The income statement and the break-even (`Previsionnel-pdf-resultat`): the three years as an
+/// accountant reads them, then the break-even without pay and with the pay aimed for, and the
+/// margin rate it rests on.
+fn income_statement(read: &DossierRead) -> Result<Value, ErrorDto> {
+    let base = &read.base;
+    let figures = (0..YEARS)
+        .map(|year| base.year_figures(year))
+        .collect::<Result<Vec<_>, _>>()?;
+    let statements: Vec<_> = figures.iter().map(|of| of.income_statement()).collect();
+    let each = |amount: &dyn Fn(usize) -> Amount, trouble: bool| -> Vec<Value> {
+        (0..YEARS)
+            .map(|year| figure(&amount(year), trouble))
+            .collect()
+    };
+    let mut rows = vec![
+        line_of(
+            "row",
+            "Chiffre d'affaires",
+            each(&|year| statements[year].turnover.amount.clone(), false),
+        ),
+        line_of(
+            "row",
+            "Achats consomm\u{E9}s",
+            each(
+                &|year| out(&statements[year].purchases_consumed.amount),
+                false,
+            ),
+        ),
+        line_of(
+            "row",
+            "Charges externes",
+            each(
+                &|year| out(&statements[year].external_charges.amount),
+                false,
+            ),
+        ),
+        line_of(
+            "row",
+            "Imp\u{F4}ts et taxes",
+            each(&|year| out(&statements[year].taxes.amount), false),
+        ),
+    ];
+    if (statements.iter()).any(|statement| !statement.staff.amount.is_zero()) {
+        rows.push(line_of(
+            "row",
+            "Charges de personnel",
+            each(&|year| out(&statements[year].staff.amount), false),
+        ));
+    }
+    rows.extend([
+        line_of(
+            "row",
+            "Cotisations de l'exploitant",
+            each(&|year| out(&statements[year].contributions.amount), false),
+        ),
+        line_of(
+            "total",
+            "Exc\u{E9}dent brut d'exploitation",
+            each(
+                &|year| statements[year].gross_operating_surplus.amount.clone(),
+                false,
+            ),
+        ),
+        line_of(
+            "row",
+            "Dotations aux amortissements",
+            each(&|year| out(&statements[year].depreciation.amount), false),
+        ),
+        line_of(
+            "row",
+            "Charges financi\u{E8}res",
+            each(
+                &|year| out(&statements[year].financial_charges.amount),
+                false,
+            ),
+        ),
+        line_of(
+            "total",
+            "R\u{E9}sultat de l'exercice",
+            each(
+                &|year| statements[year].result_of_the_year.amount.clone(),
+                true,
+            ),
+        ),
+        line_of(
+            "sub",
+            "Par mois",
+            each(
+                &|year| base.result.left_a_month(year).unwrap_or_else(Amount::zero),
+                true,
+            ),
+        ),
+        line_of(
+            "row",
+            "Capacit\u{E9} d'autofinancement",
+            each(
+                &|year| statements[year].self_financing_capacity.amount.clone(),
+                false,
+            ),
+        ),
+    ]);
+    let left = base.bounds_of_what_is_left();
+    let a_month = |year: usize| {
+        bounded(
+            euros(&base.result.left_a_month(year).unwrap_or_else(Amount::zero)),
+            left,
+        )
+    };
+    let first = &figures[0];
+    let without = base.result.break_even_without_pay();
+    let reached = match without
+        .as_ref()
+        .and_then(|without| without.reached.as_ref())
+    {
+        Some((month, _)) => format!("atteint fin {}", month_name(*month)),
+        None => "pas atteint la premi\u{E8}re ann\u{E9}e".to_string(),
+    };
+    let mut boxes = Vec::new();
+    if let Some(without) = &without {
+        boxes.push(boxed(
+            "Seuil sans r\u{E9}mun\u{E9}ration",
+            bounded(euros(&without.turnover), without.bound),
+            match (&without.reached, &without.missing) {
+                (Some((month, _)), _) => format!("atteint fin {}", month_said(*month)),
+                (None, Some(missing)) => format!("il manque {}", euros(missing)),
+                (None, None) => "pas atteint dans l'ann\u{E9}e".to_string(),
+            },
+        ));
+    }
+    if let (Some(pay), Some(with)) = (base.pay_said(), base.result.break_even_with_pay()) {
+        boxes.push(boxed(
+            format!("Seuil avec {pay} par mois"),
+            bounded(euros(&with.turnover), with.bound),
+            match &with.missing {
+                Some(missing) => format!("il manque {}", euros(missing)),
+                None => format!(
+                    "d\u{E9}pass\u{E9} de {}",
+                    euros(&first.turnover.minus(&with.turnover))
+                ),
+            },
+        ));
+    }
+    if let Some(margin_rate) = first.margin_rate() {
+        let (kept, said) = match base.result.contribution_base {
+            ContributionBase::Turnover => (
+                margin_rate.minus(&base.result.contribution_rate),
+                "cotisations d\u{E9}duites",
+            ),
+            ContributionBase::Result => (margin_rate, "avant cotisations"),
+        };
+        boxes.push(boxed(
+            "Taux de marge",
+            bounded(shown_percentage(&kept), left),
+            said,
+        ));
+    }
+    Ok(json!({
+        "kind": "income",
+        "title": "Compte de r\u{E9}sultat et seuil",
+        "lead": format!(
+            "{} de r\u{E9}mun\u{E9}ration par mois la premi\u{E8}re ann\u{E9}e, {} la troisi\u{E8}me\u{A0}; sans r\u{E9}mun\u{E9}ration, le seuil est {reached}.",
+            a_month(0),
+            a_month(2)
+        ),
+        "columns": (0..YEARS).map(|year| year_heading(base, year)).collect::<Vec<_>>(),
+        "rows": rows,
+        "boxes": boxes,
+        "note": read.missing_note(),
+    }))
+}
+
+/// A flow of the cash plan: its label, and what it adds to the account in a month.
+type Flow = (&'static str, fn(&CashFlows) -> Amount);
+
+/// The flows of the cash plan in the order the mockup lists them, a flow of aids or of the staff
+/// only when the forecast has one, the payments of the loans when it has a loan, and the VAT paid
+/// at a venue subject to it.
+fn flows_of(read: &DossierRead) -> Vec<Flow> {
+    let base = &read.base;
+    let any = |flow: fn(&CashFlows) -> &Amount| {
+        (base.cash.months.iter()).any(|month| !flow(&month.flows).is_zero())
+    };
+    let mut flows: Vec<Flow> = vec![("D\u{E9}marrage", |flows| flows.start.clone())];
+    if any(|flows| &flows.aids) {
+        flows.push(("Aides", |flows| flows.aids.clone()));
+    }
+    flows.push(("Ventes encaiss\u{E9}es", |flows| flows.sales.clone()));
+    flows.push(("Co\u{FB}ts variables", |flows| out(&flows.variable_costs)));
+    if any(|flows| &flows.staff) {
+        flows.push(("Personnel", |flows| out(&flows.staff)));
+    }
+    flows.push(("Charges pay\u{E9}es", |flows| out(&flows.charges)));
+    flows.push(("Cotisations", |flows| out(&flows.contributions)));
+    if base.has_loans() {
+        flows.push(("\u{C9}ch\u{E9}ances des pr\u{EA}ts", |flows| {
+            out(&flows.interest.plus(&flows.capital))
+        }));
+    }
+    flows.push(("Pr\u{E9}l\u{E8}vements", |flows| out(&flows.drawings)));
+    if base.subject_to_vat {
+        flows.push(("TVA revers\u{E9}e", |flows| out(&flows.vat)));
+    }
+    flows
+}
+
+/// The cash plan of the first year (`Previsionnel-pdf-tresorerie`): each flow month by month and
+/// over the year, then the account at the end of each month.
+fn cash_plan(read: &DossierRead) -> Value {
+    let base = &read.base;
+    let months = base.cash.year(0);
+    let mut rows: Vec<Value> = (flows_of(read).into_iter())
+        .map(|(label, flow)| {
+            let mut figures: Vec<Value> = (months.iter())
+                .map(|month| figure(&flow(&month.flows), false))
+                .collect();
+            let year =
+                (months.iter()).fold(Amount::zero(), |sum, month| sum.plus(&flow(&month.flows)));
+            figures.push(figure(&year, false));
+            line_of("row", label, figures)
+        })
+        .collect();
+    let mut ends: Vec<Value> = (months.iter())
+        .map(|month| figure(&month.end, true))
+        .collect();
+    ends.push(json!(""));
+    rows.push(line_of("total", "Fin du mois", ends));
+    let lead = match base.cash.lowest(0) {
+        Some(lowest) => {
+            let low = bounded(euros(&lowest.end), base.cash.bounds.of_the_cash());
+            let month = month_name(lowest.month);
+            if below_zero(&lowest.end) {
+                format!(
+                    "Le compte passe sous z\u{E9}ro fin {month} ({low})\u{A0}: il faut {} de plus au d\u{E9}part.",
+                    euros(&out(&lowest.end))
+                )
+            } else {
+                format!(
+                    "Le compte ne passe jamais sous z\u{E9}ro\u{A0}; au plus bas, {low} fin {month}."
+                )
+            }
+        }
+        None => String::new(),
+    };
+    let mut columns = months_of(read, 0);
+    columns.push("Total".to_string());
+    json!({
+        "kind": "cash",
+        "title": format!("Plan de tr\u{E9}sorerie {}", year_heading(base, 0)),
+        "lead": lead,
+        "columns": columns,
+        "rows": rows,
+        "note": read.missing_note(),
+    })
+}
+
+/// A line of a curve of the account: its name, and at the end of each month its value to draw,
+/// its figure and whether it is under zero.
+fn curve_line(name: &str, months: &[CashMonth]) -> Value {
+    json!({
+        "name": name,
+        "values": months.iter().map(|month| value_of(month.end.euros())).collect::<Vec<_>>(),
+        "figures": (months.iter())
+            .map(|month| cell(in_euros(&month.end), below_zero(&month.end)))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// The account at the end of each month of the first year (`Previsionnel-pdf-tresorerie-courbe`):
+/// its curve with each figure, then its lowest point, its highest and the year end.
+fn cash_curve(read: &DossierRead) -> Result<Value, ErrorDto> {
+    let base = &read.base;
+    let months = base.cash.year(0);
+    let bound = base.cash.bounds.of_the_cash();
+    let lowest = base.cash.lowest(0).ok_or_else(no_forecast)?;
+    let highest = base.cash.highest(0).ok_or_else(no_forecast)?;
+    let last = months.last().ok_or_else(no_forecast)?;
+    let low = bounded(euros(&lowest.end), bound);
+    let high = bounded(euros(&highest.end), bound);
+    let season_of = |month: &CashMonth| {
+        (months.iter())
+            .position(|one| one.month == month.month)
+            .and_then(|at| base.year.months.get(at))
+            .and_then(|of| of.season)
+    };
+    let summer_raises =
+        season_of(lowest) == Some(Season::Winter) && season_of(highest) == Some(Season::Summer);
+    let drawings =
+        (months.iter()).fold(Amount::zero(), |sum, month| sum.plus(&month.flows.drawings));
+    let boxes = vec![
+        boxed(
+            "Au plus bas",
+            low.clone(),
+            format!("fin {}", month_said(lowest.month)),
+        ),
+        boxed(
+            "Au plus haut",
+            high.clone(),
+            format!("fin {}", month_said(highest.month)),
+        ),
+        boxed(
+            "En fin d'ann\u{E9}e",
+            bounded(euros(&last.end), bound),
+            if drawings.is_zero() {
+                format!("fin {}", month_said(last.month))
+            } else {
+                format!("apr\u{E8}s {} de pr\u{E9}l\u{E8}vements", euros(&drawings))
+            },
+        ),
+    ];
+    Ok(json!({
+        "kind": "cash-curve",
+        "title": "Le compte en fin de mois",
+        "lead": format!(
+            "De {low} au plus bas \u{E0} {high} au plus haut{}",
+            if summer_raises {
+                "\u{A0}: les mois d'\u{E9}t\u{E9} remontent le compte, l'hiver le fait redescendre."
+            } else {
+                "."
+            }
+        ),
+        "curve": { "months": months_of(read, 0), "lines": [curve_line("", months)] },
+        "boxes": boxes,
+        "note": read.missing_note(),
+    }))
+}
+
+/// The end of a year of the account as a sentence says it: `fin 2028`, `fin de l'année 2`.
+fn end_of_the_year_said(base: &FiguresRead, year: usize) -> String {
+    match calendar_year_of(&base.forecast, year) {
+        Some(calendar) => format!("fin {calendar}"),
+        None => format!("fin de l'ann\u{E9}e {}", year + 1),
+    }
+}
+
+/// The years after the first (`Previsionnel-pdf-tresorerie-suivantes`): month by month, what
+/// comes in, what goes out and the account at the end of each month; the detail is the workbook's.
+fn following_years(read: &DossierRead) -> Result<Value, ErrorDto> {
+    let base = &read.base;
+    let years: Vec<Value> = (1..YEARS)
+        .map(|year| {
+            let months = base.cash.year(year);
+            let each = |flow: &dyn Fn(&CashMonth) -> Amount| {
+                let mut figures: Vec<Value> = (months.iter())
+                    .map(|month| figure(&flow(month), false))
+                    .collect();
+                let all = (months.iter()).fold(Amount::zero(), |sum, month| sum.plus(&flow(month)));
+                figures.push(figure(&all, false));
+                figures
+            };
+            let mut ends: Vec<Value> = (months.iter())
+                .map(|month| figure(&month.end, true))
+                .collect();
+            ends.push(json!(""));
+            let mut columns = months_of(read, year);
+            columns.push("Total".to_string());
+            json!({
+                "heading": year_heading(base, year),
+                "columns": columns,
+                "rows": [
+                    line_of("row", "Encaissements", each(&|month| month.flows.coming_in())),
+                    line_of("row", "D\u{E9}caissements", each(&|month| out(&month.flows.going_out()))),
+                    line_of("total", "Fin du mois", ends),
+                ],
+            })
+        })
+        .collect();
+    let bound = base.cash.bounds.of_the_cash();
+    let end_of = |year: usize| {
+        bounded(
+            euros(base.cash.end_of_the_year(year).unwrap_or(&Amount::zero())),
+            bound,
+        )
+    };
+    let lowest = (1..YEARS)
+        .filter_map(|year| base.cash.lowest(year))
+        .fold(None::<&CashMonth>, |kept, month| match kept {
+            Some(kept) if month.end.compare(&kept.end) != Sign::Negative => Some(kept),
+            _ => Some(month),
+        })
+        .ok_or_else(no_forecast)?;
+    Ok(json!({
+        "kind": "cash-years",
+        "title": format!(
+            "Tr\u{E9}sorerie {} et {}",
+            year_heading(base, 1),
+            year_heading(base, 2)
+        ),
+        "lead": format!(
+            "{} sur le compte {}, {} {}\u{A0}; au plus bas, {} fin {}.",
+            end_of(1),
+            end_of_the_year_said(base, 1),
+            end_of(2),
+            end_of_the_year_said(base, 2),
+            bounded(euros(&lowest.end), bound),
+            month_said(lowest.month)
+        ),
+        "years": years,
+        "text": "Le d\u{E9}tail de chaque ligne, mois par mois, est dans le classeur Excel, une feuille par ann\u{E9}e.",
+        "note": read.missing_note(),
+    }))
+}
+
+/// The financing (`Previsionnel-pdf-financement`): the plan of the three years, its needs and what
+/// pays them, the terms of each loan under it, and the investments kept with their depreciation.
+fn financing(read: &DossierRead) -> Value {
+    let base = &read.base;
+    let plan = &base.cash.financing_plan;
+    let each = |amount: &dyn Fn(&FinancingPlanYear) -> Amount| -> Vec<Value> {
+        plan.iter().map(|of| figure(&amount(of), false)).collect()
+    };
+    let mut rows = vec![
+        line_of("row", "Investissements", each(&|of| of.investments.clone())),
+        line_of(
+            "row",
+            "D\u{E9}p\u{F4}t et stock",
+            each(&|of| of.deposit_and_stock.clone()),
+        ),
+        line_of(
+            "row",
+            "Remboursement des pr\u{EA}ts",
+            each(&|of| of.capital_repaid.clone()),
+        ),
+        line_of(
+            "row",
+            "Pr\u{E9}l\u{E8}vements",
+            each(&|of| of.drawings.clone()),
+        ),
+        line_of("total", "Besoins", each(&FinancingPlanYear::needs)),
+        line_of("row", "Apport", each(&|of| of.own_contribution.clone())),
+    ];
+    let loans: Vec<&Financing> = (base.financing.iter())
+        .filter(|financing| matches!(financing.kind(), FinancingKind::Loan { .. }))
+        .collect();
+    for loan in &loans {
+        let mut figures = vec![figure(loan.amount(), false)];
+        figures.extend((1..plan.len()).map(|_| figure(&Amount::zero(), false)));
+        rows.push(line_of("row", loan.name().value(), figures));
+    }
+    if plan.iter().any(|of| !of.aids.is_zero()) {
+        rows.push(line_of("row", "Aides", each(&|of| of.aids.clone())));
+    }
+    rows.push(line_of(
+        "row",
+        "Capacit\u{E9} d'autofinancement",
+        each(&|of| of.self_financing_capacity.clone()),
+    ));
+    if base.subject_to_vat {
+        rows.push(line_of(
+            "row",
+            "TVA restant due",
+            each(&|of| of.vat_owed.clone()),
+        ));
+    }
+    rows.push(line_of(
+        "total",
+        "Ressources",
+        each(&FinancingPlanYear::resources),
+    ));
+    rows.push(line_of(
+        "total",
+        "Tr\u{E9}sorerie en fin d'ann\u{E9}e",
+        (0..plan.len())
+            .map(|year| {
+                figure(
+                    base.cash.end_of_the_year(year).unwrap_or(&Amount::zero()),
+                    true,
+                )
+            })
+            .collect(),
+    ));
+    let terms: Vec<String> = (loans.iter())
+        .map(|loan| {
+            format!(
+                "{}\u{A0}: {}, {}.",
+                loan.name().value(),
+                euros(loan.amount()),
+                loan_said(&base.forecast, loan)
+            )
+        })
+        .collect();
+    let mut kept = Amount::zero();
+    let investments: Vec<Value> = (base.investments.iter())
+        .map(|investment| {
+            kept = kept.plus(investment.kept());
+            line_of(
+                "row",
+                investment.name().value(),
+                vec![
+                    figure(investment.kept(), false),
+                    json!(depreciation_said(investment.depreciation_years())),
+                ],
+            )
+        })
+        .collect();
+    let mut investments = investments;
+    investments.push(line_of(
+        "total",
+        "Total",
+        vec![figure(&kept, false), json!("")],
+    ));
+    let start = TheStart::of(
+        &base.forecast,
+        &base.investments,
+        &base.charges,
+        &base.financing,
+    );
+    let aids = (start.aids.iter()).fold(Amount::zero(), |sum, (_, _, amount)| sum.plus(amount));
+    let mut lead = format!(
+        "{} de besoins au d\u{E9}part, couverts par {} d'apport",
+        euros(&start.needs()),
+        euros(&start.own_contribution)
+    );
+    if !start.loans.is_zero() {
+        lead.push_str(&format!(" et {} de pr\u{EA}ts", euros(&start.loans)));
+    }
+    if !aids.is_zero() {
+        lead.push_str(&format!(", puis {} d'aide", euros(&aids)));
+    }
+    lead.push('.');
+    json!({
+        "kind": "financing",
+        "title": "Financement",
+        "lead": lead,
+        "columns": (0..plan.len()).map(|year| year_heading(base, year)).collect::<Vec<_>>(),
+        "rows": rows,
+        "terms": terms,
+        "investments": investments,
+        "note": read.missing_note(),
+    })
+}
+
+/// What a scenario changes, as a sentence says it: `toutes les ventes à 80 %, goûters d'entreprise
+/// à 3 000 €`; a change of what the base no longer holds is left out.
+fn changes_said(scenario: &ShownScenario) -> String {
+    let said: Vec<String> = (scenario.changes.rows.iter())
+        .filter(|row| row.before.is_some())
+        .map(|row| {
+            if row.of == ScenarioChangeOf::EverySale || row.after.ends_with('\u{20AC}') {
+                format!("{} \u{E0} {}", lower_first(&row.title), row.after)
+            } else {
+                format!(
+                    "{}, {} \u{E0} {}",
+                    lower_first(&row.title),
+                    row.subtitle,
+                    row.after
+                )
+            }
+        })
+        .collect();
+    if said.is_empty() {
+        "aucun changement".to_string()
+    } else {
+        said.join(", ")
+    }
+}
+
+/// What the sensitivity says first: whether the account holds when the sales fall, from which fall
+/// it goes under zero, or whether a rise keeps it above when the base is under.
+fn sensitivity_lead(sensitivity: &Sensitivity) -> String {
+    let whole = Ratio::from(100);
+    let apart = |at: &SalesAt| {
+        let by = at.percentage.minus(&whole);
+        percent(&if by.sign() == Sign::Negative {
+            Ratio::zero().minus(&by)
+        } else {
+            by
+        })
+    };
+    let under = |at: &SalesAt| below_zero(&at.figures.lowest_cash.amount);
+    if below_zero(&sensitivity.base.lowest_cash.amount) {
+        let up = (sensitivity.sales_at.iter())
+            .find(|at| at.percentage.minus(&whole).sign() == Sign::Positive);
+        return match up {
+            Some(up) if !under(up) => format!(
+                "Le compte passe sous z\u{E9}ro d\u{E8}s la base\u{A0}; {} de ventes en plus le gardent au-dessus.",
+                apart(up)
+            ),
+            Some(up) => format!(
+                "Le compte passe sous z\u{E9}ro d\u{E8}s la base\u{A0}; m\u{EA}me {} de ventes en plus ne suffisent pas.",
+                apart(up)
+            ),
+            None => "Le compte passe sous z\u{E9}ro d\u{E8}s la base.".to_string(),
+        };
+    }
+    // The falls, the smallest first.
+    let mut falls: Vec<&SalesAt> = (sensitivity.sales_at.iter())
+        .filter(|at| at.percentage.minus(&whole).sign() == Sign::Negative)
+        .collect();
+    falls.sort_by(|one, other| other.percentage.compare(&one.percentage).into());
+    let Some(first_under) = falls.iter().position(|at| under(at)) else {
+        return match falls.last() {
+            Some(largest) => format!(
+                "M\u{EA}me avec {} de ventes en moins, la tr\u{E9}sorerie reste au-dessus de z\u{E9}ro.",
+                apart(largest)
+            ),
+            None => "La tr\u{E9}sorerie reste au-dessus de z\u{E9}ro.".to_string(),
+        };
+    };
+    match first_under.checked_sub(1).and_then(|held| falls.get(held)) {
+        Some(held) => format!(
+            "La tr\u{E9}sorerie tient avec {} de ventes en moins\u{A0}; \u{E0} {} de moins, elle passe sous z\u{E9}ro.",
+            apart(held),
+            apart(falls[first_under])
+        ),
+        None => format!(
+            "Avec {} de ventes en moins, la tr\u{E9}sorerie passe d\u{E9}j\u{E0} sous z\u{E9}ro.",
+            apart(falls[first_under])
+        ),
+    }
+}
+
+/// The scenarios and the sensitivity (`Previsionnel-pdf-scenarios`): the base and each scenario
+/// chosen side by side, a column each, then what the pay and the cash become when the sales vary,
+/// then the account at the end of each month, a line each in its dash with its row of figures.
+fn scenarios(read: &DossierRead) -> Result<Value, ErrorDto> {
+    let base = &read.base;
+    let sensitivity = read.sensitivity.as_ref().ok_or_else(no_forecast)?;
+    let mut columns = vec![("Base".to_string(), base)];
+    columns.extend((read.scenarios.iter()).map(|(figures, shown)| (shown.name.clone(), figures)));
+    let firsts = (columns.iter())
+        .map(|(_, figures)| figures.year_figures(0))
+        .collect::<Result<Vec<_>, _>>()?;
+    let each = |amount: &dyn Fn(usize) -> Amount, trouble: bool| -> Vec<Value> {
+        (0..columns.len())
+            .map(|at| figure(&amount(at), trouble))
+            .collect()
+    };
+    let lowest = |at: usize| {
+        (columns[at].1.cash.lowest(0)).map_or_else(Amount::zero, |month| month.end.clone())
+    };
+    let compared = vec![
+        line_of(
+            "row",
+            "Chiffre d'affaires",
+            each(&|at| firsts[at].turnover.clone(), false),
+        ),
+        line_of(
+            "row",
+            "Co\u{FB}ts variables",
+            each(&|at| out(&firsts[at].variable_costs()), false),
+        ),
+        line_of(
+            "row",
+            "Cotisations",
+            each(&|at| out(&firsts[at].contributions), false),
+        ),
+        line_of(
+            "total",
+            "R\u{E9}mun\u{E9}ration par mois",
+            each(
+                &|at| (columns[at].1.result.left_a_month(0)).unwrap_or_else(Amount::zero),
+                true,
+            ),
+        ),
+        line_of("row", "Tr\u{E9}sorerie au plus bas", each(&lowest, true)),
+    ];
+    let named = |first: &str| match read.scenarios.as_slice() {
+        [] => format!("{first}, base"),
+        [(_, one)] => format!("{first}, base et {}", lower_first(&one.name)),
+        _ => format!("{first}, sc\u{E9}nario par sc\u{E9}nario"),
+    };
+    let whole = Ratio::from(100);
+    let mut varied = Vec::new();
+    let mut base_written = false;
+    let row_of = |label: String, figures: &FiguresOfTheFirstYear, kind: &str| {
+        line_of(
+            kind,
+            &label,
+            vec![
+                figure(&figures.turnover, false),
+                figure(&figures.left_a_month, true),
+                figure(&figures.lowest_cash.amount, true),
+            ],
+        )
+    };
+    for at in &sensitivity.sales_at {
+        if !base_written && at.percentage.minus(&whole).sign() == Sign::Positive {
+            varied.push(row_of("Base".to_string(), &sensitivity.base, "total"));
+            base_written = true;
+        }
+        varied.push(row_of(varied_said(&at.percentage), &at.figures, "row"));
+    }
+    if !base_written {
+        varied.push(row_of("Base".to_string(), &sensitivity.base, "total"));
+    }
+    let lines: Vec<Value> = (columns.iter())
+        .map(|(name, figures)| curve_line(name, figures.cash.year(0)))
+        .collect();
+    Ok(json!({
+        "kind": "scenarios",
+        "title": "Sc\u{E9}narios et sensibilit\u{E9}",
+        "lead": sensitivity_lead(sensitivity),
+        "compared": {
+            "heading": match read.scenarios.as_slice() {
+                [] => "La base".to_string(),
+                [(_, one)] => format!("Base et {}", lower_first(&one.name)),
+                _ => "La base et les sc\u{E9}narios".to_string(),
+            },
+            "columns": columns.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>(),
+            "rows": compared,
+            "said": (read.scenarios.iter())
+                .map(|(_, shown)| format!("{}\u{A0}: {}.", shown.name, changes_said(shown)))
+                .collect::<Vec<_>>(),
+        },
+        "varied": {
+            "heading": "Si les ventes varient",
+            "head": ["Ventes", "Chiffre d'affaires", "R\u{E9}mun\u{E9}ration par mois", "Tr\u{E9}sorerie au plus bas"],
+            "rows": varied,
+            "text": SENSITIVITY_SAID,
+        },
+        "curve": {
+            "heading": named("Le compte en fin de mois"),
+            "months": months_of(read, 0),
+            "lines": lines,
+        },
+        "note": read.missing_note(),
+    }))
+}
+
 // ---------- the dossier ----------
 
 /// The data of the dossier as its source reads it: the venue, its colour and its logo, the head
@@ -1072,6 +1883,14 @@ fn data_of(read: &DossierRead, chosen: &[ForecastPageKey]) -> Result<Map<String,
                 pages.push(assumptions_of_the_charges(read));
             }
             ForecastPageKey::Charges => pages.push(charges(read)),
+            ForecastPageKey::IncomeStatement => pages.push(income_statement(read)?),
+            ForecastPageKey::CashPlan => {
+                pages.push(cash_plan(read));
+                pages.push(cash_curve(read)?);
+                pages.push(following_years(read)?);
+            }
+            ForecastPageKey::Financing => pages.push(financing(read)),
+            ForecastPageKey::Scenarios => pages.push(scenarios(read)?),
         }
     }
     let venue = read.venue.clone().unwrap_or_default();
@@ -1148,9 +1967,14 @@ where
     if choice.pages.is_empty() {
         return Err(ErrorDto::invalid_input("pages", "no page is checked"));
     }
-    // The scenarios are one choice with the workbook's; the pages of this dossier read the base.
-    scenarios_of(&choice.scenarios)?;
-    let read = dossier_read(ports).await?;
+    // The scenarios are one choice with the workbook's: the page of the scenarios sets each beside
+    // the base, which every other page reads.
+    let scenarios: Vec<Uuid> = scenarios_of(&choice.scenarios)?
+        .into_iter()
+        .flatten()
+        .collect();
+    let with_scenarios = choice.pages.contains(&ForecastPageKey::Scenarios);
+    let read = dossier_read(ports, with_scenarios.then_some(scenarios.as_slice())).await?;
     let data = data_of(&read, &choice.pages)?;
     let colour = read.mark.colour.hex();
     let drawn = read
