@@ -101,3 +101,82 @@ On 2026-12-03 you put off the questions the server asks the person through the a
 - B. In S, for the clients that support it.
 
 Why A: S is already the largest epic after M4, and elicitation depends on clients that are not settled.
+
+# Second round, the tickets of S
+
+The points the decisions of 2026-12-23 and the redrawn mockups leave open, written with the tickets the same day. Each gives its options with Claude's recommendation first; the tickets follow the recommendation until Bram answers, and the answers go to `decisions.md` with their date.
+
+## 1. Where do the server and its backups live?
+
+The server needs a small VPS, a name that points to it, and the backups an object storage at a provider (Q-605: "the provider is presented in the ticket that plugs it in", CPT-22.11 and CPT-22.12).
+
+- **A. One European provider for both, a VPS and its object storage in another region, a name under a domain of yours (recommended).** One account, one bill of a few euros a month; the backups go through the S3 API, so the provider can change without a line of code. You tell me which provider and which name.
+- B. Two providers, the VPS at one and the storage at the other. A lost account loses only one of the two, at the cost of a second account.
+- C. A provider you already use, whatever it is, if it offers an S3-compatible storage.
+
+Why A: the smallest thing to run, and the copies are off the server already.
+
+## 2. How are the backups encrypted?
+
+A copy of the venue's data leaves the server each day.
+
+- **A. To a public key, the private key kept by you off the server (recommended).** The server can write a backup and never read one: a stolen server gives no old copy. The private key lives in your password manager and on paper; the restore asks for it.
+- B. With a passphrase kept in the server's environment. Simpler, but whoever takes the server takes the copies too.
+
+Why A: it is the only option where the copies are safe from the server itself, for no more work at restore.
+
+## 3. The first link key, lost
+
+The server prints its link key once, at its first start, for the first Mac (choice 3). If it is lost before a Mac is linked, nothing else can make one.
+
+- **A. A command on the server, `comptoir-server link-key`, that prints a new one and voids the old, only while no station is linked (recommended).** It needs a shell on the server, as the first start does anyway.
+- B. Nothing: the person empties the server's volume and starts again.
+
+Why A: one line in the docs, and no way around the rule once a station is linked.
+
+## 4. A station removed while it has writes waiting
+
+"Retirer…" on another Mac refuses that Mac at once (CPT-22.7). It may hold writes made offline that never reached the server.
+
+- **A. Its writes are refused and stay on it, and its Réglages say it was removed, with "Exporter…" (recommended).** Nothing is lost silently: the person can link it again with a new key, after which its data is replaced as any joining station's, or export it first.
+- B. Its waiting writes are still taken once, then it is refused.
+
+Why A: a removal is how a lost or sold Mac is cut off; taking its writes would defeat it.
+
+## 5. The erasure of a person: what, and from where?
+
+Choice 9 decided an erasure on request, journaled. Only suppliers name a person in the journal today (their name, their notes, later their contacts).
+
+- **A. A supplier is erased: its name becomes "Fournisseur effacé", its notes and contacts are emptied, in its row and in every entry that held them; asked from the menu of the supplier, "Effacer à sa demande…", with an alert; it cannot be undone (recommended, CPT-22.21).** Its offers and prices stay, so the costs of the recipes do not move.
+- B. The supplier and its offers are deleted, the entries keeping only "Fournisseur effacé". The history of the costs loses its prices.
+- C. Only the journal is erased, the supplier kept as it is today.
+
+Why A: it answers the request and keeps every cost; the entry of the menu is drawn and shown to you before it is built.
+
+## 6. The switch "Écritures à valider" of the assistant on the web
+
+The proposal of 2026-12-03, kept in `S-assistant-web`, draws a switch "Écritures à valider". Q-209 says deletions and bulk writes are always validated in the application.
+
+- **A. No switch: a line says that deletions and bulk writes wait in Activité, "À valider", as Q-209 holds for every assistant (recommended).**
+- B. Keep the switch, off meaning the assistant on the web deletes and writes in bulk without asking. A change of Q-209 for this assistant alone.
+
+Why A: the rule stays one for every assistant, and the screen loses a control nobody should turn off. The mockup is redrawn with A once you answer.
+
+## 7. How long does an access of the assistant on the web last?
+
+The tokens are short (one hour) and renewed by a refresh token, rotated at each use (CPT-22.17).
+
+- **A. Until it is revoked, or after 90 days without a request (recommended).** ChatGPT used every week never asks again; an access forgotten ends on its own.
+- B. 30 days, then the code of a Mac again.
+- C. Until it is revoked, with no end.
+
+Why A: it asks the person nothing while the assistant is in use, and closes what nobody uses.
+
+## 8. Two stations with one name
+
+A station is named when it is linked, the Mac's name by default. Two Macs may carry the same name.
+
+- **A. The server refuses a name a linked station already holds, said under "Nom de ce poste" (recommended).** Activité then never shows two stations alike.
+- B. The second is made distinct, "Mac du comptoir (2)", as a name taken in the data is.
+
+Why A: the person chooses a name that means something, once, rather than reading "(2)" for ever.
