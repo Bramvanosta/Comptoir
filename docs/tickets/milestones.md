@@ -16,14 +16,14 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8, done |
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
 | UI | Redesign on Prune A | The interface redesigned on Prune A: the Mac frame, its tokens, icons and components, every screen of M1 and IA1 on them, "Aller à…", the menus, the Réglages window, updates in the background and the dark appearance | 30, written in full (epic 25, CPT-25.1 to CPT-25.30), merged on 2026-12-05 |
-| AL | Allergens, nutrition values and labels | An article's allergens and values per 100 g; a recipe's drawn from its ingredients, on its technical sheet, in a tab Étiquette and on the printed sheet; printed alone as a poster, window labels (8 to an A4 sheet) and the product label with ingredients, allergens and values (21 to a sheet). Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-al.mjs`) | titled |
+| AL | Allergens, nutrition values and labels | An article's allergens and values per 100 g; a recipe's drawn from its ingredients, on its technical sheet, in a tab Étiquette and on the printed sheet; printed alone as a poster, window labels (8 to an A4 sheet) and the product label with ingredients, allergens and values (21 to a sheet). Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-al.mjs`) | 24, written in full for the Rust core and Prune A on 2026-12-23; their questions answered by Bram on 2026-12-23 |
 | IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, a recipe from a text, the panel Demander, allergens proposed, a product's label read | titled, mockups validated by Bram on 2026-12-04 |
 
-The tickets of M0, M1, M2, M3, M4, M5, IA1 and UI are written in full, but CPT-27.18, which goes with IA; the mockups of M1 were validated by Bram on 2026-11-30, those of IA1 on 2026-12-03, the Prune A reference as the mockup of UI on 2026-12-04, those of M2 on 2026-12-01, then redrawn on Prune A, on which the tickets of M2 were rewritten on 2026-12-04; the drinks (`Boissons`, `Boisson-tasse`) were validated on 2026-12-04. Those of AL were validated on 2026-12-04, the nutrition values joining the allergens ([`../decisions.md`](../decisions.md), "A recipe's allergens and nutrition values, in milestone AL"); its tickets are titled in the notes of epic 26 and written in full when AL approaches. Those of M4 were redrawn from a forecast made in a spreadsheet and validated on 2026-12-04 ([`../decisions.md`](../decisions.md), "The forecast, redrawn from a spreadsheet"); its tickets were written in full on 2026-12-21. Those of M3 and IA were validated on 2026-12-04; the tickets of M3 were written in full on 2026-12-07, those of IA are titled in the notes of their epic's README and written in full when the milestone approaches (Q-603).
+The tickets of M0, M1, M2, M3, M4, M5, IA1 and UI are written in full, but CPT-27.18, which goes with IA; the mockups of M1 were validated by Bram on 2026-11-30, those of IA1 on 2026-12-03, the Prune A reference as the mockup of UI on 2026-12-04, those of M2 on 2026-12-01, then redrawn on Prune A, on which the tickets of M2 were rewritten on 2026-12-04; the drinks (`Boissons`, `Boisson-tasse`) were validated on 2026-12-04. Those of AL were validated on 2026-12-04, the nutrition values joining the allergens ([`../decisions.md`](../decisions.md), "A recipe's allergens and nutrition values, in milestone AL"); its tickets were written in full on 2026-12-23. Those of M4 were redrawn from a forecast made in a spreadsheet and validated on 2026-12-04 ([`../decisions.md`](../decisions.md), "The forecast, redrawn from a spreadsheet"); its tickets were written in full on 2026-12-21. Those of M3 and IA were validated on 2026-12-04; the tickets of M3 were written in full on 2026-12-07, those of IA are titled in the notes of their epic's README and written in full when the milestone approaches (Q-603).
 
 Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
 
-The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisions.md), "The order of the milestones after M1"): R1, IA1, UI, M2, M3, M4, AL, IA, M5, S, Mobile. Since 2026-12-18 M5 comes right after M3 ([`../decisions.md`](../decisions.md), "Invoice reading before the forecast"): R1, IA1, UI, M2, M3, M5, M4, AL, IA, S, Mobile.
+The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisions.md), "The order of the milestones after M1"): R1, IA1, UI, M2, M3, M4, AL, IA, M5, S, Mobile. Since 2026-12-18 M5 comes right after M3 ([`../decisions.md`](../decisions.md), "Invoice reading before the forecast"): R1, IA1, UI, M2, M3, M5, M4, AL, IA, S, Mobile. Since 2026-12-23 AL, IA and S are prepared together once M4 is written, their tickets in full and their mockups validated, then built in a row after M4 ([`../decisions.md`](../decisions.md), "After M4, AL, IA and S prepared first, then built in a row").
 
 ## Epics
 
@@ -136,6 +136,22 @@ M4 runs in this order, written on 2026-12-21 for the Rust core and on the Prune 
 
 Every criterion that reads the forecast's figures first makes the set's venue not subject to VAT. CPT-27.18, the AI in the forecast, goes with IA. The tickets of M4 were read by an independent agent on 2026-12-21 and rewritten on its findings; the points that were a choice were decided by Bram the same day ([`../decisions.md`](../decisions.md), "The choices of the tickets of M4").
 
+AL runs in this order, written on 2026-12-23 for the Rust core and on the Prune A mockups of AL (`docs/design/prune-a/build/screens-al.mjs`) and the page "Impression" (`docs/design/prune-a/build/print.mjs`), after M4 (the order inside the epic is in its README):
+
+1. The example data and the reference cases of AL: CPT-26.15.
+2. The article in the core on in-memory adapters: CPT-26.1, CPT-26.2.
+3. SQLite and the commands of the article: CPT-26.16, CPT-26.17.
+4. The screens of the article: CPT-26.3, CPT-26.4.
+5. The weight of a piece after baking: CPT-26.18, CPT-26.23.
+6. The recipe in the core: CPT-26.5, CPT-26.6, CPT-26.8.
+7. The recipe on the commands: CPT-26.19.
+8. The screens of the recipe: CPT-26.7, CPT-26.9.
+9. Printing: CPT-26.20, CPT-26.10, CPT-26.11, CPT-26.12, CPT-26.13, CPT-26.24, CPT-26.21.
+10. The tools of the local MCP server and the export of the data: CPT-26.14.
+11. The journeys: CPT-26.22.
+
+The tickets are written on Bram's choices of 2026-12-23 (`decisions.md`, "The choices of the tickets of AL"); `26-allergens-nutrition-labels/questions-for-bram.md` lists the screens no mockup draws. Regulation (EU) 1169/2011 was read on 2026-12-23 and the tickets cite it; the Code de la consommation, R412-11 to R412-14, is read before CPT-26.10 to CPT-26.12 start (`questions.md`).
+
 The tickets of M2 were first written for the web on 2026-12-01, read by an independent agent and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01.
 
 IA1 runs in this order, each ticket a branch stacked on the one before it, merged together on 2026-12-04 at Bram's word: CPT-24.1, CPT-24.2, CPT-24.3, CPT-24.4, CPT-24.5, CPT-24.6, CPT-24.7, CPT-24.8, CPT-24.9.
@@ -201,3 +217,12 @@ M4:
 - CPT-27.17: with Claude Desktop configured as CPT-20.2 says, ask the assistant what is left each month in the base and in "Prudent", and find the same figures on Synthèse and Scénarios.
 - CPT-27.34: have the assistant add a sale and undo it from Activité, ask it to delete a scenario and refuse the request, then have it write the dossier and open it from Téléchargements.
 - CPT-27.35: export the data of a station with the forecast, import it into an empty station and find the forecast there, Synthèse giving the same figures.
+
+AL:
+
+- CPT-26.15: read the fifth part of the file of reference cases and redo with a calculator the energy of a tartelette and the order of its list of ingredients.
+- CPT-26.20: on the Intel Mac on High Sierra and on a recent Mac, print the poster of the tartelette on his printer from the sheet "Imprimer", 2 copies, find that no system print sheet opens, and save it as a PDF.
+- CPT-26.11: print a sheet of window labels on a sheet of 8 labels of 105 × 74 mm and find each label inside its cut.
+- CPT-26.12: print a sheet of product labels on a sheet of 21 labels of 70 × 42,3 mm, find each inside its cut, and read the smallest text without a glass.
+- CPT-26.13: on the Intel Mac on High Sierra, print the technical sheet of the tartelette and find its allergens in the narrow column.
+- CPT-26.14: with Claude Desktop configured as CPT-20.2 says, ask the assistant which allergens the tartelette contains and what it misses, have it type the citron vert, and find the same on the tab Étiquette; export the data, import it into an empty station and find the label the same.
