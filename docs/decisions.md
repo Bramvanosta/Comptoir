@@ -2043,6 +2043,47 @@ Decided by Bram on 2026-12-18, once M3 was done ("Ok go M5 maintenant !"): M5, i
 
 Decided by Bram on 2026-12-23: after M4 come AL, then IA, then S. The three are prepared first, their tickets written in full and their mockups drawn and validated, then built one after the other without a pause between them. The order after M1 stays R1, IA1, UI, M2, M3, M5, M4, AL, IA, S, Mobile; what changes is that AL, IA and S are written before AL starts, rather than each when it approaches (Q-603).
 
+### The choices of the tickets of AL
+
+Decided by Bram on 2026-12-23 ("Oui, tes recos"), on the recommendations given with the tickets of AL (epic 26), once an independent agent had read them; numbered as the questions of [`tickets/26-allergens-nutrition-labels/questions-for-bram.md`](tickets/26-allergens-nutrition-labels/questions-for-bram.md), which keeps the options set aside:
+
+1. Only ingredients and products resold hold allergens and values; a packaging holds none and is never "à compléter" (CPT-26.1 to CPT-26.3).
+2. An article becomes typed at its first "Enregistrer", no chip on meaning none; its values are typed together or not at all, a partial set refused, "0" a value (CPT-26.1, CPT-26.2, CPT-26.4).
+3. The article keeps its "Énergie" typed in kcal, for the article only; a recipe's energy is calculated by Annex XIV (CPT-26.2, CPT-26.6).
+4. "Nom sur l'étiquette" is typed at the top of the sheet "Modifier", the article's name as its placeholder (CPT-26.4).
+5. The name on the label marks the words to emphasise and holds a compound article's own list; an article with allergens whose name marks none is followed by its allergens in brackets, emphasised, and is to complete (CPT-26.2, CPT-26.8).
+6. "D'après" is a source chosen in "Modifier", with the day of the change and, for a supplier's label or sheet, the supplier and the pack of the preferred offer that day (CPT-26.2 to CPT-26.4).
+7. The table of the articles keeps its columns and gains "Allergènes" and "Pour 100 g" after them (CPT-26.3).
+8. "à compléter" in the toolbar of Articles also counts the articles whose allergens or values are not typed (CPT-26.3).
+9. A component on demand brings its allergens, said "sur demande", counts in no value and is left out of the list of ingredients (CPT-26.5, CPT-26.6, CPT-26.8).
+10. A recipe's traces are drawn from its components, less what it contains, written "Peut contenir" on the screens and on paper (CPT-26.5, CPT-26.7, CPT-26.9 to CPT-26.12).
+11. While a component is not typed, "Ne contient pas" is said "sous réserve de" it on the screens and left out of paper (CPT-26.5, CPT-26.7, CPT-26.10, CPT-26.13, CPT-26.21).
+12. A recipe incomplete can be printed, the sheet saying what misses, each paper carrying what is known (CPT-26.10 to CPT-26.12).
+13. The weight of a piece after baking is typed in the yield's form of Édition, and reached from "Poids après cuisson à saisir" on the tab (CPT-26.23, CPT-26.9).
+14. Before the weight after baking, the values per piece are given and per 100 g is said missing (CPT-26.6).
+15. A recipe whose yield is a weight has the tab Étiquette, its values per 100 g and no piece (CPT-26.6, CPT-26.9).
+16. A recipe can be marked "sans valeurs nutritionnelles" (the infusions), and then gives its allergens alone (CPT-26.18, CPT-26.23, CPT-26.6, CPT-26.9).
+17. The small values write "< 0,5 g", "< 0,1 g" and "< 0,01 g" at or under their threshold, "0 g" only for zero, on the screens and on paper (CPT-26.6).
+18. Paper takes the words of Annex XV, "dont acides gras saturés" and the energy in kJ and kcal; the screens keep "dont saturées" and kcal, as drawn (CPT-26.7, CPT-26.9, CPT-26.12, CPT-26.19).
+19. The values table of the tab has seven rows, "dont saturées" included (CPT-26.9).
+20. "à jour du" is the latest day among the changes of the recipe's components and of the allergens of the articles it reaches (CPT-26.5).
+21. "Saisir" opens the article's sheet "Modifier" over the recipe, or a base on its tab Étiquette (CPT-26.4, CPT-26.7, CPT-26.9).
+22. The example data keeps its figures; "Cookie chocolat noisette", "Financier noisette" and "Entremets framboise pistache" are renamed "Cookie chocolat", "Financier" and "Entremets framboise" (CPT-26.15).
+23. A name in the list of ingredients has its first letter lowered, unless its second is a capital too (CPT-26.8).
+24. A base inside a base takes brackets inside brackets (CPT-26.8).
+25. The product labels are 70 × 42,3 mm, three by seven, 0,45 mm at the top; the window labels 105 × 74 mm, two by four, 0,5 mm at the top; the reference of Bram's sheets is still to come and is checked before CPT-26.11 starts ([`questions.md`](questions.md)).
+26. R412-11 to R412-14 of the Code de la consommation and Annex V, point 19 of Regulation (EU) 1169/2011 are read before CPT-26.10 to CPT-26.12 start, what differs rewriting them ([`questions.md`](questions.md)).
+27. The window label gives the name, each allergen by its icon and its name, and the traces, without date lines (CPT-26.11).
+28. A recipe added starts at one window label, and at as many product labels as the pieces of its batch, at most what is left of the sheet (CPT-26.11, CPT-26.12).
+29. The foot of the product label gives the venue and "fait le" with its day, without a shelf life (CPT-26.12).
+30. A product label that does not fit at 1,2 mm of x-height is said before printing and left out of the sheet; the type never shrinks (CPT-26.12).
+31. More labels than a sheet give more sheets, printing from the first label; starting a sheet already used is left out of AL (CPT-26.11, CPT-26.12).
+32. "Ajouter une recette" opens a popover searching every recipe of the station, those on the sheet left out (CPT-26.11, CPT-26.12).
+33. The poster gives the tab's recipe alone, one page (CPT-26.10).
+34. The poster starts in "Noir et blanc" (CPT-26.10).
+35. "Imprimer" prints the PDF on the printer chosen with its copies, without the system's print sheet (PDFKit, from macOS 10.7); "Enregistrer en PDF" saves it. This amends "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5", which printed through the system's print sheet (CPT-26.20, CPT-26.10 to CPT-26.13, CPT-26.21).
+36. "Matériel" is left out of the printed sheet and the dossier in AL (CPT-26.13, CPT-26.21).
+
 ### The choices of the tickets of M5
 
 Decided by Bram on 2026-12-18 ("ok"), on the recommendations given with the tickets of M5 (epic 29), once an independent agent had read them:
