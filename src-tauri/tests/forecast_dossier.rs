@@ -1145,4 +1145,3 @@ async fn cpt_27_33_ac4_the_cash_under_zero_in_red_the_charges_black_nothing_gree
         .collect();
     assert!(green.is_empty(), "nothing green: {green:?}");
 }
-
