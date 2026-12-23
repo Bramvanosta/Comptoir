@@ -5,7 +5,7 @@
 // and Réglages, Assistant as CPT-38 built it. A block of the canvas page "En cours" (in-progress.mjs) until Bram
 // validates it. Rows: [key, title, build, note]. Example data only: the station of the example data set, the
 // forecast of EXAMPLE.
-import { X, T, B, sec, isec, field, tf, screen, scrRec, scrPage, recipeActions, COMP, STEPS, compList, channels, stepList, costPanel, ev, glyph, srow, sgroup, toggle, label } from "./screens.mjs";
+import { X, T, B, NAV, sec, isec, field, tf, screen, scrRec, scrPage, recipeActions, COMP, STEPS, compList, channels, stepList, costPanel, ev, glyph, srow, sgroup, toggle, label } from "./screens.mjs";
 import { labelPhoto, askToolbar } from "./screens.mjs";
 import { A, ALG, posterMini } from "./ideas-labo.mjs";
 import { onLabelTab, printSheet } from "./screens-al.mjs";
@@ -114,64 +114,96 @@ const askFailed = () => screen({ nav: "rec", item: "tar", toolbar: askToolbar, c
   inspector: [askSec("Comment baisser le coût de cette recette ?", failed("La réponse citait un chiffre que Comptoir n'a pas.", "Repose la question. Rien n'a été changé.", [B("Réessayer", { variant: "primary" })], 220))] });
 
 // ---------- 7 and 8. the articles: where the allergens proposed open, the mark, the printing (CPT-28.19, CPT-28.8) ----------
-// the ingredients of the example data set, AL's allergens and energy; the citron vert not typed
+// the table of the articles is AL's M11 (CPT-26.3, AL choice 7, drawn on branch mockups-al): its seventeen articles, its
+// offer and price columns kept, "Allergènes" and "Pour 100 g" after them, its narrow cells beside an inspector. Copied
+// here rather than imported, so that this block does not depend on that branch.
+// [name, hue, icon, type, supplier, pack, price, unit, allergens (null: not typed, undefined: packaging), traces, kcal]
 const ARTS = [
-  ["Beurre doux 82 %", "gold", "beurre", "Ingrédient", ["lait"], "745 kcal"],
-  ["Café en grains", "copper", "coffee", "Ingrédient", [], "2 kcal"],
-  ["Chocolat noir 64 %", "copper", "chocolat", "Ingrédient", ["soja", "lait"], "565 kcal", ["fruits-a-coque"]],
-  ["Citron jaune", "gold", "citron", "Ingrédient", [], "29 kcal"],
-  ["Citron vert", "green", "citron", "Ingrédient", null, ""],
-  ["Farine T55", "slate", "farine", "Ingrédient", ["gluten"], "349 kcal"],
-  ["Lait entier", "blue", "milk", "Ingrédient", ["lait"], "65 kcal"],
-  ["Oeufs entiers liquides", "amber", "egg", "Ingrédient", ["oeufs"], "140 kcal"],
-  ["Purée de framboise", "rose", "framboise", "Ingrédient", [], "52 kcal"],
-  ["Sucre semoule", "slate", "sucre", "Ingrédient", [], "400 kcal"],
-  ["Thé matcha", "green", "matcha", "Ingrédient", [], "324 kcal"],
+  ["Beurre doux 82 %", "gold", "beurre", "Ingrédient, 2 offres", "Laiterie exemple", "plaque de 1 kg", "9,40 €", "kg", ["lait"], [], "745"],
+  ["Boîte à tartelette", "blue", "boite", "Emballage", "Emballages exemple", "lot de 100", "0,28 €", "pièce", undefined],
+  ["Café en grains", "copper", "coffee", "Ingrédient", "Grossiste exemple", "sachet de 1 kg", "25,00 €", "kg", [], [], "350"],
+  ["Chocolat en poudre", "copper", "chocolat", "Ingrédient", "Chocolatier exemple", "sac de 1 kg", "16,24 €", "kg", [], ["lait"], "400"],
+  ["Chocolat noir 64 %", "copper", "chocolat", "Ingrédient", "Chocolatier exemple", "sac de 5 kg", "14,80 €", "kg", ["soja", "lait"], ["fruits-a-coque"], "565"],
+  ["Citron jaune", "gold", "citron", "Ingrédient", "Primeur exemple", "cagette de 5 kg", "3,20 €", "kg", [], [], "29"],
+  ["Citron vert", "green", "citron", "Ingrédient", "Primeur exemple", "filet de 1 kg", "2,00 €", "kg", null],
+  ["Farine T55", "slate", "farine", "Ingrédient", "Minoterie exemple", "sac de 25 kg", "0,92 €", "kg", ["gluten"], [], "349"],
+  ["Gobelet à emporter", "blue", "gobelet", "Emballage", "Emballages exemple", "lot de 100", "0,12 €", "pièce", undefined],
+  ["Lait entier", "blue", "milk", "Ingrédient", "Laiterie exemple", "brique de 1 l", "1,00 €", "l", ["lait"], [], "65"],
+  ["Limonade 33 cl", "copper", "limonade", "Revendu tel quel", "Grossiste exemple", "pack de 24", "1,10 €", "pièce", [], [], "40"],
+  ["Oeufs entiers liquides", "amber", "egg", "Ingrédient", "Grossiste exemple", "bidon de 2 kg", "4,60 €", "kg", ["oeufs"], [], "140"],
+  ["Purée de framboise", "rose", "framboise", "Ingrédient", null, null, null, null, [], [], "50"],
+  ["Sachet kraft", "blue", "package", "Emballage", "Emballages exemple", "lot de 500", "0,05 €", "pièce", undefined],
+  ["Sucre semoule", "slate", "sucre", "Ingrédient", "Grossiste exemple", "sac de 10 kg", "1,35 €", "kg", [], [], "400"],
+  ["Thé matcha", "green", "matcha", "Ingrédient", "Grossiste exemple", "boîte de 100 g", "130,00 €", "kg", [], [], "320"],
+  ["Thé vert en vrac", "green", "the", "Revendu tel quel", "Grossiste exemple", "sachet de 1 kg", "38,00 €", "kg", [], [], "290"],
 ];
 // the allergens as AL names them (CPT-26.1), "Œufs" where the mockups of IA write "Oeufs"
 const NAME = (k) => (k === "oeufs" ? "Œufs" : A[k].name);
 const mark = () => X("Rate", { tone: "warn" }, "Proposé par l'IA");
 const check = () => X("Tag", { tone: "warn" }, "à vérifier");
-const nameCell = (a) => T("span", { className: "pa-cell-name" }, X("Badge", { hue: a[1], icon: a[2] }), T("span", { className: "pa-row-text" }, T("b", {}, a[0]), T("small", {}, a[3])));
-// proposed: name -> [allergens kept, to check]
-const artRows = (proposed = {}, sel) => T("div", { className: "pa-list" }, T("table", { className: "pa-table" },
-  T("thead", {}, T("tr", {}, T("th", {}, "Article"), T("th", {}, "Allergènes"), T("th", { className: "is-end" }, "Pour 100 g"))),
+// beside the inspector the five columns close up, as in AL's M3: tighter cells, the names wrap, the prices never do
+const NARROW_CSS = ".ia-narrow .pa-table{table-layout:fixed}.ia-narrow .pa-table th,.ia-narrow .pa-table td{padding-left:8px;padding-right:8px}.ia-narrow .pa-table th:first-child,.ia-narrow .pa-table td:first-child{padding-left:14px}.ia-narrow .pa-table td:nth-child(3){white-space:nowrap}.ia-narrow .pa-row-text>b,.ia-narrow .pa-row-text>small{white-space:normal}";
+const COLS = [["Article"], ["Offre retenue", "146px"], ["Prix", "100px", true], ["Allergènes", "118px"], ["Pour 100 g", "84px", true]];
+const rowText = (b, small, weight) => T("span", { className: "pa-row-text" }, T("b", weight ? { style: { fontWeight: weight } } : {}, b), small ? T("small", {}, small) : null);
+// the cell of AL's M11; a proposal (CPT-28.8) adds the mark, and "à vérifier" when the proposal said so
+const algCell = (a, p) => {
+  const kept = p ? p[0] : a[8];
+  if (kept === undefined) return null;
+  if (kept === null) return X("Rate", { tone: "warn" }, "Pas saisis");
+  const traces = !p && a[9].length ? a[9].map((k) => NAME(k).toLowerCase()) : [];
+  const said = kept.length ? [kept.map((k, i) => (i ? NAME(k).toLowerCase() : NAME(k))).join(", "), ...(traces.length ? ["traces de " + traces.join(", ")] : [])].join(", ")
+    : traces.length ? "Traces de " + traces.join(", ") : "aucun";
+  const text = T("span", { className: kept.length || traces.length ? undefined : "pa-muted" }, said);
+  return p ? T("span", { style: { display: "flex", alignItems: "flex-start", flexDirection: "column", gap: 4 } }, text, mark(), p[1] ? check() : null) : text;
+};
+// proposed: name -> [allergens kept, to check]; typed: the citron vert typed "aucun", nothing left to propose
+const artRows = ({ proposed = {}, sel, typed } = {}) => T("div", { className: "ia-narrow" }, T("style", {}, NARROW_CSS), T("div", { className: "pa-list" }, T("table", { className: "pa-table" },
+  T("thead", {}, T("tr", {}, COLS.map(([l, w, end]) => T("th", { className: end ? "is-end" : undefined, style: w ? { width: w } : undefined }, l)))),
   T("tbody", {}, ARTS.map((a) => {
-    const p = proposed[a[0]], kept = p ? p[0] : a[4];
-    const said = kept === null ? null : kept.length ? kept.map(NAME).join(", ") + (!p && a[6] ? ", traces de " + a[6].map((k) => NAME(k).toLowerCase()).join(", ") : "") : "aucun";
-    return T("tr", { className: [a[0] === sel ? "is-selected" : "", kept === null ? "is-flagged" : ""].join(" ").trim() || undefined },
-      T("td", {}, nameCell(a)),
-      T("td", {}, kept === null ? X("Rate", { tone: "warn" }, "Pas saisis") : T("span", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } }, T("span", { className: kept.length ? undefined : "pa-muted" }, said), p ? mark() : null, p && p[1] ? check() : null)),
-      T("td", { className: "is-end" }, T("span", { className: "pa-num" }, p ? "" : a[5])));
-  }))));
-const artBar = (pressed) => X("Toolbar", { title: "Articles", subtitle: "17 articles, 1 à compléter" }, X("PopUpButton", { value: "Ingrédients" }), X("SearchField", { placeholder: "Chercher un article", shortcut: "⌘F", width: 206 }),
+    const p = proposed[a[0]], b = typed && a[8] === null ? [...a.slice(0, 8), [], [], ""] : a;
+    return T("tr", { className: [a[0] === sel ? "is-selected" : "", !p && b[8] === null ? "is-flagged" : ""].join(" ").trim() || undefined },
+      T("td", {}, T("span", { className: "pa-cell-name" }, X("Badge", { hue: a[1], icon: a[2] }), rowText(a[0], a[3]))),
+      T("td", {}, a[4] ? rowText(a[4], a[5], 500) : X("Rate", { tone: "warn" }, "Aucune offre")),
+      T("td", { className: "is-end" }, a[6] ? [T("b", { className: "pa-num" }, a[6]), " ", T("span", { className: "pa-muted" }, "/ " + a[7])] : null),
+      T("td", {}, algCell(b, p)),
+      T("td", { className: "is-end" }, b[10] ? T("span", { className: "pa-num" }, b[10] + " kcal") : null));
+  })))));
+const artBar = (pressed, subtitle = "17 articles, 1 sans prix, 1 à compléter") => X("Toolbar", { title: "Articles", subtitle }, X("PopUpButton", { value: "Tous les types" }), X("SearchField", { placeholder: "Chercher un article", shortcut: "⌘F", width: 206 }),
   X("IconButton", { icon: "ellipsis", label: "Autres actions", variant: "default", ...(pressed ? { pressed: true } : {}) }), B("Nouvel article", { variant: "primary", icon: "plus" }));
-const chocoInspector = (proposed) => [
-  X("InspectorHeader", { hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", tags: ["Ingrédient", "En grammes", "3 recettes"] }),
+const sideArt = X("Sidebar", { venue: "Pâtisserie exemple", current: "ach", currentItem: "art", nav: NAV(true).map((g) => (g.id === "ach" ? { ...g, items: g.items.map((it) => (it.id === "art" ? { ...it, count: 17 } : it)) } : g)), status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
+const chocoInspector = () => [
+  X("InspectorHeader", { hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", tags: ["Ingrédient", "En grammes", "2 recettes"] }),
+  isec("Allergènes", "2 sur 14", T("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, X("Tag", { icon: A.soja.icon }, "Soja"), X("Tag", { icon: A.lait.icon }, "Lait"), X("Tag", { tone: "outline", icon: A["fruits-a-coque"].icon }, "traces de fruits à coque"))),
+  isec("Valeurs pour 100 g", "", X("Lines", {}, X("Line", { label: "Énergie", value: "565 kcal" }), X("Line", { label: "Matières grasses", detail: "dont saturées 25 g", value: "41 g" }), X("Line", { label: "Glucides", detail: "dont sucres 34 g", value: "38 g" }), X("Line", { label: "Protéines", value: "8,1 g" }), X("Line", { label: "Sel", value: "0,02 g" }))),
+  isec("D'après", "", X("Lines", {}, X("Line", { label: "Étiquette du fournisseur", detail: "Chocolatier exemple, sac de 5 kg", value: "30 nov. 2026" })), X("Actions", {}, B("Modifier"))),
+];
+// AL's M3 inspector of the citron vert not typed; once proposed, "aucun" with the mark and how to remove it
+const limeInspector = (proposed) => [
+  X("InspectorHeader", { hue: "green", icon: "citron", title: "Citron vert", tags: ["Ingrédient", "En grammes", "1 recette"] }),
   proposed
-    ? isec("Allergènes", "1 sur 14", T("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, X("Tag", { icon: A.lait.icon }, "Lait")),
-      T("div", { style: { display: "flex", gap: 6, marginTop: 10 } }, mark(), check()),
+    ? isec("Allergènes", "aucun sur 14", T("p", { className: "pa-isec-text" }, "Ne contient aucun des 14, ni trace."),
+      T("div", { style: { display: "flex", gap: 6, marginTop: 10 } }, mark()),
       T("p", { className: "pa-isec-text" }, "Proposés d'après son nom, pas lus sur une étiquette. Vérifie-les, puis enregistre-les depuis Modifier : la marque s'en va."))
-    : isec("Allergènes", "2 sur 14", T("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, X("Tag", { icon: A.soja.icon }, "Soja"), X("Tag", { icon: A.lait.icon }, "Lait"), X("Tag", { tone: "outline", icon: A["fruits-a-coque"].icon }, "traces de fruits à coque"))),
-  proposed
-    ? isec("Valeurs pour 100 g", "", X("Rate", { tone: "warn" }, "Pas saisis"), X("Actions", {}, B("Modifier")))
-    : [isec("Valeurs pour 100 g", "", X("Lines", {}, X("Line", { label: "Énergie", value: "565 kcal" }), X("Line", { label: "Matières grasses", detail: "dont saturées 25 g", value: "41 g" }), X("Line", { label: "Glucides", detail: "dont sucres 34 g", value: "38 g" }), X("Line", { label: "Protéines", value: "8,1 g" }), X("Line", { label: "Sel", value: "0,02 g" }))),
-      isec("D'après", "", X("Lines", {}, X("Line", { label: "Étiquette du fournisseur", detail: "Chocolatier exemple, sac de 5 kg", value: "30 nov. 2026" })), X("Actions", {}, B("Modifier")))],
-].flat();
-const articles = ({ over, proposed, pressed, sel = "Chocolat noir 64 %" } = {}) => screen({ nav: "ach", item: "art", toolbar: artBar(pressed), content: artRows(proposed, sel), inspector: chocoInspector(!!proposed), over });
+    : isec("Allergènes", "", X("Rate", { tone: "warn" }, "Pas saisis"), T("p", { className: "pa-isec-text", style: { marginTop: 8 } }, "Pas encore dit, ce qui n'est pas « aucun ». La tartelette citron meringuée reste incomplète tant qu'il ne l'est pas.")),
+  isec("Valeurs pour 100 g", "", X("Rate", { tone: "warn" }, "Pas saisis")),
+  isec("", "", X("Actions", { align: "start" }, B("Modifier", { variant: "primary" }))),
+];
+const articles = ({ over, proposed, pressed, typed, sel = "Chocolat noir 64 %" } = {}) => screen({ side: sideArt,
+  toolbar: artBar(pressed, proposed || typed ? "17 articles, 1 sans prix" : undefined), content: artRows({ proposed, sel, typed }),
+  inspector: sel === "Citron vert" ? limeInspector(!!proposed) : chocoInspector(), over });
 const artMenu = (off) => menu(966, 46, [
   { label: "Proposer les allergènes", on: !off, off }, ...(off ? [{ why: "Chaque ingrédient et chaque produit revendu a ses allergènes saisis : rien à proposer." }] : [])], 280);
-const PROPOSED = { "Beurre doux 82 %": [["lait"]], "Chocolat noir 64 %": [["lait"], true], "Citron vert": [[]], "Farine T55": [["gluten"]] };
+const PROPOSED = { "Citron vert": [[]] };
 const allergensSheet = (body, actions) => X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", icon: "shield-check", title: "Allergènes proposés", text: "Vérifie sur les étiquettes." },
   X("SheetPart", {}, body),
   X("SheetPart", { divided: true }, X("Text", { tone: "muted", size: "small" }, "Part chez Anthropic : les noms des ingrédients et des produits revendus dont les allergènes ne sont pas saisis. Rien d'autre.")),
   X("Actions", {}, actions));
-const allergensReading = allergensSheet(reading("Lecture de 4 articles", "Quelques secondes. Les allergènes proposés viennent de leurs noms : l'étiquette du fournisseur fait foi.", 200), [B("Annuler")]);
+const allergensReading = allergensSheet(reading("Lecture d'un article", "Quelques secondes. Les allergènes proposés viennent de leurs noms : l'étiquette du fournisseur fait foi.", 200), [B("Annuler")]);
 const allergensFailed = allergensSheet(failed("Le compte Anthropic n'a plus de crédit.", "Ajoute du crédit sur ton compte, puis réessaie. Rien n'a été proposé ni écrit.", [B("Réessayer", { variant: "primary" })], 200), [B("Annuler")]);
 // printing a recipe one of whose articles holds the mark: AL's sheet, a warning that names them, printing left open
 const printWarned = printSheet(0, posterMini, [
   X("Callout", { compact: true, title: "Allergènes proposés par l'IA" }, T("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
-    T("p", { style: { flex: 1 } }, "Ceux du Beurre doux 82 % n'ont pas été vérifiés sur son étiquette. L'affiche les imprime comme les autres."), B("Voir l'article", { size: "small" }))),
+    T("p", { style: { flex: 1 } }, "Ceux du Citron vert n'ont pas été vérifiés sur son étiquette. L'affiche les imprime comme les autres."), B("Voir l'article", { size: "small" }))),
   field("Imprimante", X("PopUpButton", { icon: "printer", value: "Imprimante du bureau" })),
   field("Copies", T("div", { style: { width: 120 } }, X("Stepper", { value: "1" }))),
   field("Couleur", X("Segmented", { items: ["Couleur", "Noir et blanc"], selected: 1, label: "Couleur" }))], "Imprimer");
@@ -242,7 +274,7 @@ const activity = () => screen({ nav: "act",
     me("a créé la recette", "Cake citron pavot", "Depuis un PDF. 6 composants, 3 étapes.", "14:22"),
     me("a ajouté un prix à", "Beurre doux 82 %", "Depuis une phrase de la palette. Laiterie exemple, 9,40 € devient 9,60 € le kg.", "14:05"),
     me("a modifié", "Tartelette citron meringuée", "Depuis Demander. Citron vert devient Citron jaune.", "13:50"),
-    me("a modifié 4 articles", "", "Depuis les allergènes proposés.", "11:20"),
+    me("a modifié", "Citron vert", "Depuis les allergènes proposés.", "11:20"),
     me("a modifié", "Chocolat noir 64 %", "Depuis une étiquette. Allergènes, traces et valeurs pour 100 g.", "11:02")))],
   inspector: [
     X("InspectorHeader", { hue: "slate", icon: "coins", title: "Prévisionnel 2027", subtitle: "Créé par ce poste aujourd'hui à 16:05" }),
@@ -330,11 +362,11 @@ export const IA_MISSING = {
     ["IA-demander-fiche", "Demander, avant une question, sur la Fiche technique", askEmpty, "CPT-28.18. « Demander » est dans les deux modes. Sur la Fiche technique, qui n'a pas d'inspecteur, le panneau ouvre une colonne à droite ; en Édition il prend la place du coût, comme validé. Avant une question : le champ, le curseur dedans, une phrase qui dit à quoi il sert et la ligne de ce qui part (décision « What leaves the Mac when a recipe's cost is asked about »). Une question à la fois (Q14)."],
     ["IA-demander-lecture", "Demander, pendant la lecture", askReading, "CPT-28.18. La question reste dans le champ, la toupie dessous. La réponse arrive ensuite comme validé : le texte, la proposition ou « Ce que dit Comptoir », les pistes et les questions suggérées."],
     ["IA-demander-echec", "Demander : une réponse refusée", askFailed, "CPT-28.18. Une réponse qui cite un chiffre que le cœur n'a pas envoyé est refusée (Q15) : la phrase du cœur, « Réessayer ». Rien n'est écrit."],
-    ["IA-allergenes-menu", "Articles : « Proposer les allergènes »", () => articles({ over: artMenu(false), pressed: true, sel: "Citron vert" }), "CPT-28.19. Un menu « … » rejoint la barre d'Articles, avant « Nouvel article » ; « Proposer les allergènes » en est le seul élément pour l'instant. La table et l'inspecteur sont ceux d'AL (AL-article), sur les ingrédients du jeu d'exemple : le citron vert « Pas saisis »."],
-    ["IA-allergenes-menu-rien", "Articles : rien à proposer", () => articles({ over: artMenu(true), pressed: true }), "CPT-28.19. Quand aucun ingrédient ni produit revendu n'attend ses allergènes, l'élément est grisé et la phrase dessous dit pourquoi : il n'y a pas de feuille vide à ouvrir. Le plafond atteint le grise de la même façon, avec sa phrase."],
-    ["IA-allergenes-lecture", "Allergènes proposés : la lecture en cours", () => articles({ over: allergensReading, sel: "Citron vert" }), "CPT-28.19. La feuille s'ouvre sur sa lecture, le nombre d'articles demandés dans le titre de l'état, la ligne de ce qui part sous elle. Puis la liste validée, aux mots et dans l'ordre d'AL (« Œufs »)."],
+    ["IA-allergenes-menu", "Articles : « Proposer les allergènes »", () => articles({ over: artMenu(false), pressed: true, sel: "Citron vert" }), "CPT-28.19. Un menu « … » rejoint la barre d'Articles, avant « Nouvel article » ; « Proposer les allergènes » en est le seul élément pour l'instant. La table est celle d'AL M11 (choix 7 d'AL) : « Offre retenue » et « Prix » restent, « Allergènes » et « Pour 100 g » suivent ; l'inspecteur est celui d'AL M3, le citron vert « Pas saisis »."],
+    ["IA-allergenes-menu-rien", "Articles : rien à proposer", () => articles({ over: artMenu(true), pressed: true, typed: true }), "CPT-28.19. Quand aucun ingrédient ni produit revendu n'attend ses allergènes (ici le citron vert saisi « aucun »), l'élément est grisé et la phrase dessous dit pourquoi : il n'y a pas de feuille vide à ouvrir. Le plafond atteint le grise de la même façon, avec sa phrase."],
+    ["IA-allergenes-lecture", "Allergènes proposés : la lecture en cours", () => articles({ over: allergensReading, sel: "Citron vert" }), "CPT-28.19. La feuille s'ouvre sur sa lecture, le nombre d'articles demandés dans le titre de l'état (le seul pas saisi des données d'exemple, le citron vert), la ligne de ce qui part sous elle. Puis la liste validée, aux mots et dans l'ordre d'AL (« Œufs »)."],
     ["IA-allergenes-echec", "Allergènes proposés : plus de crédit", () => articles({ over: allergensFailed, sel: "Citron vert" }), "CPT-28.19. Un échec prend la place de la liste, avec la phrase du cœur et « Réessayer » ; rien n'est écrit."],
-    ["IA-articles-propose", "Articles : la marque « Proposé par l'IA »", () => articles({ proposed: PROPOSED }), "CPT-28.8, CPT-28.19 (Q16, Q17). Après « Enregistrer », chaque article écrit d'une proposition porte « Proposé par l'IA » à côté de ses allergènes, dans le ton orange du « Pas saisis » d'AL, et « à vérifier » quand la proposition l'a dit. L'inspecteur le répète et dit comment l'ôter : enregistrer les allergènes depuis « Modifier ». Ici le chocolat, « Soja » retiré dans la feuille ; ses valeurs restent à saisir."],
+    ["IA-articles-propose", "Articles : la marque « Proposé par l'IA »", () => articles({ proposed: PROPOSED, sel: "Citron vert" }), "CPT-28.8, CPT-28.19 (Q16, Q17). Après « Enregistrer », chaque article écrit d'une proposition porte « Proposé par l'IA » à côté de ses allergènes, dans le ton orange du « Pas saisis » d'AL, et « à vérifier » quand la proposition l'a dit. L'inspecteur le répète et dit comment l'ôter : enregistrer les allergènes depuis « Modifier ». Ici le citron vert, « aucun » proposé et gardé, sur la table d'AL M11 : la marque passe sous ses allergènes dans la colonne étroite, « à vérifier » dessous quand la proposition l'a dit ; ses valeurs restent à saisir, et il n'est plus compté « à compléter »."],
     ["IA-imprimer-propose", "Imprimer une recette dont un article porte la marque", () => onLabelTab(printWarned), "CPT-28.8 (Q16). La feuille « Imprimer » d'AL, sur l'affiche ici et de même sur les étiquettes : un avertissement nomme les articles marqués, « Voir l'article » ouvre le premier, et « Imprimer » reste possible. Le papier ne porte aucune marque : c'est à la personne de vérifier avant d'afficher."],
     ["IA-etiquette-menu", "Un article : « Lire l'étiquette »", () => articles({ over: [artMore, articleMenu] }), "CPT-28.20. Le menu « … » de l'inspecteur d'un ingrédient ou d'un produit revendu prend « Lire l'étiquette » en premier, avant « Fusionner » et « Supprimer » ; pas sur un emballage, qui n'a pas d'allergènes."],
     ["IA-etiquette-photo", "Lire l'étiquette : choisir ou déposer la photo", () => articles({ over: labelDrop }), "CPT-28.20. Comme la feuille de la photo d'une recette (IA1) : déposer, coller avec ⌘V ou « Choisir une photo », l'iPhone par AirDrop, et la ligne de ce qui part. La photo n'est pas gardée (Q18)."],
