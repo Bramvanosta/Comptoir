@@ -4,6 +4,7 @@
 //! and the sensitivity, each figure, tone and sentence written by the core; and what a person
 //! sends, as typed.
 
+use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
@@ -207,45 +208,52 @@ pub struct ShownScenarioChoices {
 }
 
 /// A percentage of every sale as typed (`80 %`).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct PercentageGiven {
     pub percentage: String,
 }
 
 /// A number of a sale as typed: visitors a day, participants.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct NumberGiven {
     pub number: String,
 }
 
 /// The quantity of a line of a basket or the pieces of a product at a market, as typed, with the
 /// identifier of its line.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct LineNumberGiven {
+    #[schemars(with = "String", extend("format" = "uuid"))]
     pub line_id: Uuid,
     pub number: String,
 }
 
 /// The twelve months of a sale as typed, from the first month: its markets or its dates.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct MonthsGiven {
     pub months: Vec<String>,
 }
 
 /// An amount as typed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct AmountGiven {
     pub amount: String,
 }
 
 /// The value of one sale a change sets, told apart by what it is.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(tag = "of", rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum SaleValueGiven {
     VisitorsInWinter(NumberGiven),
     VisitorsInSummer(NumberGiven),
@@ -259,25 +267,30 @@ pub enum SaleValueGiven {
 }
 
 /// A change of one sale: the sale, and the value it sets.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct SaleChangeGiven {
+    #[schemars(with = "String", extend("format" = "uuid"))]
     pub sale_id: Uuid,
     pub value: SaleValueGiven,
 }
 
 /// The amount kept of a charge or of an investment, or the amount of a loan, a change sets, as
 /// typed, with the identifier of what it changes.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct AmountOfGiven {
+    #[schemars(with = "String", extend("format" = "uuid"))]
     pub id: Uuid,
     pub amount: String,
 }
 
 /// What a change of a scenario sets, as typed, told apart by what it is about.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(tag = "of", rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum ScenarioChangeGiven {
     EverySale(PercentageGiven),
     Sale(SaleChangeGiven),

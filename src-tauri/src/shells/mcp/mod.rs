@@ -5,6 +5,21 @@
 //! says to a person on its standard error, which the client keeps in its logs. See
 //! `docs/mcp-tools.md`.
 
+/// The ports of the forecast composed on the contexts of the assistant, `$ports` bound to them
+/// for `$body`, as the commands compose them on the states of the application.
+macro_rules! assistant_forecast_ports {
+    ($server:expr, |$ports:ident| $body:expr) => {{
+        let writes = $server.forecast_contexts();
+        crate::forecast_ports!(
+            writes.purchasing,
+            writes.recipes,
+            writes.venue,
+            writes.forecast,
+            |$ports| $body
+        )
+    }};
+}
+
 mod activity;
 pub mod actor;
 pub mod answers;
@@ -12,6 +27,7 @@ pub mod calls;
 mod deletions;
 mod doses;
 mod forecast;
+mod forecast_writes;
 pub mod guide;
 mod in_one_call;
 mod invoices;

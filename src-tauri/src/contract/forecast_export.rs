@@ -3,14 +3,16 @@
 //! with a cost missing `Previsionnel-export-incomplet`), what the person chooses on it, and how the
 //! export ended.
 
+use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::forecast_figures::IncompleteCallout;
 
 /// A part of the forecast, a sheet of the workbook (the cash plan its three sheets).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum ForecastPartKey {
     Summary,
     Assumptions,
@@ -37,8 +39,9 @@ pub struct ForecastPartShown {
 /// A page of the dossier, or the pages that go together under one check: the sales one by one and
 /// month by month, the assumptions of the sales and those of the calendar and the charges, the
 /// cash plan of the first year, the curve of its account and the years after it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum ForecastPageKey {
     Cover,
     Project,

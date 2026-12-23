@@ -2956,6 +2956,13 @@ Claude's calls of 2026-12-22, made while building CPT-27.17 where the decisions 
 - **The size of a page.** `list_forecast_sales`, `list_investments` and `list_scenarios` take `pageSize`, from 1 to 50, fifty when it is left out, with `after` and `next` as every list; `list_forecast_charges` answers its sections whole, as Charges shows them.
 - **The scenario.** Each tool whose command takes a scenario takes `scenario`, left out for the base, `null` refused as every field only left out; `read_scenario` takes it as `id`.
 
+### The forecast written by the assistant
+
+Claude's calls of 2026-12-23, made while building CPT-27.34 where the decisions and the ticket leave a detail open; Bram can reverse each.
+
+- **"Reprendre" has its tool.** `take_last_year_spread`, which gives an amount over the year the shares of last year on Ventes (CPT-27.11), has its tool beside the twenty-one the ticket names, since every operation of the screens is the connector's.
+- **A value as its field takes it.** The writing tools take each value as the text the window sends (`1200`, `13`, `2027-07`, twelve texts for the months of the first year) and answer as the command answers, so a value the rules refuse is refused with the kind and the field of the screen's.
+
 ### The Excel workbook
 
 Claude's calls of 2026-12-22, made while building CPT-27.15 where the decisions and the mockups leave a detail open; Bram can reverse each.

@@ -2,6 +2,7 @@
 //! sales listed and one sale's inspector, and its calendar, each figure and sentence written by the
 //! core; and what a person sends, as typed.
 
+use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
@@ -50,16 +51,18 @@ pub struct ForecastNotStarted {
 }
 
 /// What the contributions are worked out on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum ContributionBaseKey {
     Turnover,
     Result,
 }
 
 /// How often the VAT due is paid.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum VatPeriodKey {
     Month,
     Quarter,
@@ -101,17 +104,20 @@ pub enum ShownForecast {
 /// What changes the forecast: only the settings given change, each as typed; a rate, a pay or
 /// hours given as `null` are taken away. A text of the project, the presentation or a fact of it,
 /// is kept without the spaces at either end; given empty or blank, it is taken away.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct ForecastChangeGiven {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub first_month: Option<String>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
     pub contribution_rate: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = ContributionBaseKey, optional)]
+    #[schemars(with = "ContributionBaseKey")]
     pub contribution_base: Option<ContributionBaseKey>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
@@ -121,33 +127,43 @@ pub struct ForecastChangeGiven {
     pub hours: Option<Option<Vec<String>>>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub change_of_the_second_year: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub change_of_the_third_year: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub own_contribution: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub purchases_vat_rate: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = VatPeriodKey, optional)]
+    #[schemars(with = "VatPeriodKey")]
     pub vat_period: Option<VatPeriodKey>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub presentation: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub activity: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub place: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub opening: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub status: Option<String>,
 }
 
@@ -162,8 +178,9 @@ pub enum SaleWayKey {
 }
 
 /// Where an assumption of the forecast comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum AssumptionSourceKey {
     Measured,
     Contract,
@@ -174,8 +191,9 @@ pub enum AssumptionSourceKey {
 }
 
 /// A season of the calendar of the forecast.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum SeasonKey {
     Winter,
     Summer,
@@ -357,19 +375,22 @@ pub struct ForecastSaleWritten {
 
 /// A product of a basket as typed: the line it was, absent for a new one, the product and its
 /// quantity a visitor (`1`, `0,5`).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct ProductLineGiven {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = Uuid, optional)]
+    #[schemars(with = "String", extend("format" = "uuid"))]
     pub id: Option<Uuid>,
     pub product: SoldProduct,
     pub quantity: String,
 }
 
 /// A sale by visitors and a basket as typed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct VisitorsAndBasketGiven {
     pub visitors_in_winter: String,
     pub visitors_in_summer: String,
@@ -378,8 +399,9 @@ pub struct VisitorsAndBasketGiven {
 
 /// One amount a market as typed, with its cost rate in percent, `null` to keep the exact rate the
 /// sale has, its field showing it only to the unit.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct MarketAmountGiven {
     pub amount: String,
     pub cost_rate: Option<String>,
@@ -388,8 +410,9 @@ pub struct MarketAmountGiven {
 /// A sale by market as typed: its pieces product by product, its one amount a market, `null` while
 /// it is forecast product by product, its placement and the markets of each month of the first
 /// year.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct ByMarketGiven {
     pub pieces: Vec<ProductLineGiven>,
     pub one_amount: Option<MarketAmountGiven>,
@@ -398,8 +421,9 @@ pub struct ByMarketGiven {
 }
 
 /// The helper of a gathering as typed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct HelperGiven {
     pub name: String,
     pub description: Option<String>,
@@ -407,12 +431,14 @@ pub struct HelperGiven {
 }
 
 /// A gathering as typed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct GatheringGiven {
     pub price_per_person: String,
     pub people_in_winter: String,
     pub people_in_summer: String,
+    #[schemars(with = "String", extend("format" = "uuid"))]
     pub formula_id: Uuid,
     pub dates: Vec<String>,
     pub hours_per_date: String,
@@ -421,8 +447,9 @@ pub struct GatheringGiven {
 
 /// An amount over the year as typed: its shares of each month in percent, last year's shares when
 /// given.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct AmountOverTheYearGiven {
     pub amount: String,
     pub shares: Vec<String>,
@@ -431,8 +458,9 @@ pub struct AmountOverTheYearGiven {
 }
 
 /// How a sale is forecast, as typed, told apart by its way.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum SaleWayGiven {
     VisitorsAndBasket(VisitorsAndBasketGiven),
     ByMarket(ByMarketGiven),
@@ -442,10 +470,12 @@ pub enum SaleWayGiven {
 
 /// What adds a sale: its name, its channel, its way, its source, its note and what it sold last
 /// year, as typed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct ForecastSaleAddition {
     pub name: String,
+    #[schemars(with = "String", extend("format" = "uuid"))]
     pub channel_id: Uuid,
     pub way: SaleWayGiven,
     pub source: AssumptionSourceKey,
@@ -455,20 +485,25 @@ pub struct ForecastSaleAddition {
 
 /// What changes a sale: only the fields given change; a note or last year given as `null` is
 /// taken away.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct ForecastSaleChange {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub name: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = Uuid, optional)]
+    #[schemars(with = "String", extend("format" = "uuid"))]
     pub channel_id: Option<Uuid>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = SaleWayGiven, optional)]
+    #[schemars(with = "SaleWayGiven")]
     pub way: Option<SaleWayGiven>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = AssumptionSourceKey, optional)]
+    #[schemars(with = "AssumptionSourceKey")]
     pub source: Option<AssumptionSourceKey>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
@@ -479,8 +514,9 @@ pub struct ForecastSaleChange {
 }
 
 /// How a market is forecast once switched: product by product, or as one amount.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum MarketForecastKey {
     ProductByProduct,
     OneAmount,
@@ -513,8 +549,9 @@ pub struct ShownCalendar {
 
 /// What changes a month of the calendar: its days open as typed, half days counted, and its
 /// season, `null` for a month closed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct CalendarMonthChange {
     pub days: String,
     pub season: Option<SeasonKey>,

@@ -3,6 +3,7 @@
 //! helpers, one charge's and one person's inspector, each figure and sentence written by the core;
 //! and what a person sends, as typed.
 
+use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
@@ -198,17 +199,22 @@ pub struct ForecastChargeWritten {
 
 /// The sales a share of sales is taken on, as chosen: every sale, those added later too, or the
 /// sales named.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum SharedSalesGiven {
     Every,
-    Named { sales: Vec<Uuid> },
+    Named {
+        #[schemars(with = "Vec<String>")]
+        sales: Vec<Uuid>,
+    },
 }
 
 /// A charge of each month as typed: its low, kept and high amounts. Its dated changes are given
 /// apart.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct EachMonthGiven {
     pub low: String,
     pub kept: String,
@@ -217,8 +223,9 @@ pub struct EachMonthGiven {
 
 /// A charge of each year as typed: its amounts, its month from 1, January, and whether it is a
 /// tax.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct EachYearGiven {
     pub low: String,
     pub kept: String,
@@ -228,24 +235,27 @@ pub struct EachYearGiven {
 }
 
 /// A share of sales as typed: its rate in percent and the sales it is taken on.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct ShareOfSalesGiven {
     pub rate: String,
     pub sales: SharedSalesGiven,
 }
 
 /// A charge of the start as typed: its amount, and whether it is a charge of the first year.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct StartGiven {
     pub amount: String,
     pub is_a_charge: bool,
 }
 
 /// What a charge holds by its kind, as typed, told apart by its kind.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum ChargeKindGiven {
     EachMonth(EachMonthGiven),
     EachYear(EachYearGiven),
@@ -255,8 +265,9 @@ pub enum ChargeKindGiven {
 
 /// What adds a charge: its name, its kind, its source, its note and its rate of VAT, 20 % when
 /// `null`, as typed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct ForecastChargeAddition {
     pub name: String,
     pub kind: ChargeKindGiven,
@@ -267,30 +278,36 @@ pub struct ForecastChargeAddition {
 
 /// What changes a charge: only the fields given change; a note given as `null` is taken away. A
 /// charge of each month given its kind again keeps its dated changes.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct ForecastChargeChange {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub name: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = ChargeKindGiven, optional)]
+    #[schemars(with = "ChargeKindGiven")]
     pub kind: Option<ChargeKindGiven>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = AssumptionSourceKey, optional)]
+    #[schemars(with = "AssumptionSourceKey")]
     pub source: Option<AssumptionSourceKey>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
     pub note: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub vat_rate: Option<String>,
 }
 
 /// A dated change as typed: the month it counts from as the wire writes it (`2029-01`) and its
 /// amount.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct DatedChangeGiven {
     pub from: String,
     pub amount: String,
@@ -325,8 +342,9 @@ pub struct StaffMemberWritten {
 
 /// What adds a person of the staff paid by the hour, as typed: their hours of each month of the
 /// first year from its first month.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct StaffMemberAddition {
     pub name: String,
     pub description: Option<String>,
@@ -338,23 +356,28 @@ pub struct StaffMemberAddition {
 
 /// What changes a person of the staff: only the fields given change; a description or a note
 /// given as `null` is taken away.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct StaffMemberChangeGiven {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub name: Option<String>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
     pub description: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub hourly_cost: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = Vec<String>, optional)]
+    #[schemars(with = "Vec<String>")]
     pub hours: Option<Vec<String>>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = AssumptionSourceKey, optional)]
+    #[schemars(with = "AssumptionSourceKey")]
     pub source: Option<AssumptionSourceKey>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]

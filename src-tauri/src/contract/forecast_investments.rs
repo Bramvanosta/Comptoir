@@ -4,6 +4,7 @@
 //! them, and one loan's inspector with what it costs, each figure and sentence written by the
 //! core; and what a person sends, as typed.
 
+use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -78,8 +79,9 @@ pub struct InvestmentWritten {
 /// What adds an investment, as typed: its name, its category, its low, kept and high amounts, its
 /// source, its note, the years it is depreciated over (`null` for none) and its rate of VAT, 20 %
 /// when `null`.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct InvestmentAddition {
     pub name: String,
     pub category: String,
@@ -94,26 +96,33 @@ pub struct InvestmentAddition {
 
 /// What changes an investment: only the fields given change; a note given as `null` is taken away,
 /// and a depreciation given as `null` makes the investment not depreciated.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct InvestmentChangeGiven {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub name: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub category: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub low: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub kept: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub high: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = AssumptionSourceKey, optional)]
+    #[schemars(with = "AssumptionSourceKey")]
     pub source: Option<AssumptionSourceKey>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
@@ -123,6 +132,7 @@ pub struct InvestmentChangeGiven {
     pub depreciation_years: Option<Option<u32>>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub vat_rate: Option<String>,
 }
 
@@ -236,8 +246,9 @@ pub struct LoanWritten {
 
 /// What adds a loan, as typed: its name, its amount, its yearly rate in percent, its months and
 /// its deferral in months, its source and its note.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct LoanAddition {
     pub name: String,
     pub amount: String,
@@ -249,26 +260,33 @@ pub struct LoanAddition {
 }
 
 /// What changes a loan: only the fields given change; a note given as `null` is taken away.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct LoanChangeGiven {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub name: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub amount: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub yearly_rate: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = u32, optional)]
+    #[schemars(with = "u32")]
     pub months: Option<u32>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = u32, optional)]
+    #[schemars(with = "u32")]
     pub deferral: Option<u32>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = AssumptionSourceKey, optional)]
+    #[schemars(with = "AssumptionSourceKey")]
     pub source: Option<AssumptionSourceKey>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
@@ -277,8 +295,9 @@ pub struct LoanChangeGiven {
 
 /// What adds an aid, as typed: its name, its amount, the month it is paid in as the wire writes it
 /// (`2027-04`), its source and its note.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct AidAddition {
     pub name: String,
     pub amount: String,
@@ -288,20 +307,25 @@ pub struct AidAddition {
 }
 
 /// What changes an aid: only the fields given change; a note given as `null` is taken away.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[schemars(crate = "rmcp::schemars")]
 pub struct AidChangeGiven {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub name: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub amount: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
+    #[schemars(with = "String")]
     pub month: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = AssumptionSourceKey, optional)]
+    #[schemars(with = "AssumptionSourceKey")]
     pub source: Option<AssumptionSourceKey>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]

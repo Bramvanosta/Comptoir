@@ -13,8 +13,8 @@ use std::path::Path;
 use comptoir_lib::shells::mcp::ComptoirMcp;
 use comptoir_lib::shells::mcp::guide::Topic;
 use mcp_support::{
-    DELETION_TOOLS, FORECAST_READING_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS, M5_READING_TOOLS,
-    PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
+    DELETION_TOOLS, FORECAST_READING_TOOLS, FORECAST_WRITING_TOOLS, IN_ONE_CALL_TOOLS,
+    M3_READING_TOOLS, M5_READING_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
 };
 
 const SNAPSHOT: &str = "tests/snapshots/mcp_tools.json";
@@ -672,5 +672,41 @@ fn cpt_27_17_ac5_the_topic_forecast_says_the_figures_are_comptoirs() {
     assert!(
         flat(&start).contains("the forecast of the venue over three years"),
         "{start}"
+    );
+}
+
+/// CPT-27.34 AC1: each writing tool of the forecast has a title, `readOnlyHint` false,
+/// `destructiveHint` true when it changes an existing object and false when it only adds,
+/// `idempotentHint` false and `openWorldHint` false, in the tools listed and in the committed
+/// snapshot, and is named in the topic `forecast`, which says a write is applied at once and undone
+/// from Activité.
+#[test]
+fn cpt_27_34_ac1_the_writing_tools_of_the_forecast_say_whether_they_change_an_object() {
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        for (name, changes_an_object) in FORECAST_WRITING_TOOLS {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let title = tool["title"].as_str().unwrap_or_default();
+            assert!(!title.is_empty(), "{name} has a title");
+            let annotations = &tool["annotations"];
+            assert_eq!(annotations["title"], title, "{name}");
+            assert_eq!(annotations["readOnlyHint"], false, "{name}");
+            assert_eq!(annotations["destructiveHint"], changes_an_object, "{name}");
+            assert_eq!(annotations["idempotentHint"], false, "{name}");
+            assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+    }
+    let forecast = Topic::Forecast.text();
+    let named = quoted_in(&forecast);
+    for (name, _) in FORECAST_WRITING_TOOLS {
+        assert!(named.contains(name), "{name} in forecast");
+    }
+    let flat = forecast.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flat.contains("applied at once") && flat.contains("undoes it from Activit\u{E9}"),
+        "{flat}"
     );
 }

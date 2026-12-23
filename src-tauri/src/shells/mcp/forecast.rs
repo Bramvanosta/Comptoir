@@ -150,21 +150,6 @@ impl ComptoirMcp {
     }
 }
 
-/// The ports of the forecast composed on the contexts of the assistant, `$ports` bound to them
-/// for `$body`, as the commands compose them on the states of the application.
-macro_rules! assistant_forecast_ports {
-    ($server:expr, |$ports:ident| $body:expr) => {{
-        let writes = $server.forecast_contexts();
-        crate::forecast_ports!(
-            writes.purchasing,
-            writes.recipes,
-            writes.venue,
-            writes.forecast,
-            |$ports| $body
-        )
-    }};
-}
-
 #[tool_router(router = forecast_router)]
 impl ComptoirMcp {
     /// `read_forecast_inner`.

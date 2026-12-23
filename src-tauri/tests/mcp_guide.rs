@@ -6,8 +6,8 @@ mod mcp_support;
 
 use comptoir_lib::shells::mcp::guide::Topic;
 use mcp_support::{
-    CLIENT_NAME, FORECAST_READING_TOOLS, called, client_on, closed, data_at_the_current_schema,
-    refusal_of,
+    CLIENT_NAME, FORECAST_READING_TOOLS, FORECAST_WRITING_TOOLS, called, client_on, closed,
+    data_at_the_current_schema, refusal_of,
 };
 use rmcp::model::ContentBlock;
 use serde_json::{Value, json};
@@ -91,4 +91,22 @@ async fn cpt_27_17_ac5_the_guide_answers_the_topic_forecast_naming_its_tools() {
         "{forecast}"
     );
     assert!(start.contains("`forecast`"), "{start}");
+}
+
+/// CPT-27.34 AC1: the guide answers the topic `forecast`, which names every writing tool of the
+/// forecast and says how a write is applied and undone.
+#[tokio::test]
+async fn cpt_27_34_ac1_the_topic_forecast_names_the_tools_that_write_the_forecast() {
+    let folder = TempDir::new().expect("a temporary folder");
+    data_at_the_current_schema(folder.path()).await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let forecast = text_of(&client, json!({"topic": "forecast"})).await;
+    closed(client).await;
+
+    assert_eq!(forecast, Topic::Forecast.text());
+    for (tool, _) in FORECAST_WRITING_TOOLS {
+        assert!(forecast.contains(&format!("`{tool}`")), "{tool}");
+    }
+    assert!(forecast.contains("## Writing"), "{forecast}");
 }
