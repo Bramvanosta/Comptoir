@@ -715,6 +715,39 @@
   font-weight: 500;
 }
 
+/* "Ta présentation" of the dossier (`Previsionnel-export-pdf`): its text at least 64 points high,
+   what it is for under it, then the four facts, a label and its field a line (gap G-27.16-2), the
+   opening as wide as a month. */
+.forecast-export-presentation textarea {
+  min-height: 64px;
+}
+
+.forecast-export-said {
+  margin-top: 6px;
+}
+
+.forecast-export-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-gap: 8px 14px;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.forecast-export-fact {
+  display: contents;
+}
+
+.forecast-export-fact > span {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.forecast-export-fact[data-fact="opening"] > :last-child {
+  width: 180px;
+}
+
 /* Prune A's square to check: a native checkbox drawn anew, its check over it once checked. */
 .forecast-export-box {
   position: relative;

@@ -23,7 +23,7 @@ type NotDone = Exclude<Sent<ShownVenue, ErrorDto>, { data: ShownVenue }>;
 const Vat = { Subject: "subject", NotSubject: "not-subject" } as const;
 
 /** What is said beside a change of the venue the core refused, or did not answer. */
-function refusalOf(t: TFunction, failed: NotDone): string {
+export function refusalOf(t: TFunction, failed: NotDone): string {
   if ("isUnreachable" in failed) {
     return t("settings.venue.unreachable");
   }

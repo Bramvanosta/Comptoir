@@ -1948,6 +1948,27 @@ export const catalog = {
       exporting: "Export en cours",
       loadFailed: "Ce qu'il y a à exporter n'a pas pu être lu.",
       failed: "Le classeur n'a pas pu être exporté. Réessaie dans un instant.",
+      // The tab "Dossier PDF" (CPT-27.16, `Previsionnel-export-pdf`).
+      dossier: "Dossier PDF",
+      dossierText:
+        "Un dossier PDF en A4 paysage, pour une banque, une mairie ou un partenaire\u202f: les chiffres et les hypothèses écrites.",
+      head: "L'en-tête",
+      headSaid: "Le logo et la couleur de ta fiche Établissement",
+      venueWithoutName: "Ton établissement",
+      presentation: "Ta présentation",
+      presentationHint: "Ce que tu fais, pour qui, où, et pourquoi ça marchera.",
+      presentationSaid: "Reprise en page 2 du dossier.",
+      facts: {
+        activity: "Activité",
+        place: "Lieu",
+        opening: "Ouverture",
+        status: "Statut",
+      },
+      placeHint: "Où, en quelques mots\u202f: un local, un quartier, un marché",
+      statusHint: "Ta forme juridique et ton régime",
+      notKept: "Ce texte n'a pas pu être gardé. Réessaie dans un instant.",
+      pages: "Les pages",
+      dossierFailed: "Le dossier n'a pas pu être exporté. Réessaie dans un instant.",
     },
     empty: {
       needs: "Ce qu'il faut avant de commencer",

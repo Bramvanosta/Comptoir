@@ -603,6 +603,11 @@ export const commands = {
 	 *  that says it is done is shown, or the save dialog cancelled.
 	 */
 	exportForecastWorkbook: (choice: ForecastExportChoice, options?: InvokeOptions) => typedError<ForecastExported, ErrorDto>(__TAURI_INVOKE("export_forecast_workbook", { choice }, options)),
+	/**
+	 *  The dossier of the forecast written where the save dialog says; answers once the dialog
+	 *  that says it is done is shown, or the save dialog cancelled.
+	 */
+	exportForecastDossier: (choice: ForecastDossierChoice, options?: InvokeOptions) => typedError<ForecastExported, ErrorDto>(__TAURI_INVOKE("export_forecast_dossier", { choice }, options)),
 };
 
 /* Types */
@@ -2461,6 +2466,15 @@ export type ForecastChargeWritten = {
 	charge: ShownForecastCharge,
 };
 
+/**
+ *  What the person checked on the tab "Dossier PDF": the pages, in any order, and the scenarios,
+ *  none for the base, one choice with the workbook's.
+ */
+export type ForecastDossierChoice = {
+	pages: ForecastPageKey[],
+	scenarios: (string | null)[],
+};
+
 /**  What the person checked: the parts, in any order, and the scenarios, none for the base. */
 export type ForecastExportChoice = {
 	parts: ForecastPartKey[],
@@ -2528,6 +2542,23 @@ export type ForecastNotStarted = {
 	startLabel: string,
 	firstMonth: string,
 	needs: ForecastNeed[],
+};
+
+/**
+ *  A page of the dossier, or the pages that go together under one check: the sales one by one and
+ *  month by month, the assumptions of the sales and those of the calendar and the charges.
+ */
+export type ForecastPageKey = "cover" | "project" | "sales" | "assumptions" | "charges";
+
+/**
+ *  A page offered on the tab "Dossier PDF": its name, what it holds, and whether it is checked when
+ *  the sheet opens.
+ */
+export type ForecastPageShown = {
+	key: ForecastPageKey,
+	label: string,
+	detail: string | null,
+	checked: boolean,
 };
 
 /**  A part of the forecast, a sheet of the workbook (the cash plan its three sheets). */
@@ -5349,14 +5380,16 @@ export type ShownForecastCharges = {
 };
 
 /**
- *  What the sheet "Exporter le prévisionnel" offers: what a cost missing leaves out, the parts and
- *  the scenarios to check, and what the dossier says of the project. Its title, its text and its
- *  buttons are the interface's.
+ *  What the sheet "Exporter le prévisionnel" offers: what a cost missing leaves out, said for the
+ *  workbook and for the dossier, the parts, the pages and the scenarios to check, and what the
+ *  dossier says of the project. Its title, its text and its buttons are the interface's.
  */
 export type ShownForecastExport = {
 	incomplete: IncompleteCallout | null,
+	incompleteInTheDossier: IncompleteCallout | null,
 	project: ForecastProjectShown,
 	parts: ForecastPartShown[],
+	pages: ForecastPageShown[],
 	scenarios: ForecastScenarioShown[],
 };
 

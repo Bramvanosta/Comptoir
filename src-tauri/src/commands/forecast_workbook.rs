@@ -41,8 +41,9 @@ use super::forecast_figures::{
 };
 use super::forecast_investments::{depreciation_said, loan_said};
 use crate::contract::{
-    ErrorDto, ForecastExportChoice, ForecastExported, ForecastPartKey, ForecastPartShown,
-    ForecastProjectShown, ForecastScenarioShown, IncompleteCallout, ShownForecastExport,
+    ErrorDto, ForecastExportChoice, ForecastExported, ForecastPageKey, ForecastPageShown,
+    ForecastPartKey, ForecastPartShown, ForecastProjectShown, ForecastScenarioShown,
+    IncompleteCallout, ShownForecastExport,
 };
 use crate::export::{ExportDialogs, ExportSaid, THE_FORECAST_WORKBOOK};
 use crate::forecast::ForecastNeedsReading;
@@ -298,7 +299,7 @@ where
 
 /// What a cost missing leaves out, said once at the head of each note: `Un coût manque : le coût
 /// de « Commandes de fêtes » est compté sans « Purée de framboise ».`
-fn missing_said(read: &FiguresRead) -> Option<String> {
+pub(super) fn missing_said(read: &FiguresRead) -> Option<String> {
     if read.cost_is_complete() {
         return None;
     }
@@ -1874,8 +1875,8 @@ fn file_name_of(read: &FiguresRead, venue: Option<&str>) -> String {
 
 /// The scenarios a choice names, each by its identifier, none for the base; refused
 /// `invalid_input` for an identifier that is not one.
-fn scenarios_of(choice: &ForecastExportChoice) -> Result<Vec<Option<Uuid>>, ErrorDto> {
-    (choice.scenarios.iter())
+pub(super) fn scenarios_of(scenarios: &[Option<String>]) -> Result<Vec<Option<Uuid>>, ErrorDto> {
+    (scenarios.iter())
         .map(|scenario| match scenario {
             None => Ok(None),
             Some(id) => Uuid::parse_str(id)
@@ -1909,7 +1910,7 @@ where
     if choice.parts.is_empty() {
         return Err(ErrorDto::invalid_input("parts", "no part is checked"));
     }
-    let scenarios = scenarios_of(choice)?;
+    let scenarios = scenarios_of(&choice.scenarios)?;
     let read = workbook_read(
         ports,
         &scenarios,
@@ -1924,7 +1925,7 @@ where
 /// What the dossier says of the project, as kept, and what it writes of the activity and the
 /// opening without them: the sales of the forecast in their order, each name with its first letter
 /// in lower case, and its first month open.
-fn project_shown(read: &FiguresRead) -> ForecastProjectShown {
+pub(super) fn project_shown(read: &FiguresRead) -> ForecastProjectShown {
     let project = read.forecast.project();
     let sales: Vec<String> = (read.sales.iter())
         .map(|sale| lower_first(sale.name().value()))
@@ -1938,6 +1939,47 @@ fn project_shown(read: &FiguresRead) -> ForecastProjectShown {
         opening_by_default: read.forecast.first_month_open().map(month_said),
         status: project.status.clone(),
     }
+}
+
+/// The pages of the dossier offered on the tab "Dossier PDF", in its order, each checked: those this
+/// dossier writes, the pages from the income statement on coming with them (CPT-27.33, gap
+/// G-27.16-3).
+fn pages_offered() -> Vec<ForecastPageShown> {
+    [
+        (
+            ForecastPageKey::Cover,
+            "Couverture",
+            "les chiffres cl\u{E9}s",
+        ),
+        (
+            ForecastPageKey::Project,
+            "Le projet",
+            "ta pr\u{E9}sentation",
+        ),
+        (
+            ForecastPageKey::Sales,
+            "Les ventes",
+            "une par une, puis mois par mois",
+        ),
+        (
+            ForecastPageKey::Assumptions,
+            "Hypoth\u{E8}ses",
+            "\u{E9}crites, avec leurs sources",
+        ),
+        (
+            ForecastPageKey::Charges,
+            "Les charges",
+            "fourchettes et sources",
+        ),
+    ]
+    .into_iter()
+    .map(|(key, label, detail)| ForecastPageShown {
+        key,
+        label: label.to_string(),
+        detail: Some(detail.to_string()),
+        checked: true,
+    })
+    .collect()
 }
 
 /// The sheet "Exporter le prévisionnel": the parts checked but the full costs, the base and every
@@ -1987,23 +2029,32 @@ where
             }
         }),
     );
-    let incomplete = (!read.cost_is_complete()).then(|| {
-        let names: Vec<&str> = (read.incomplete_sales().into_iter())
-            .map(|sale| sale.name().value())
-            .collect();
-        IncompleteCallout {
-            title: "Un co\u{FB}t manque".to_string(),
-            text: format!(
-                "Le co\u{FB}t de {} est compt\u{E9} sans ce qui manque. Le classeur le dit en note de la synth\u{E8}se et de chaque chiffre qu'il touche.",
-                listed_in_french(&names)
-            ),
-            missing: every_missing(&read),
-        }
-    });
+    // What a cost missing leaves out, then where the file says it.
+    let incomplete = |where_it_is_said: &str| {
+        (!read.cost_is_complete()).then(|| {
+            let names: Vec<&str> = (read.incomplete_sales().into_iter())
+                .map(|sale| sale.name().value())
+                .collect();
+            IncompleteCallout {
+                title: "Un co\u{FB}t manque".to_string(),
+                text: format!(
+                    "Le co\u{FB}t de {} est compt\u{E9} sans ce qui manque. {where_it_is_said}",
+                    listed_in_french(&names)
+                ),
+                missing: every_missing(&read),
+            }
+        })
+    };
     Ok(ShownForecastExport {
-        incomplete,
+        incomplete: incomplete(
+            "Le classeur le dit en note de la synth\u{E8}se et de chaque chiffre qu'il touche.",
+        ),
+        incomplete_in_the_dossier: incomplete(
+            "Le dossier le dit en note de la couverture et de chaque chiffre qu'il touche.",
+        ),
         project: project_shown(&read),
         parts,
+        pages: pages_offered(),
         scenarios,
     })
 }
@@ -2038,7 +2089,7 @@ where
     else {
         return Ok(ForecastExported::Cancelled);
     };
-    let (said, exported) = match written(&destination, &bytes) {
+    let (said, exported) = match written(&destination, &bytes, "Le classeur") {
         Ok(()) => (
             ExportSaid::Done {
                 destination: destination.clone(),
@@ -2059,8 +2110,8 @@ where
 }
 
 /// Writes the file whole, through a file beside it renamed once written, so that a file already
-/// there is replaced only by a whole workbook.
-fn written(destination: &Path, bytes: &[u8]) -> Result<(), String> {
+/// there is replaced only by a whole file; `what` names it when it could not be: `Le classeur`.
+pub(super) fn written(destination: &Path, bytes: &[u8], what: &str) -> Result<(), String> {
     let folder = match destination.parent() {
         Some(folder) if !folder.as_os_str().is_empty() => folder,
         _ => Path::new("."),
@@ -2075,12 +2126,12 @@ fn written(destination: &Path, bytes: &[u8]) -> Result<(), String> {
     let beside = folder.join(format!(".{}.part", name.to_string_lossy()));
     let failed = |e: std::io::Error| {
         eprintln!(
-            "the workbook could not be written to {}: {e}",
+            "the export could not be written to {}: {e}",
             destination.display()
         );
         let _ = std::fs::remove_file(&beside);
         format!(
-            "Le classeur n'a pas pu \u{EA}tre \u{E9}crit dans {}.\n\n{nothing}",
+            "{what} n'a pas pu \u{EA}tre \u{E9}crit dans {}.\n\n{nothing}",
             folder.display()
         )
     };
