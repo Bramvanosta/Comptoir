@@ -934,7 +934,7 @@ fn cpt_27_16_the_bindings_carry_the_export_of_the_dossier() {
 
     for carried in [
         "exportForecastDossier: (choice: ForecastDossierChoice, options?: InvokeOptions) => typedError<ForecastExported, ErrorDto>(__TAURI_INVOKE(\"export_forecast_dossier\", { choice }, options))",
-        "export type ForecastPageKey = \"cover\" | \"project\" | \"sales\" | \"assumptions\" | \"charges\" | \"income_statement\" | \"cash_plan\";",
+        "export type ForecastPageKey = \"cover\" | \"project\" | \"sales\" | \"assumptions\" | \"charges\" | \"income_statement\" | \"cash_plan\" | \"financing\" | \"scenarios\";",
     ] {
         assert!(
             bindings.contains(carried),

@@ -2549,7 +2549,7 @@ export type ForecastNotStarted = {
  *  month by month, the assumptions of the sales and those of the calendar and the charges, the
  *  cash plan of the first year, the curve of its account and the years after it.
  */
-export type ForecastPageKey = "cover" | "project" | "sales" | "assumptions" | "charges" | "income_statement" | "cash_plan";
+export type ForecastPageKey = "cover" | "project" | "sales" | "assumptions" | "charges" | "income_statement" | "cash_plan" | "financing" | "scenarios";
 
 /**
  *  A page offered on the tab "Dossier PDF": its name, what it holds, and whether it is checked when

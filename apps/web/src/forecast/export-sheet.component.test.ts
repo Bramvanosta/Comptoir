@@ -267,7 +267,15 @@ test("CPT-27.16 AC2 AC5: the presentation and each fact typed are kept once left
     arguments: [
       {
         ...DOSSIER_AS_IT_OPENS,
-        pages: ["cover", "sales", "assumptions", "income_statement", "cash_plan"],
+        pages: [
+          "cover",
+          "sales",
+          "assumptions",
+          "income_statement",
+          "cash_plan",
+          "financing",
+          "scenarios",
+        ],
       },
     ],
     answer: { outcome: "cancelled" },

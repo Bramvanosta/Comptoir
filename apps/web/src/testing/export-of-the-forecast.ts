@@ -48,6 +48,13 @@ const PAGES: ShownForecastExport["pages"] = [
   { key: "charges", label: "Les charges", detail: "fourchettes et sources", checked: true },
   { key: "income_statement", label: "Compte de résultat et seuil", detail: "3 ans", checked: true },
   { key: "cash_plan", label: "Plan de trésorerie", detail: "les 12 mois de 2027", checked: true },
+  { key: "financing", label: "Financement", detail: "plan, investissements, prêts", checked: true },
+  {
+    key: "scenarios",
+    label: "Scénarios et sensibilité",
+    detail: "base, prudent, ambitieux, ventes ± 10 et 20 %",
+    checked: true,
+  },
 ];
 
 /** The base and the two scenarios of the example, each checked. */
@@ -104,7 +111,17 @@ export const EXPORT_INCOMPLETE: ShownForecastExport = {
 
 /** What "Exporter" sends on "Dossier PDF" as it opens: every page, the base and both scenarios. */
 export const DOSSIER_AS_IT_OPENS: ForecastDossierChoice = {
-  pages: ["cover", "project", "sales", "assumptions", "charges", "income_statement", "cash_plan"],
+  pages: [
+    "cover",
+    "project",
+    "sales",
+    "assumptions",
+    "charges",
+    "income_statement",
+    "cash_plan",
+    "financing",
+    "scenarios",
+  ],
   scenarios: [null, "db000000-0000-4000-8000-000000000001", "db000000-0000-4000-8000-000000000002"],
 };
 

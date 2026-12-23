@@ -47,6 +47,8 @@ pub enum ForecastPageKey {
     Charges,
     IncomeStatement,
     CashPlan,
+    Financing,
+    Scenarios,
 }
 
 /// A page offered on the tab "Dossier PDF": its name, what it holds, and whether it is checked when

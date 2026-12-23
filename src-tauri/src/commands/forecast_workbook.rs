@@ -1942,8 +1942,15 @@ pub(super) fn project_shown(read: &FiguresRead) -> ForecastProjectShown {
 }
 
 /// The pages of the dossier offered on the tab "Dossier PDF", in its order, each checked; the cash
-/// plan says the months of the first year.
-fn pages_offered(cash_detail: &str) -> Vec<ForecastPageShown> {
+/// plan says the months of the first year, the scenarios the base and each scenario of the forecast.
+fn pages_offered(cash_detail: &str, scenarios: &[ForecastScenarioShown]) -> Vec<ForecastPageShown> {
+    let mut named = vec!["base".to_string()];
+    named.extend(
+        (scenarios.iter())
+            .filter(|scenario| scenario.id.is_some())
+            .map(|scenario| lower_first(&scenario.name)),
+    );
+    let scenarios_detail = format!("{}, ventes \u{B1} 10 et 20\u{A0}%", named.join(", "));
     [
         (
             ForecastPageKey::Cover,
@@ -1979,6 +1986,16 @@ fn pages_offered(cash_detail: &str) -> Vec<ForecastPageShown> {
             ForecastPageKey::CashPlan,
             "Plan de tr\u{E9}sorerie",
             cash_detail,
+        ),
+        (
+            ForecastPageKey::Financing,
+            "Financement",
+            "plan, investissements, pr\u{EA}ts",
+        ),
+        (
+            ForecastPageKey::Scenarios,
+            "Sc\u{E9}narios et sensibilit\u{E9}",
+            &scenarios_detail,
         ),
     ]
     .into_iter()
@@ -2063,7 +2080,7 @@ where
         ),
         project: project_shown(&read),
         parts,
-        pages: pages_offered(&cash_detail),
+        pages: pages_offered(&cash_detail, &scenarios),
         scenarios,
     })
 }

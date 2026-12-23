@@ -243,6 +243,8 @@
       for (s, l) in lines.enumerate() {
         let ry = (h + 8 + s * row-h + 13) * u
         place(top + left, line(start: (0pt, ry - 14 * u), end: (w * u, ry - 14 * u), stroke: 1 * u + rgb("#e4dde2")))
+        place(top + left, line(start: (0pt, ry - 4 * u), end: (22 * u, ry - 4 * u), stroke: stroke-of(s)))
+        set-at(28 * u, ry, 11.5 * u, left, text(weight: "bold", l.name), width: 200 * u)
         for (i, f) in l.figures.enumerate() {
           set-at(x(i), ry, 11.5 * u, center, text(
             weight: if s == 0 { "bold" } else { "regular" },
@@ -250,8 +252,6 @@
             f.text,
           ))
         }
-        place(top + left, line(start: (0pt, ry - 4 * u), end: (22 * u, ry - 4 * u), stroke: stroke-of(s)))
-        set-at(28 * u, ry, 11.5 * u, left, text(weight: "bold", l.name), width: 200 * u)
       }
     }
   })
@@ -540,6 +540,93 @@
   note-of(p)
 })
 
+// The years after the first, each in brief: what comes in, what goes out, the account.
+#let cash-years(p, number) = framed(p, number, {
+  for (at, y) in p.years.enumerate() {
+    if at > 0 { v(18 * u) }
+    heading-of(y.heading)
+    v(6 * u)
+    lined(
+      (1fr,) + y.columns.slice(0, -1).map(_ => 64 * u) + (70 * u,),
+      (left,) + y.columns.map(_ => right),
+      ([],) + y.columns,
+      y.rows,
+    )
+  }
+  v(18 * u)
+  text(size: 11.5 * u, fill: soft, p.text)
+  note-of(p)
+})
+
+// The financing: the plan of the three years and the terms of each loan, the investments beside.
+#let financing(p, number) = framed(p, number, {
+  grid(
+    columns: (1fr, 1fr),
+    column-gutter: 32 * u,
+    {
+      heading-of("Plan de financement")
+      v(6 * u)
+      lined(
+        (1fr,) + p.columns.map(_ => 67 * u),
+        (left,) + p.columns.map(_ => right),
+        ([],) + p.columns,
+        p.rows,
+      )
+      if p.terms.len() > 0 {
+        v(8 * u)
+        set par(leading: 0.6em, spacing: 0.6em)
+        for t in p.terms { par(text(size: 11.5 * u, fill: soft, t)) }
+      }
+    },
+    {
+      heading-of("Investissements")
+      v(6 * u)
+      lined((1fr, 80 * u, 70 * u), (left, right, right), ([], "Retenu", "Amorti"), p.investments)
+    },
+  )
+  note-of(p)
+})
+
+// The scenarios side by side and the sensitivity, then the account of each, a line in its dash.
+#let scenarios(p, number) = framed(p, number, {
+  grid(
+    columns: (1fr, 1fr),
+    column-gutter: 32 * u,
+    {
+      heading-of(p.compared.heading)
+      v(6 * u)
+      lined(
+        (1fr,) + p.compared.columns.map(_ => auto),
+        (left,) + p.compared.columns.map(_ => right),
+        ([],) + p.compared.columns,
+        p.compared.rows,
+      )
+      if p.compared.said.len() > 0 {
+        v(8 * u)
+        set par(leading: 0.6em, spacing: 0.6em)
+        for t in p.compared.said { par(text(size: 11.5 * u, fill: soft, t)) }
+      }
+    },
+    {
+      heading-of(p.varied.heading)
+      v(6 * u)
+      lined(
+        (1fr, 100 * u, 105 * u, 100 * u),
+        (left, right, right, right),
+        p.varied.head,
+        p.varied.rows,
+      )
+      v(8 * u)
+      text(size: 11.5 * u, fill: soft, p.varied.text)
+    },
+  )
+  v(18 * u)
+  heading-of(p.curve.heading)
+  v(6 * u)
+  curve-of(p.curve, 135)
+  note-of(p)
+})
+
 // ---------- the dossier ----------
 
 #for (at, p) in data.pages.enumerate() {
@@ -554,4 +641,7 @@
   else if p.kind == "income" { income(p, number) }
   else if p.kind == "cash" { cash(p, number) }
   else if p.kind == "cash-curve" { cash-curve(p, number) }
+  else if p.kind == "cash-years" { cash-years(p, number) }
+  else if p.kind == "financing" { financing(p, number) }
+  else if p.kind == "scenarios" { scenarios(p, number) }
 }
