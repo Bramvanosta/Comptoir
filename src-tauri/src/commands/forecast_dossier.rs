@@ -1864,7 +1864,8 @@ fn scenarios(read: &DossierRead) -> Result<Value, ErrorDto> {
 // ---------- the dossier ----------
 
 /// The data of the dossier as its source reads it: the venue, its colour and its logo, the head
-/// and the footer of every page, and the pages chosen in their order, numbered.
+/// and the footer of every page, and the pages chosen in their order; the source lays each out on
+/// as many pages as it needs and numbers them (CPT-27.30).
 fn data_of(read: &DossierRead, chosen: &[ForecastPageKey]) -> Result<Map<String, Value>, ErrorDto> {
     let mut pages = Vec::new();
     for key in ORDER {
@@ -1915,7 +1916,6 @@ fn data_of(read: &DossierRead, chosen: &[ForecastPageKey]) -> Result<Map<String,
             read.vat_said()
         )),
     );
-    data.insert("total".to_string(), json!(pages.len()));
     data.insert("pages".to_string(), Value::Array(pages));
     Ok(data)
 }

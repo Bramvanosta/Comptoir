@@ -4,6 +4,12 @@
 // is given in the points of the mockups, a page 1112 of them wide (`u`). The venue's colour is
 // the cover, the rule of each page, the charts and the chips; a figure of trouble under zero is
 // red with its minus sign; nothing is green.
+//
+// Nothing runs past a page (CPT-27.30): each page is laid out as parts, measured; a part that does
+// not fit what is left of its page goes whole to a new page titled as its page with "(suite)", and
+// a table longer than what is left breaks between two rows, its head repeated and its total on its
+// last part, as the mockups' `paginate` does (`Previsionnel-pdf-debord`). The pages are numbered
+// once all are laid out.
 
 #let data = sys.inputs
 #let u = 0.7571pt
@@ -16,6 +22,9 @@
 #let titles = "Bricolage Grotesque"
 #let left-x = 53 * u
 #let width = 1006 * u
+// Where the title of a page stands, and the lowest a part may reach: 20 points above the footer.
+#let top-y = 92 * u
+#let bottom-y = 704 * u
 
 #set document(title: data.head + ", " + data.venue)
 #set text(font: "Inter", size: 13 * u, fill: ink, lang: "fr", hyphenate: false)
@@ -78,51 +87,6 @@
   fill: if it.firm { acc } else { white },
   text(size: 10.5 * u, weight: "bold", fill: if it.firm { white } else { acc }, it.text),
 )
-
-// A note of a page: what a cost missing leaves out.
-#let note-of(p) = {
-  let note = p.at("note", default: none)
-  if note != none {
-    v(14 * u)
-    text(size: 11.5 * u, style: "italic", fill: soft, note)
-  }
-}
-
-// A page of the dossier but the cover: the head (the logo, the venue, the dossier), the thin
-// rule of the colour, its number and its title, its sentence to retain, the footer.
-#let framed(p, number, body) = page(width: 297mm, height: 210mm, margin: 0pt, {
-  place(top + left, dx: left-x, dy: 32 * u, box(width: width, grid(
-    columns: (auto, 1fr, auto),
-    column-gutter: 10 * u,
-    align: horizon,
-    mark(26 * u),
-    text(size: 13 * u, weight: "semibold", data.venue),
-    text(size: 12 * u, fill: soft, data.head),
-  )))
-  place(top + left, dx: left-x, dy: 69 * u, line(length: width, stroke: 2 * u + acc))
-  place(top + left, dx: left-x, dy: 724 * u, box(width: width, grid(
-    columns: (1fr, auto),
-    text(size: 11 * u, fill: soft, data.footer),
-    text(size: 11 * u, fill: soft, str(number) + " sur " + str(data.total)),
-  )))
-  pad(left: left-x, right: left-x, top: 92 * u, {
-    let shown = if number < 10 { "0" + str(number) } else { str(number) }
-    block(below: 0pt, {
-      text(size: 14 * u, weight: "bold", fill: acc, shown)
-      h(14 * u)
-      text(font: titles, weight: "extrabold", size: 27 * u, p.title)
-    })
-    let lead = p.at("lead", default: none)
-    if lead != none {
-      v(18 * u)
-      block(stroke: (left: 4 * u + acc), inset: (left: 15 * u, y: 3 * u), text(size: 16 * u, lead))
-      v(22 * u)
-    } else {
-      v(26 * u)
-    }
-    body
-  })
-})
 
 // A table whose rows are lines, totals under a rule of ink, or lines under a total in the soft ink,
 // as the income statement and the cash plan draw them: a hairline above each line.
@@ -201,7 +165,8 @@
   let hi = calc.max(..all)
   if hi <= lo { hi = lo + 1 }
   let row-h = 19
-  let high = h + if one { 0 } else { 8 + lines.len() * row-h }
+  // Several lines: the box ends under the descenders of the last row of figures.
+  let high = h + if one { 0 } else { 8 + lines.len() * row-h - 3 }
   let from = if one { 40 } else {
     calc.max(120, ..lines.map(l => 64 + l.name.clusters().len() * 7.2))
   }
@@ -257,6 +222,203 @@
   })
 }
 
+// ---------- the parts of a page ----------
+
+// A part laid out whole, `gap` under the part before it.
+#let whole(body, gap: 18 * u) = (kind: "whole", gap: gap, body: body)
+
+// A note of a page: what a cost missing leaves out.
+#let note-of(p) = {
+  let note = p.at("note", default: none)
+  if note == none { () } else {
+    (whole(gap: 14 * u, text(size: 11.5 * u, style: "italic", fill: soft, note)),)
+  }
+}
+
+// A table that may break between two rows: its heading (", suite" on a part after the first), its
+// table made of the rows of a part and the total on the last, what follows it on the last part,
+// and what wraps each part, the other column of its page beside the first.
+#let breakable(
+  rows,
+  make,
+  total: none,
+  heading: none,
+  size: 16 * u,
+  under: 8 * u,
+  after: none,
+  wrap: (piece, first) => piece,
+  gap: 18 * u,
+) = (
+  kind: "table",
+  gap: gap,
+  rows: rows,
+  make: make,
+  total: total,
+  heading: heading,
+  size: size,
+  under: under,
+  after: after,
+  wrap: wrap,
+)
+
+#let piece-of(part, first, rows, last) = (part.wrap)({
+  if part.heading != none {
+    heading-of(if first { part.heading } else { part.heading + ", suite" }, size: part.size)
+    v(part.under)
+  }
+  (part.make)(rows, if last { part.total } else { none })
+  if last and part.after != none { part.after }
+}, first)
+
+// Items in two columns, the first half on the left, the rest on the right, the right one `offset`
+// lower; when they do not fit, they fill the left column, then the right, then the next page.
+#let in-columns(left-items, right-items, offset: 0pt, gap: 18 * u) = (
+  kind: "columns",
+  gap: gap,
+  left: left-items,
+  right: right-items,
+  offset: offset,
+)
+
+#let columns-of(left-items, right-items, offset) = grid(
+  columns: (1fr, 1fr),
+  column-gutter: 60 * u,
+  { for it in left-items { it } },
+  { if offset > 0pt { v(offset) }; for it in right-items { it } },
+)
+
+// ---------- the frame of a page ----------
+
+// What a page lays out from its top: its number and its title, its sentence to retain, and its
+// parts, each `gap` under the one before it.
+#let flow-of(number, title, lead, parts) = {
+  let shown = if number < 10 { "0" + str(number) } else { str(number) }
+  block(below: 0pt, {
+    text(size: 14 * u, weight: "bold", fill: acc, shown)
+    h(14 * u)
+    text(font: titles, weight: "extrabold", size: 27 * u, title)
+  })
+  if lead != none {
+    v(18 * u)
+    block(stroke: (left: 4 * u + acc), inset: (left: 15 * u, y: 3 * u), text(size: 16 * u, lead))
+    v(22 * u)
+  } else {
+    v(26 * u)
+  }
+  for (at, part) in parts.enumerate() {
+    if at > 0 { v(part.gap) }
+    part.body
+  }
+}
+
+// Whether the parts fit a page under its title and its sentence, above the footer. Measured, so
+// called in a context.
+#let fits(title, lead, parts) = {
+  let laid = block(width: width, flow-of(0, title, lead, parts))
+  measure(width: width, laid).height <= bottom-y - top-y
+}
+
+// A page of the dossier but the cover: the head (the logo, the venue, the dossier), the thin
+// rule of the colour, its number and its title, its sentence to retain, its parts, the footer.
+#let framed(title, lead, number, total, parts) = page(width: 297mm, height: 210mm, margin: 0pt, {
+  place(top + left, dx: left-x, dy: 32 * u, box(width: width, grid(
+    columns: (auto, 1fr, auto),
+    column-gutter: 10 * u,
+    align: horizon,
+    mark(26 * u),
+    text(size: 13 * u, weight: "semibold", data.venue),
+    text(size: 12 * u, fill: soft, data.head),
+  )))
+  place(top + left, dx: left-x, dy: 69 * u, line(length: width, stroke: 2 * u + acc))
+  place(top + left, dx: left-x, dy: 724 * u, box(width: width, grid(
+    columns: (1fr, auto),
+    text(size: 11 * u, fill: soft, data.footer),
+    text(size: 11 * u, fill: soft, str(number) + " sur " + str(total)),
+  )))
+  pad(left: left-x, right: left-x, top: top-y, flow-of(number, title, lead, parts))
+})
+
+// The parts of a page laid out on as many pages as they need, each titled, the first with the
+// sentence to retain, the next ones with "(suite)" and without it. Measured, so called in a
+// context.
+#let paginate(title, lead, parts) = {
+  let more = title + " (suite)"
+  let pages = ((title: title, lead: lead, parts: ()),)
+  for part in parts {
+    if part.kind == "whole" {
+      let here = pages.at(-1)
+      let one = (gap: part.gap, body: part.body)
+      if here.parts.len() > 0 and not fits(here.title, here.lead, here.parts + (one,)) {
+        pages.push((title: more, lead: none, parts: ()))
+      }
+      pages.at(-1).parts.push(one)
+    } else if part.kind == "table" {
+      let rows = part.rows
+      let first = true
+      while rows.len() > 0 {
+        let here = pages.at(-1)
+        let n = rows.len()
+        let busy = here.parts.len() > 0
+        let with(k, last) = here.parts + ((gap: part.gap, body: piece-of(part, first, rows.slice(0, k), last)),)
+        let all = fits(here.title, here.lead, with(n, true))
+        // The rows that fit here without the total, the last part keeping it.
+        let fit = 0
+        if not all {
+          let k = 1
+          while k < n and fits(here.title, here.lead, with(k, false)) {
+            fit = k
+            k += 1
+          }
+        }
+        // A table that would keep less than three rows here, or less than half of itself and fits
+        // whole on the next page, goes there.
+        let whole-next = fits(more, none, ((gap: 0pt, body: piece-of(part, first, rows, true)),))
+        if not all and busy and (fit < 3 or (whole-next and fit < calc.ceil(n / 2))) {
+          pages.push((title: more, lead: none, parts: ()))
+          continue
+        }
+        // Never fewer than three rows carried over alone.
+        let keep = if all { n } else { calc.max(1, calc.min(fit, n - 3)) }
+        let last = keep == n
+        pages.at(-1).parts.push((gap: part.gap, body: piece-of(part, first, rows.slice(0, keep), last)))
+        rows = rows.slice(keep)
+        first = false
+        if rows.len() > 0 { pages.push((title: more, lead: none, parts: ())) }
+      }
+    } else if part.kind == "columns" {
+      let here = pages.at(-1)
+      let together = (gap: part.gap, body: columns-of(part.left, part.right, part.offset))
+      if fits(here.title, here.lead, here.parts + (together,)) {
+        pages.at(-1).parts.push(together)
+      } else if here.parts.len() > 0 and fits(more, none, (together,)) {
+        pages.push((title: more, lead: none, parts: (together,)))
+      } else {
+        // The items fill the left column, then the right, then those of the next page.
+        let items = part.left + part.right
+        let offset = part.offset
+        while items.len() > 0 {
+          let here = pages.at(-1)
+          let sides = ((), ())
+          for side in (0, 1) {
+            while items.len() > 0 {
+              let tried = sides
+              tried.at(side) = tried.at(side) + (items.at(0),)
+              let one = (gap: part.gap, body: columns-of(tried.at(0), tried.at(1), offset))
+              if tried.at(side).len() > 1 and not fits(here.title, here.lead, here.parts + (one,)) { break }
+              sides = tried
+              items = items.slice(1)
+            }
+          }
+          pages.at(-1).parts.push((gap: part.gap, body: columns-of(sides.at(0), sides.at(1), offset)))
+          offset = 0pt
+          if items.len() > 0 { pages.push((title: more, lead: none, parts: ())) }
+        }
+      }
+    }
+  }
+  pages
+}
+
 // ---------- the pages ----------
 
 // The cover: the venue on its colour, then what is essential, what it rests on, the three years
@@ -266,7 +428,7 @@
   place(top + left, dx: 40 * u, dy: 47 * u, mark(95 * u, inverse: true))
   place(bottom + left, dx: 40 * u, dy: -34 * u, box(width: 320 * u, {
     set text(fill: white)
-    text(size: 12 * u, tracking: 1.2 * u, upper("Dossier prévisionnel"))
+    text(size: 12 * u, tracking: 1.2 * u, upper("Dossier pr\u{E9}visionnel"))
     v(12 * u)
     par(leading: 0.3em, text(font: titles, weight: "extrabold", size: 42 * u, data.venue))
     v(14 * u)
@@ -313,7 +475,11 @@
       ([],) + p.columns,
       p.three.map(r => (r.label,) + r.cells),
     )
-    note-of(p)
+    let note = p.at("note", default: none)
+    if note != none {
+      v(14 * u)
+      text(size: 11.5 * u, style: "italic", fill: soft, note)
+    }
   }))
   if p.contents != none {
     place(bottom + left, dx: 443 * u, dy: -32 * u, box(width: 621 * u, {
@@ -325,8 +491,8 @@
 })
 
 // The project: the presentation and its facts, then the turnover of the first year month by month.
-#let project(p, number) = framed(p, number, {
-  grid(
+#let project(p) = (
+  whole(grid(
     columns: (1fr, 402 * u),
     column-gutter: 36 * u,
     {
@@ -339,87 +505,98 @@
       row-gutter: 10 * u,
       ..p.facts.map(f => (text(fill: soft, f.at(0)), text(weight: "semibold", f.at(1)))).flatten()
     )),
-  )
-  v(26 * u)
-  heading-of(p.chart)
-  v(14 * u)
-  grid(
-    columns: p.bars.map(_ => 1fr),
-    column-gutter: 12 * u,
-    ..p.bars.map(b => box(height: 172 * u, width: 100%, align(bottom + center, stack(
-      dir: ttb,
-      spacing: 5 * u,
-      text(size: 11.5 * u, b.text),
-      rect(width: 100%, height: b.value * 150 * u, fill: acc, stroke: none),
-    ))))
-  )
-  line(length: 100%, stroke: 1 * u + ink)
-  v(4 * u)
-  grid(
-    columns: p.bars.map(_ => 1fr),
-    column-gutter: 12 * u,
-    ..p.bars.map(b => align(center, text(size: 11.5 * u, fill: soft, b.month)))
-  )
-})
+  )),
+  whole(gap: 26 * u, {
+    heading-of(p.chart)
+    v(14 * u)
+    grid(
+      columns: p.bars.map(_ => 1fr),
+      column-gutter: 12 * u,
+      ..p.bars.map(b => box(height: 172 * u, width: 100%, align(bottom + center, stack(
+        dir: ttb,
+        spacing: 5 * u,
+        text(size: 11.5 * u, b.text),
+        rect(width: 100%, height: b.value * 150 * u, fill: acc, stroke: none),
+      ))))
+    )
+    line(length: 100%, stroke: 1 * u + ink)
+    v(4 * u)
+    grid(
+      columns: p.bars.map(_ => 1fr),
+      column-gutter: 12 * u,
+      ..p.bars.map(b => align(center, text(size: 11.5 * u, fill: soft, b.month)))
+    )
+  }),
+)
 
 // The sales one by one, and their total.
-#let sales(p, number) = framed(p, number, {
-  ruled(
-    (153 * u, 175 * u, 1fr, 86 * u, 60 * u, 60 * u, 70 * u),
-    (left, left, left, right, right, right, left),
-    ("Vente", "Comment", "Hypothèse", "Chiffre d'affaires", "Part", "Marge", "Source"),
-    p.rows.map(r => (r.name, r.way, r.assumption, r.turnover, r.share, r.margin, r.source)),
-    total: ("Total", [], [], p.total.turnover, p.total.share, p.total.margin, []),
+#let sales(p) = {
+  let aligns = (left, left, left, right, right, right, left)
+  let head = ("Vente", "Comment", "Hypoth\u{E8}se", "Chiffre d'affaires", "Part", "Marge", "Source")
+  let rows = p.rows.map(r => (r.name, r.way, r.assumption, r.turnover, r.share, r.margin, r.source))
+  let total = ("Total", [], [], p.total.turnover, p.total.share, p.total.margin, [])
+  let columns = (153 * u, 175 * u, 1fr, 86 * u, 60 * u, 60 * u, 70 * u)
+  (
+    breakable(rows, (rows, total) => ruled(columns, aligns, head, rows, total: total), total: total),
+    ..note-of(p),
   )
-  note-of(p)
-})
+}
 
 // The sales month by month: what each brings and keeps, the largest first, then the months.
-#let sales-months(p, number) = framed(p, number, {
+#let sales-months(p) = {
   let w = 648 * u
-  block(below: 10 * u, {
-    heading-of("Ce que rapporte chaque vente, et ce qu'il en reste", size: 15 * u)
-    h(18 * u)
-    box(width: 10 * u, height: 10 * u, fill: acc)
-    h(6 * u)
-    text(size: 11.5 * u, fill: soft, "la marge")
-    h(14 * u)
-    box(width: 10 * u, height: 10 * u, stroke: 1 * u + acc)
-    h(6 * u)
-    text(size: 11.5 * u, fill: soft, "les ingrédients et les parts des ventes")
-  })
-  grid(
-    columns: (144 * u, 1fr),
-    row-gutter: 9 * u,
-    align: horizon,
-    ..p.bars.map(b => (
-      text(size: 12.5 * u, b.name),
-      {
-        box(width: calc.max(b.turnover * w, 1 * u), height: 15 * u, stroke: 1 * u + acc, {
-          place(left + top, rect(width: b.margin * w, height: 100%, fill: acc, stroke: none))
-        })
-        h(10 * u)
-        text(size: 12.5 * u, b.said)
-      },
-    )).flatten()
+  let bars = {
+    block(below: 10 * u, {
+      heading-of("Ce que rapporte chaque vente, et ce qu'il en reste", size: 15 * u)
+      h(18 * u)
+      box(width: 10 * u, height: 10 * u, fill: acc)
+      h(6 * u)
+      text(size: 11.5 * u, fill: soft, "la marge")
+      h(14 * u)
+      box(width: 10 * u, height: 10 * u, stroke: 1 * u + acc)
+      h(6 * u)
+      text(size: 11.5 * u, fill: soft, "les ingr\u{E9}dients et les parts des ventes")
+    })
+    grid(
+      columns: (144 * u, 1fr),
+      row-gutter: 9 * u,
+      align: horizon,
+      ..p.bars.map(b => (
+        text(size: 12.5 * u, b.name),
+        {
+          box(width: calc.max(b.turnover * w, 1 * u), height: 15 * u, stroke: 1 * u + acc, {
+            place(left + top, rect(width: b.margin * w, height: 100%, fill: acc, stroke: none))
+          })
+          h(10 * u)
+          text(size: 12.5 * u, b.said)
+        },
+      )).flatten()
+    )
+  }
+  let aligns = (left,) + p.columns.map(_ => right) + (right,)
+  let head = ([],) + p.columns + ("Total",)
+  let rows = p.rows.filter(r => not r.total).map(r => (r.label,) + r.cells + (r.year,))
+  let totals = p.rows.filter(r => r.total)
+  let total = if totals.len() > 0 { (totals.at(0).label,) + totals.at(0).cells + (totals.at(0).year,) } else { none }
+  let columns = (1fr,) + p.columns.map(_ => 60 * u) + (66 * u,)
+  (
+    whole(bars),
+    breakable(
+      rows,
+      (rows, total) => ruled(columns, aligns, head, rows, total: total),
+      total: total,
+      heading: "Mois par mois",
+      size: 15 * u,
+      under: 10 * u,
+      gap: 20 * u,
+    ),
+    ..note-of(p),
   )
-  v(20 * u)
-  heading-of("Mois par mois", size: 15 * u)
-  v(10 * u)
-  let body = p.rows.filter(r => not r.total)
-  let total = p.rows.filter(r => r.total)
-  ruled(
-    (1fr,) + p.columns.map(_ => 60 * u) + (66 * u,),
-    (left,) + p.columns.map(_ => right) + (right,),
-    ([],) + p.columns + ("Total",),
-    body.map(r => (r.label,) + r.cells + (r.year,)),
-    total: if total.len() > 0 { (total.at(0).label,) + total.at(0).cells + (total.at(0).year,) } else { none },
-  )
-  note-of(p)
-})
+}
 
 // An assumption of two columns: its name with its chip, what it says, its note in italics.
 #let said-of(it) = block(breakable: false, below: 16 * u, {
+  set par(leading: 0.8em)
   text(weight: "bold", it.name)
   let c = it.at("chip", default: none)
   if c != none { h(8 * u); chip(c) }
@@ -429,149 +606,133 @@
   if n != none { [ ]; text(style: "italic", fill: soft, n) }
 })
 
-// The assumptions of the sales, in two columns.
-#let assumptions(p, number) = framed(p, number, {
-  set par(leading: 0.8em)
-  // The first half of the sales on the left, the rest on the right, as the mockup sets them.
+// The assumptions of the sales, in two columns: the first half of the sales on the left, the rest
+// on the right, as the mockup sets them.
+#let assumptions(p) = {
   let half = calc.ceil(p.sales.len() / 2)
-  grid(
-    columns: (1fr, 1fr),
-    column-gutter: 60 * u,
-    for s in p.sales.slice(0, half) { said-of(s) },
-    for s in p.sales.slice(half) { said-of(s) },
+  (
+    in-columns(p.sales.slice(0, half).map(said-of), p.sales.slice(half).map(said-of)),
+    ..note-of(p),
   )
-  note-of(p)
-})
+}
 
 // The assumptions of the calendar and the charges, in two columns of headings and assumptions.
-#let assumptions-charges(p, number) = framed(p, number, {
-  set par(leading: 0.8em)
-  let side(items) = for it in items {
-    if "heading" in it {
-      block(above: 4 * u, below: 12 * u, heading-of(it.heading))
-    } else {
-      said-of(it)
-    }
+#let assumptions-charges(p) = {
+  let item(it) = if "heading" in it {
+    block(above: 4 * u, below: 12 * u, heading-of(it.heading))
+  } else {
+    said-of(it)
   }
   // The right column starts level with the first assumption under "Le calendrier".
-  grid(columns: (1fr, 1fr), column-gutter: 60 * u, side(p.left), {
-    v(24 * u)
-    side(p.right)
-  })
-})
+  (in-columns(p.left.map(item), p.right.map(item), offset: 24 * u),)
+}
 
 // The charges: those of each month and each year, then the staff, the shares of sales, the start.
-#let charges(p, number) = framed(p, number, {
-  grid(
-    columns: (538 * u, 1fr),
-    column-gutter: 36 * u,
-    {
-      heading-of("Chaque mois et chaque année")
+#let charges(p) = {
+  let aligns = (left, right, right, right, left)
+  let head = ([], "Fourchette", "Mois", "An", "Source")
+  let rows = p.rows.map(r => (r.name, r.range, r.month, r.year, r.source))
+  let total = ("Total", [], p.total.month, p.total.year, [])
+  let columns = (1fr, 95 * u, 62 * u, 70 * u, 84 * u)
+  let beside = {
+    if p.staff.len() > 0 {
+      heading-of("Le personnel")
       v(8 * u)
-      ruled(
-        (1fr, 95 * u, 62 * u, 70 * u, 84 * u),
-        (left, right, right, right, left),
-        ([], "Fourchette", "Mois", "An", "Source"),
-        p.rows.map(r => (r.name, r.range, r.month, r.year, r.source)),
-        total: ("Total", [], p.total.month, p.total.year, []),
-      )
-      if p.changes != "" {
-        v(10 * u)
-        text(size: 11.5 * u, fill: soft, p.changes)
-      }
-    },
-    {
-      if p.staff.len() > 0 {
-        heading-of("Le personnel")
-        v(8 * u)
-        ruled((1fr, 135 * u, 60 * u), (left, left, right), ([], "Coût", "Par an"),
-          p.staff.map(r => (r.name, r.cost, r.year)))
-        v(18 * u)
-      }
-      if p.shares.len() > 0 {
-        heading-of("En part des ventes")
-        v(8 * u)
-        ruled((1fr, 75 * u, 195 * u), (left, right, left), ([], "Taux", "Sur"),
-          p.shares.map(r => (r.name, r.rate, r.on)))
-        v(18 * u)
-      }
-      if p.start.len() > 0 {
-        heading-of("Au démarrage")
-        v(8 * u)
-        ruled((1fr, 100 * u), (left, right), ([], "Montant"),
-          p.start.map(r => (r.name, r.amount)))
-      }
-    },
+      ruled((1fr, 135 * u, 60 * u), (left, left, right), ([], "Co\u{FB}t", "Par an"), p.staff.map(r => (r.name, r.cost, r.year)))
+      v(18 * u)
+    }
+    if p.shares.len() > 0 {
+      heading-of("En part des ventes")
+      v(8 * u)
+      ruled((1fr, 75 * u, 195 * u), (left, right, left), ([], "Taux", "Sur"), p.shares.map(r => (r.name, r.rate, r.on)))
+      v(18 * u)
+    }
+    if p.start.len() > 0 {
+      heading-of("Au d\u{E9}marrage")
+      v(8 * u)
+      ruled((1fr, 100 * u), (left, right), ([], "Montant"), p.start.map(r => (r.name, r.amount)))
+    }
+  }
+  (
+    breakable(
+      rows,
+      (rows, total) => ruled(columns, aligns, head, rows, total: total),
+      total: total,
+      heading: "Chaque mois et chaque ann\u{E9}e",
+      after: if p.changes != "" { v(10 * u); text(size: 11.5 * u, fill: soft, p.changes) },
+      wrap: (piece, first) => grid(
+        columns: (538 * u, 1fr),
+        column-gutter: 36 * u,
+        piece,
+        if first { beside } else { [] },
+      ),
+    ),
   )
-})
+}
 
 // The income statement over the three years, the break-even beside it.
-#let income(p, number) = framed(p, number, {
-  grid(
+#let income(p) = (
+  whole(grid(
     columns: (1fr, 300 * u),
     column-gutter: 32 * u,
-    lined(
-      (1fr,) + p.columns.map(_ => 75 * u),
-      (left,) + p.columns.map(_ => right),
-      ([],) + p.columns,
-      p.rows,
-    ),
+    lined((1fr,) + p.columns.map(_ => 75 * u), (left,) + p.columns.map(_ => right), ([],) + p.columns, p.rows),
     stack(spacing: 14 * u, ..p.boxes.map(boxed)),
+  )),
+  ..note-of(p),
+)
+
+// A table of lines that may break between two rows.
+#let lined-part(columns, aligns, head, rows, heading: none, size: 16 * u, under: 6 * u, gap: 18 * u) = {
+  breakable(
+    rows,
+    (rows, total) => lined(columns, aligns, head, rows),
+    heading: heading,
+    size: size,
+    under: under,
+    gap: gap,
   )
-  note-of(p)
-})
+}
 
 // The cash plan of the first year: each flow month by month and over the year, then the account.
-#let cash(p, number) = framed(p, number, {
-  lined(
+#let cash(p) = (
+  lined-part(
     (1fr,) + p.columns.slice(0, -1).map(_ => 64 * u) + (70 * u,),
     (left,) + p.columns.map(_ => right),
     ([],) + p.columns,
     p.rows,
-  )
-  note-of(p)
-})
+  ),
+  ..note-of(p),
+)
 
 // The account at the end of each month, then its lowest point, its highest and the year end.
-#let cash-curve(p, number) = framed(p, number, {
-  curve-of(p.curve, 250)
-  v(18 * u)
-  grid(columns: (1fr, 1fr, 1fr), column-gutter: 16 * u, ..p.boxes.map(boxed))
-  note-of(p)
-})
+#let cash-curve(p) = (
+  whole(curve-of(p.curve, 250)),
+  whole(grid(columns: (1fr, 1fr, 1fr), column-gutter: 16 * u, ..p.boxes.map(boxed))),
+  ..note-of(p),
+)
 
 // The years after the first, each in brief: what comes in, what goes out, the account.
-#let cash-years(p, number) = framed(p, number, {
-  for (at, y) in p.years.enumerate() {
-    if at > 0 { v(18 * u) }
-    heading-of(y.heading)
-    v(6 * u)
-    lined(
-      (1fr,) + y.columns.slice(0, -1).map(_ => 64 * u) + (70 * u,),
-      (left,) + y.columns.map(_ => right),
-      ([],) + y.columns,
-      y.rows,
-    )
-  }
-  v(18 * u)
-  text(size: 11.5 * u, fill: soft, p.text)
-  note-of(p)
-})
+#let cash-years(p) = (
+  ..p.years.map(y => lined-part(
+    (1fr,) + y.columns.slice(0, -1).map(_ => 64 * u) + (70 * u,),
+    (left,) + y.columns.map(_ => right),
+    ([],) + y.columns,
+    y.rows,
+    heading: y.heading,
+  )),
+  whole(text(size: 11.5 * u, fill: soft, p.text)),
+  ..note-of(p),
+)
 
 // The financing: the plan of the three years and the terms of each loan, the investments beside.
-#let financing(p, number) = framed(p, number, {
-  grid(
+#let financing(p) = (
+  whole(grid(
     columns: (1fr, 1fr),
     column-gutter: 32 * u,
     {
       heading-of("Plan de financement")
       v(6 * u)
-      lined(
-        (1fr,) + p.columns.map(_ => 67 * u),
-        (left,) + p.columns.map(_ => right),
-        ([],) + p.columns,
-        p.rows,
-      )
+      lined((1fr,) + p.columns.map(_ => 67 * u), (left,) + p.columns.map(_ => right), ([],) + p.columns, p.rows)
       if p.terms.len() > 0 {
         v(8 * u)
         set par(leading: 0.6em, spacing: 0.6em)
@@ -583,13 +744,13 @@
       v(6 * u)
       lined((1fr, 80 * u, 70 * u), (left, right, right), ([], "Retenu", "Amorti"), p.investments)
     },
-  )
-  note-of(p)
-})
+  )),
+  ..note-of(p),
+)
 
 // The scenarios side by side and the sensitivity, then the account of each, a line in its dash.
-#let scenarios(p, number) = framed(p, number, {
-  grid(
+#let scenarios(p) = (
+  whole(grid(
     columns: (1fr, 1fr),
     column-gutter: 32 * u,
     {
@@ -610,38 +771,50 @@
     {
       heading-of(p.varied.heading)
       v(6 * u)
-      lined(
-        (1fr, 100 * u, 105 * u, 100 * u),
-        (left, right, right, right),
-        p.varied.head,
-        p.varied.rows,
-      )
+      lined((1fr, 100 * u, 105 * u, 100 * u), (left, right, right, right), p.varied.head, p.varied.rows)
       v(8 * u)
       text(size: 11.5 * u, fill: soft, p.varied.text)
     },
-  )
-  v(18 * u)
-  heading-of(p.curve.heading)
-  v(6 * u)
-  curve-of(p.curve, 135)
-  note-of(p)
-})
+  )),
+  whole({
+    heading-of(p.curve.heading)
+    v(6 * u)
+    curve-of(p.curve, 135)
+  }),
+  ..note-of(p),
+)
 
 // ---------- the dossier ----------
 
-#for (at, p) in data.pages.enumerate() {
-  let number = at + 1
-  if p.kind == "cover" { cover(p) }
-  else if p.kind == "project" { project(p, number) }
-  else if p.kind == "sales" { sales(p, number) }
-  else if p.kind == "sales-months" { sales-months(p, number) }
-  else if p.kind == "assumptions" { assumptions(p, number) }
-  else if p.kind == "assumptions-charges" { assumptions-charges(p, number) }
-  else if p.kind == "charges" { charges(p, number) }
-  else if p.kind == "income" { income(p, number) }
-  else if p.kind == "cash" { cash(p, number) }
-  else if p.kind == "cash-curve" { cash-curve(p, number) }
-  else if p.kind == "cash-years" { cash-years(p, number) }
-  else if p.kind == "financing" { financing(p, number) }
-  else if p.kind == "scenarios" { scenarios(p, number) }
+#let parts-of(p) = {
+  if p.kind == "project" { project(p) }
+  else if p.kind == "sales" { sales(p) }
+  else if p.kind == "sales-months" { sales-months(p) }
+  else if p.kind == "assumptions" { assumptions(p) }
+  else if p.kind == "assumptions-charges" { assumptions-charges(p) }
+  else if p.kind == "charges" { charges(p) }
+  else if p.kind == "income" { income(p) }
+  else if p.kind == "cash" { cash(p) }
+  else if p.kind == "cash-curve" { cash-curve(p) }
+  else if p.kind == "cash-years" { cash-years(p) }
+  else if p.kind == "financing" { financing(p) }
+  else if p.kind == "scenarios" { scenarios(p) }
+}
+
+// Every page laid out first, then numbered out of all: a page that goes on is titled as its page
+// with "(suite)", without its sentence to retain.
+#context {
+  let laid = ()
+  for p in data.pages {
+    if p.kind == "cover" {
+      laid.push((cover: p))
+    } else {
+      laid += paginate(p.title, p.at("lead", default: none), parts-of(p))
+    }
+  }
+  for (at, one) in laid.enumerate() {
+    if "cover" in one { cover(one.cover) } else {
+      framed(one.title, one.lead, at + 1, laid.len(), one.parts)
+    }
+  }
 }
