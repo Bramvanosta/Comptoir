@@ -480,6 +480,576 @@ fn project(read: &DossierRead) -> Value {
     })
 }
 
+/// The helpers of the sales by date, each with its cost a date: `Extra du brunch`, 70 €.
+fn helpers(base: &FiguresRead) -> Vec<(String, Amount)> {
+    (base.sales.iter())
+        .filter_map(|sale| match sale.way() {
+            SaleWay::Gathering {
+                helper: Some(helper),
+                ..
+            } => Some((helper.name.clone(), helper.cost_per_date.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The sales one by one (`Previsionnel-pdf-ventes`): how each is forecast and on what, its
+/// turnover, its share of the year, what it keeps and its source.
+fn sales(read: &DossierRead) -> Value {
+    let base = &read.base;
+    let of_the_year = sales_of_the_first_year(base);
+    let total = of_the_year
+        .iter()
+        .fold(Amount::zero(), |sum, (_, sale)| sum.plus(&sale.turnover));
+    let kept = of_the_year
+        .iter()
+        .fold(Amount::zero(), |sum, (_, sale)| sum.plus(&sale.margin));
+    let share = |part: &Amount| shown_share(part.euros(), total.euros()).unwrap_or_default();
+    let rows: Vec<Value> = (of_the_year.iter().enumerate())
+        .map(|(at, (sale, figures))| {
+            let margin = (read.summary.sales.rows.get(at))
+                .map(|row| row.margin_rate.clone())
+                .unwrap_or_default();
+            json!({
+                "name": sale.name().value(),
+                "way": way_said(sale.way().kind()),
+                "assumption": read.sales.sales.get(at).map(|listed| listed.subtitle.clone()),
+                "turnover": in_euros(&figures.turnover),
+                "share": share(&figures.turnover),
+                "margin": cell(margin.clone(), margin.starts_with('\u{2212}')),
+                "source": source_said(sale.source()),
+            })
+        })
+        .collect();
+    let top = of_the_year
+        .iter()
+        .max_by(|one, other| one.1.turnover.compare(&other.1.turnover).into());
+    let measured = read.rests_on("Ventes mesur\u{E9}es").unwrap_or_default();
+    let lead = top.map(|(sale, figures)| {
+        format!(
+            "{} fait {} du chiffre d'affaires\u{A0}; {measured} des ventes sont mesur\u{E9}es sur l'an pass\u{E9}.",
+            sale.name().value(),
+            share(&figures.turnover)
+        )
+    });
+    let bound = base.bounds_of_what_is_left();
+    let margin_total = bounded(
+        shown_share(kept.euros(), total.euros()).unwrap_or_default(),
+        bound,
+    );
+    json!({
+        "kind": "sales",
+        "title": "Les ventes",
+        "lead": lead,
+        "rows": rows,
+        "total": {
+            "turnover": in_euros(&total),
+            "share": if rows.is_empty() { String::new() } else { "100\u{A0}%".to_string() },
+            "margin": margin_total,
+        },
+        "note": read.missing_note(),
+    })
+}
+
+/// The sales month by month (`Previsionnel-pdf-ventes-mois`): what each sale brings and what it
+/// keeps, the largest first, then the table of the months of the first year.
+fn sales_by_month(read: &DossierRead) -> Value {
+    let base = &read.base;
+    let mut of_the_year = sales_of_the_first_year(base);
+    let total = of_the_year
+        .iter()
+        .fold(Amount::zero(), |sum, (_, sale)| sum.plus(&sale.turnover));
+    let kept = of_the_year
+        .iter()
+        .fold(Amount::zero(), |sum, (_, sale)| sum.plus(&sale.margin));
+    let bound = base.bounds_of_what_is_left();
+    let largest = (of_the_year.iter())
+        .map(|(_, sale)| value_of(sale.turnover.euros()))
+        .fold(0.0_f64, f64::max);
+    of_the_year.sort_by(|one, other| other.1.turnover.compare(&one.1.turnover).into());
+    let to_draw = |amount: &Amount| -> f64 {
+        if largest > 0.0 {
+            (value_of(amount.euros()) / largest).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    };
+    let bars: Vec<Value> = (of_the_year.iter())
+        .map(|(sale, figures)| {
+            let margin = if figures.margin.compare(&Amount::zero()) == Sign::Negative {
+                Amount::zero()
+            } else {
+                figures.margin.clone()
+            };
+            json!({
+                "name": sale.name().value(),
+                "turnover": to_draw(&figures.turnover),
+                "margin": to_draw(&margin),
+                "said": format!(
+                    "{}, dont {} de marge",
+                    euros(&figures.turnover),
+                    bounded(euros(&figures.margin), bound)
+                ),
+            })
+        })
+        .collect();
+    // The months of the summer, one run from its first month to its last, or the summer.
+    let summer = read.runs_of(Season::Summer);
+    let in_the_summer = (base.year.months.iter())
+        .filter(|month| month.season == Some(Season::Summer))
+        .fold(Amount::zero(), |sum, month| sum.plus(&month.turnover));
+    let summer_said = match summer.as_slice() {
+        [] => None,
+        [(first, last)] if first != last => Some(format!("{first} \u{E0} {last} font")),
+        _ => Some("l'\u{E9}t\u{E9} fait".to_string()),
+    };
+    let summer_share = summer_said.and_then(|said| {
+        let share = shown_share(in_the_summer.euros(), total.euros())?;
+        Some(format!("\u{A0}; {said} {share} de l'ann\u{E9}e"))
+    });
+    let lead = format!(
+        "{} de marge sur {} de ventes, soit {}{}.",
+        bounded(euros(&kept), bound),
+        euros(&total),
+        bounded(
+            shown_share(kept.euros(), total.euros()).unwrap_or_default(),
+            bound
+        ),
+        summer_share.unwrap_or_default()
+    );
+    let mut rows = Vec::new();
+    for row in &read.year.table.rows {
+        let is_a_sale = base
+            .sales
+            .iter()
+            .any(|sale| sale.name().value() == row.label);
+        if !is_a_sale && !(row.total && row.label == "Chiffre d'affaires") {
+            continue;
+        }
+        let of_the_row = if is_a_sale {
+            (base.sales.iter())
+                .find(|sale| sale.name().value() == row.label)
+                .and_then(|sale| base.year.sale(sale.id()))
+                .map(|sale| sale.year().turnover)
+        } else {
+            Some(total.clone())
+        };
+        rows.push(json!({
+            "label": row.label,
+            "total": row.total,
+            "cells": cells_of(row),
+            "year": of_the_row.as_ref().map(in_euros).unwrap_or_default(),
+        }));
+    }
+    json!({
+        "kind": "sales-months",
+        "title": "Les ventes, mois par mois",
+        "lead": lead,
+        "bars": bars,
+        "columns": read.year.table.columns,
+        "rows": rows,
+        "note": read.missing_note(),
+    })
+}
+
+/// The assumptions of the sales (`Previsionnel-pdf-hypotheses`): each sale, its source, what it is
+/// forecast on and its turnover, then its note.
+fn assumptions_of_the_sales(read: &DossierRead) -> Value {
+    let base = &read.base;
+    let of_the_year = sales_of_the_first_year(base);
+    let sales: Vec<Value> = (of_the_year.iter().enumerate())
+        .map(|(at, (sale, figures))| {
+            let on = read
+                .sales
+                .sales
+                .get(at)
+                .map(|listed| listed.subtitle.clone())
+                .unwrap_or_default();
+            json!({
+                "name": sale.name().value(),
+                "chip": chip(sale.source()),
+                "said": format!(
+                    "{on}\u{A0}: {} sur l'ann\u{E9}e.",
+                    euros(&figures.turnover)
+                ),
+                "note": sale.note().map(|note| note.value().to_string()),
+            })
+        })
+        .collect();
+    let mut by_source: Vec<String> = Vec::new();
+    for (source, singular, plural) in [
+        (
+            AssumptionSource::Measured,
+            "vente mesur\u{E9}e",
+            "ventes mesur\u{E9}es",
+        ),
+        (
+            AssumptionSource::Contract,
+            "vente sur contrat",
+            "ventes sur contrat",
+        ),
+        (
+            AssumptionSource::Quote,
+            "vente sur devis",
+            "ventes sur devis",
+        ),
+        (
+            AssumptionSource::Survey,
+            "vente d'apr\u{E8}s un sondage",
+            "ventes d'apr\u{E8}s un sondage",
+        ),
+        (
+            AssumptionSource::Estimated,
+            "vente estim\u{E9}e",
+            "ventes estim\u{E9}es",
+        ),
+        (
+            AssumptionSource::ToEstimate,
+            "vente \u{E0} estimer",
+            "ventes \u{E0} estimer",
+        ),
+    ] {
+        let count = base
+            .sales
+            .iter()
+            .filter(|sale| sale.source() == source)
+            .count();
+        if count > 0 {
+            by_source.push(many(count, singular, plural));
+        }
+    }
+    json!({
+        "kind": "assumptions",
+        "title": "Les hypoth\u{E8}ses, les ventes",
+        "lead": format!("Chaque chiffre dit d'o\u{F9} il vient\u{A0}: {}.", by_source.join(", ")),
+        "sales": sales,
+        "note": read.missing_note(),
+    })
+}
+
+/// The charges of each month: their amount kept in all, and how many of them rest on a quote or
+/// a contract out of how many.
+fn of_each_month(base: &FiguresRead) -> (Amount, usize, usize) {
+    let mut all = Amount::zero();
+    let (mut firm, mut count) = (0, 0);
+    for charge in &base.charges {
+        if let ChargeKind::EachMonth { estimate, .. } = charge.kind() {
+            all = all.plus(&estimate.kept);
+            count += 1;
+            if is_firm(charge.source()) {
+                firm += 1;
+            }
+        }
+    }
+    (all, firm, count)
+}
+
+/// The contributions as a sentence says them: `à 13 % du chiffre d'affaires`.
+fn contributions_said(base: &FiguresRead) -> Option<String> {
+    let rate = base.forecast.contribution_rate()?;
+    let of = match base.forecast.contribution_base() {
+        ContributionBase::Turnover => "du chiffre d'affaires",
+        ContributionBase::Result => "du r\u{E9}sultat",
+    };
+    Some(format!("\u{E0} {} {of}", percent(rate)))
+}
+
+/// The dated changes of the charges of each month, as Sur 3 ans says them: `Loyer à 450 € dès
+/// janv. 2029`.
+fn dated_changes(base: &FiguresRead) -> Vec<String> {
+    let mut said = Vec::new();
+    for charge in &base.charges {
+        if let ChargeKind::EachMonth { changes, .. } = charge.kind() {
+            for change in changes {
+                said.push(format!(
+                    "{} \u{E0} {}",
+                    charge.name().value(),
+                    change_said(change)
+                ));
+            }
+        }
+    }
+    said
+}
+
+/// The people paid by the hour and the helpers of the sales, as a sentence says them: `renfort
+/// d'été, 130 h à 17,50 € de l'heure cotisations comprises`, `extra du brunch, 70 € par date`.
+fn people_said(base: &FiguresRead) -> Vec<String> {
+    let mut said: Vec<String> = (base.staff.iter())
+        .map(|member| {
+            format!(
+                "{}, {} h \u{E0} {} de l'heure cotisations comprises",
+                lower_first(member.name().value()),
+                number(&member.hours_of_the_year()),
+                shown_amount(member.hourly_cost())
+            )
+        })
+        .collect();
+    said.extend(helpers(base).into_iter().map(|(name, cost)| {
+        format!(
+            "{}, {} par date",
+            lower_first(&name),
+            shown_amount_in_a_sentence(&cost)
+        )
+    }));
+    said
+}
+
+/// What a share of sales is taken on: `de toutes les ventes`, `salon de thé, brunch du dimanche`.
+fn shared_said(base: &FiguresRead, sales: &SharedSales) -> String {
+    match sales {
+        SharedSales::Every => "toutes les ventes".to_string(),
+        SharedSales::Named(named) => {
+            let names: Vec<String> = (named.iter())
+                .filter_map(|id| base.sale_name(*id))
+                .map(lower_first)
+                .collect();
+            names.join(", ")
+        }
+    }
+}
+
+/// The assumptions of the calendar and the charges (`Previsionnel-pdf-hypotheses-charges`): the
+/// days open and the seasons, the charges of each month and the staff; the shares of sales, the
+/// contributions and the pay aimed for, and the years after the first.
+fn assumptions_of_the_charges(read: &DossierRead) -> Value {
+    let base = &read.base;
+    let days = number(&base.forecast.days_open_in_the_year());
+    let mut seasons = Vec::new();
+    let winter = read.runs_of(Season::Winter);
+    let summer = read.runs_of(Season::Summer);
+    if !winter.is_empty() {
+        seasons.push(format!("l'hiver {}", runs_said(&winter)));
+    }
+    if !summer.is_empty() {
+        seasons.push(format!("l'\u{E9}t\u{E9} {}", runs_said(&summer)));
+    }
+    let mut calendar = format!(
+        "{days} jours sur l'ann\u{E9}e, {}.",
+        closed_said(&base.forecast)
+    );
+    if !seasons.is_empty() {
+        calendar.push_str(&format!(" {}.", upper_first(&seasons.join(", "))));
+    }
+    let (each_month, firm, count) = of_each_month(base);
+    let mut charges: Vec<String> = Vec::new();
+    for charge in &base.charges {
+        if let ChargeKind::EachMonth { estimate, .. } = charge.kind() {
+            charges.push(format!(
+                "{} {}",
+                lower_first(charge.name().value()),
+                shown_amount_in_a_sentence(&estimate.kept)
+            ));
+        }
+    }
+    let mut monthly = format!(
+        "{}\u{A0}: {}.",
+        shown_amount_in_a_sentence(&each_month),
+        charges.join(", ")
+    );
+    for change in dated_changes(base) {
+        monthly.push_str(&format!(" {change}."));
+    }
+    let shares: Vec<String> = (base.charges.iter())
+        .filter_map(|charge| match charge.kind() {
+            ChargeKind::ShareOfSales { rate, sales } => Some(match sales {
+                SharedSales::Every => format!(
+                    "{} {} de toutes les ventes",
+                    lower_first(charge.name().value()),
+                    percent(rate)
+                ),
+                SharedSales::Named(_) => format!(
+                    "{} {} ({})",
+                    lower_first(charge.name().value()),
+                    percent(rate),
+                    shared_said(base, sales)
+                ),
+            }),
+            _ => None,
+        })
+        .collect();
+    let mut left = vec![
+        json!({ "heading": "Le calendrier" }),
+        json!({ "name": "Jours ouverts", "said": calendar }),
+        json!({ "heading": "Les charges" }),
+    ];
+    if count > 0 {
+        left.push(json!({
+            "name": "Chaque mois",
+            "chip": { "text": format!("{firm} sur {count} sur devis ou contrat"), "firm": false },
+            "said": monthly,
+        }));
+    }
+    let people = people_said(base);
+    if !people.is_empty() {
+        left.push(json!({ "name": "Personnel", "said": format!("{}.", people.join("\u{A0}; ")) }));
+    }
+    let mut right = Vec::new();
+    if !shares.is_empty() {
+        right.push(
+            json!({ "name": "En part des ventes", "said": format!("{}.", shares.join(", ")) }),
+        );
+    }
+    let mut pay_and_contributions = Vec::new();
+    if let Some(contributions) = contributions_said(base) {
+        pay_and_contributions.push(format!("Cotisations {contributions}, le taux donn\u{E9}."));
+    }
+    if let Some(pay) = base.pay_said() {
+        pay_and_contributions.push(format!(
+            "R\u{E9}mun\u{E9}ration vis\u{E9}e de {pay} net par mois."
+        ));
+    }
+    if !pay_and_contributions.is_empty() {
+        right.push(json!({
+            "name": "Cotisations et r\u{E9}mun\u{E9}ration",
+            "said": pay_and_contributions.join(" "),
+        }));
+    }
+    let change = |change: &Ratio| {
+        let written = percent(change);
+        if written.starts_with('-') || written.starts_with('\u{2212}') {
+            with_its_minus(written)
+        } else {
+            format!("+\u{A0}{written}")
+        }
+    };
+    right.push(json!({
+        "name": "Les ann\u{E9}es 2 et 3",
+        "said": format!(
+            "Ventes {} en {}, {} en {}, chaque ann\u{E9}e sur la pr\u{E9}c\u{E9}dente.",
+            change(base.forecast.change_of_the_second_year()),
+            year_heading(base, 1),
+            change(base.forecast.change_of_the_third_year()),
+            year_heading(base, 2)
+        ),
+    }));
+    let mut lead = format!("{days} jours ouverts sur l'ann\u{E9}e");
+    match (contributions_said(base), base.pay_said()) {
+        (Some(contributions), Some(pay)) => lead.push_str(&format!(
+            "\u{A0}; cotisations {contributions} et {pay} de r\u{E9}mun\u{E9}ration vis\u{E9}e par mois."
+        )),
+        (Some(contributions), None) => {
+            lead.push_str(&format!("\u{A0}; cotisations {contributions}."));
+        }
+        (None, Some(pay)) => lead.push_str(&format!(
+            "\u{A0}; {pay} de r\u{E9}mun\u{E9}ration vis\u{E9}e par mois."
+        )),
+        (None, None) => lead.push('.'),
+    }
+    json!({
+        "kind": "assumptions-charges",
+        "title": "Les hypoth\u{E8}ses, le calendrier et les charges",
+        "lead": lead,
+        "left": left,
+        "right": right,
+    })
+}
+
+/// The charges (`Previsionnel-pdf-charges`): those of each month and of each year with their range,
+/// their amount a month and a year and their source, the dated changes; the staff, the shares of
+/// sales and the start.
+fn charges(read: &DossierRead) -> Value {
+    let base = &read.base;
+    let months = Ratio::from(i64::try_from(base.forecast.months().len()).unwrap_or(12));
+    let mut rows = Vec::new();
+    let (mut a_month, mut a_year) = (Amount::zero(), Amount::zero());
+    for charge in &base.charges {
+        if let ChargeKind::EachMonth { estimate, .. } = charge.kind() {
+            let year = estimate.kept.times(&months);
+            a_month = a_month.plus(&estimate.kept);
+            a_year = a_year.plus(&year);
+            rows.push(json!({
+                "name": charge.name().value(),
+                "range": range_of(estimate).map(|range| without_the_euro(&range)),
+                "month": in_euros(&estimate.kept),
+                "year": in_euros(&year),
+                "source": source_said(charge.source()),
+            }));
+        }
+    }
+    for charge in &base.charges {
+        if let ChargeKind::EachYear {
+            estimate, month, ..
+        } = charge.kind()
+        {
+            a_year = a_year.plus(&estimate.kept);
+            let in_the_month = (base.forecast.months().into_iter())
+                .find(|of| of.month() == *month)
+                .map(month_name)
+                .unwrap_or_default();
+            rows.push(json!({
+                "name": format!("{}, en {in_the_month}", charge.name().value()),
+                "range": range_of(estimate).map(|range| without_the_euro(&range)),
+                "month": "",
+                "year": in_euros(&estimate.kept),
+                "source": source_said(charge.source()),
+            }));
+        }
+    }
+    let staff: Vec<Value> = (base.staff.iter())
+        .map(|member| {
+            let hours = member.hours_of_the_year();
+            json!({
+                "name": format!("{}, {} h", member.name().value(), number(&hours)),
+                "cost": format!("{} de l'heure", shown_amount(member.hourly_cost())),
+                "year": in_euros(&member.hourly_cost().times(&hours)),
+            })
+        })
+        .chain(base.sales.iter().filter_map(|sale| match sale.way() {
+            SaleWay::Gathering {
+                helper: Some(helper),
+                ..
+            } => {
+                let year = base.year.sale(sale.id()).map(|of| of.year().helper);
+                Some(json!({
+                    "name": helper.name,
+                    "cost": format!("{} par date", shown_amount_in_a_sentence(&helper.cost_per_date)),
+                    "year": year.as_ref().map(in_euros).unwrap_or_default(),
+                }))
+            }
+            _ => None,
+        }))
+        .collect();
+    let shares: Vec<Value> = (base.charges.iter())
+        .filter_map(|charge| match charge.kind() {
+            ChargeKind::ShareOfSales { rate, sales } => Some(json!({
+                "name": charge.name().value(),
+                "rate": percent(rate),
+                "on": shared_said(base, sales),
+            })),
+            _ => None,
+        })
+        .collect();
+    let start: Vec<Value> = (base.charges.iter())
+        .filter_map(|charge| match charge.kind() {
+            ChargeKind::Start { amount, .. } => Some(json!({
+                "name": charge.name().value(),
+                "amount": in_euros(amount),
+            })),
+            _ => None,
+        })
+        .collect();
+    let (each_month, firm, count) = of_each_month(base);
+    let changes: Vec<String> = dated_changes(base)
+        .into_iter()
+        .map(|change| format!("{change}."))
+        .collect();
+    json!({
+        "kind": "charges",
+        "title": "Les charges",
+        "lead": format!(
+            "{} de charges chaque mois, dont {firm} sur {count} sur devis ou contrat.",
+            shown_amount_in_a_sentence(&each_month)
+        ),
+        "rows": rows,
+        "total": { "month": in_euros(&a_month), "year": in_euros(&a_year) },
+        "changes": changes.join(" "),
+        "staff": staff,
+        "shares": shares,
+        "start": start,
+    })
+}
+
 // ---------- the dossier ----------
 
 /// The data of the dossier as its source reads it: the venue, its colour and its logo, the head
@@ -493,8 +1063,15 @@ fn data_of(read: &DossierRead, chosen: &[ForecastPageKey]) -> Result<Map<String,
         match key {
             ForecastPageKey::Cover => pages.push(cover(read, chosen)?),
             ForecastPageKey::Project => pages.push(project(read)),
-            // The sales, the assumptions and the charges come with the next step.
-            _ => {}
+            ForecastPageKey::Sales => {
+                pages.push(sales(read));
+                pages.push(sales_by_month(read));
+            }
+            ForecastPageKey::Assumptions => {
+                pages.push(assumptions_of_the_sales(read));
+                pages.push(assumptions_of_the_charges(read));
+            }
+            ForecastPageKey::Charges => pages.push(charges(read)),
         }
     }
     let venue = read.venue.clone().unwrap_or_default();

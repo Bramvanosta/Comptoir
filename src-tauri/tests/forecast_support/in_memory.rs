@@ -51,6 +51,7 @@ pub struct NeedsInMemory {
     needs: WhatTheForecastNeeds,
     channel_names: Vec<(Uuid, String)>,
     venue_name: Option<String>,
+    venue_mark: comptoir_profitability::VenueMark,
 }
 
 impl ForecastNeedsReading for NeedsInMemory {
@@ -66,6 +67,10 @@ impl ForecastNeedsReading for NeedsInMemory {
 
     async fn venue_name(&self) -> Result<Option<String>, InMemoryFailure> {
         Ok(self.venue_name.clone())
+    }
+
+    async fn venue_mark(&self) -> Result<comptoir_profitability::VenueMark, InMemoryFailure> {
+        Ok(self.venue_mark.clone())
     }
 }
 
@@ -97,7 +102,7 @@ impl InMemoryStation {
             fixed,
             vat,
             needs,
-            (channel_names, venue_name),
+            (channel_names, venue_name, venue_mark),
             target,
         ) = forecast_ports!(
             on_sqlite.purchasing,
@@ -150,6 +155,7 @@ impl InMemoryStation {
                 let needs = (ports.around.what_the_forecast_needs().await).expect("the needs read");
                 let names = ports.around.channel_names().await.expect("the names read");
                 let venue_name = ports.around.venue_name().await.expect("the venue read");
+                let venue_mark = ports.around.venue_mark().await.expect("the venue read");
                 // The target hourly rate on the first day of the forecast, which its result reads.
                 let first_day =
                     (forecast.as_ref()).and_then(|forecast| forecast.first_month().first_day());
@@ -166,7 +172,7 @@ impl InMemoryStation {
                     fixed,
                     vat,
                     needs,
-                    (names, venue_name),
+                    (names, venue_name, venue_mark),
                     target,
                 )
             }
@@ -203,10 +209,21 @@ impl InMemoryStation {
                 needs,
                 channel_names,
                 venue_name,
+                venue_mark,
             },
             station_time: FixedStationTime::at(time(NOON), 1),
             actor: Actor::Person,
         }
+    }
+
+    /// The same station, its venue without a logo: the first letter of its name on its colour.
+    pub fn without_a_logo(mut self) -> Self {
+        let letter = (self.around.venue_name.as_deref())
+            .and_then(|name| name.chars().next())
+            .map(|first| first.to_uppercase().collect());
+        self.around.venue_mark.icon = None;
+        self.around.venue_mark.letter = letter;
+        self
     }
 
     pub fn ports(&self) -> InMemoryPorts<'_> {
