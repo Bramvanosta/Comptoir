@@ -747,16 +747,17 @@ impl Loader {
         }
     }
 
-    /// Names the venue the core made as the set names it, through the change a person makes of it,
-    /// its zone left as the core made it (decision of 2026-12-18); a database without a venue keeps
-    /// none.
+    /// Names the venue the core made as the set names it, with its logo and its colour, through
+    /// the change a person makes of it, its zone left as the core made it (decision of
+    /// 2026-12-18); a database without a venue keeps none.
     async fn name_the_venue(&self, set: &ExampleData) -> Result<(), LoadFailure> {
         self.change_the_venue(
             "the name of the venue",
             VenueChange {
                 name: Some(set.venue.name.to_string()),
-                time_zone: None,
-                subject_to_vat: None,
+                logo: Some(Some(set.venue.logo.to_string())),
+                colour: Some(Some(set.venue.colour.to_string())),
+                ..VenueChange::default()
             },
         )
         .await
@@ -770,9 +771,8 @@ impl Loader {
         self.change_the_venue(
             "the VAT of the venue",
             VenueChange {
-                name: None,
-                time_zone: None,
                 subject_to_vat: Some(false),
+                ..VenueChange::default()
             },
         )
         .await

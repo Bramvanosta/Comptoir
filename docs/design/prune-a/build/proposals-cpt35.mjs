@@ -142,9 +142,11 @@ const hist = (value, held, { past, coming } = {}) => [T("span", { className: "pa
 const hgroup = (first, ...rest) => T("div", { style: { borderRadius: 10, background: "var(--surface)", boxShadow: "0 0 0 1px var(--line)", display: "flex", flexDirection: "column" } },
   T("div", { style: { display: "flex", alignItems: "center", gap: 12, minHeight: 40, padding: "8px 14px", boxSizing: "border-box" } }, first),
   rest.map((r) => T("div", { style: { display: "flex", alignItems: "center", gap: 8, minHeight: 28, padding: "4px 14px", boxSizing: "border-box", borderTop: "1px solid var(--line)" } }, r)));
-const venuePane = [
+// `logo`, the row "Logo et couleur" under the name (CPT-27.25), when it is drawn
+const venuePaneWith = (logo, name = "Pâtisserie exemple") => [
   sgroup(
-    srow("Nom", "Dans la barre latérale et en tête des fiches imprimées.", T("div", { style: { width: 220 } }, tf("Pâtisserie exemple"))),
+    srow("Nom", "Dans la barre latérale et en tête des fiches imprimées.", T("div", { style: { width: 220 } }, tf(name))),
+    ...(logo ? [logo] : []),
     srow("Fuseau horaire", "Il dit quel jour on est : un prix daté de demain attend minuit pour compter.", X("PopUpButton", { icon: "globe", value: "Europe/Paris, heure de Paris" })),
     srow("TVA", null, X("Segmented", { items: ["Assujettie à la TVA", "Sans TVA"], size: "small", label: "TVA" }))),
   spart("Le travail", change(), hgroup(
@@ -160,11 +162,20 @@ const venuePane = [
     hist("0,25 € le kWh", "depuis le 1er août 2026"),
     hist("0,22 € le kWh", "du 1er janv. au 31 juil.", { past: true }))),
 ];
+const venuePane = venuePaneWith(null);
 const scrSettings = () => screen({ nav: "ren", item: "venue", toolbar: venueToolbar("7 charges fixes, 1 035,00 € par mois"),
   content: [venueHead({ cost: "9,00 €", said: "1 035,00 € de charges fixes par mois ÷ 115 h de production. Chaque recette en porte sa part pour son temps de travail.", summary: SUMMARY, then: FUTURE }),
     sec("Charges fixes", "1 035,00 € par mois", chargeTable(SELECTED))],
   inspector: chargeInspector,
   over: [T("div", { style: { position: "absolute", inset: 0, zIndex: 39, background: "rgba(20, 10, 20, .12)" } }), settingsWindow("Établissement", venuePane, 14)] });
+
+// Réglages on the tab Établissement over the page, as `Reglages-etablissement` draws it, with the row
+// "Logo et couleur" under the name and what floats over the window (a popover), for CPT-27.25
+export const venueSettingsWith = (logo, { name, over } = {}) => screen({ nav: "ren", item: "venue", toolbar: venueToolbar("7 charges fixes, 1 035,00 € par mois"),
+  content: [venueHead({ cost: "9,00 €", said: "1 035,00 € de charges fixes par mois ÷ 115 h de production. Chaque recette en porte sa part pour son temps de travail.", summary: SUMMARY, then: FUTURE }),
+    sec("Charges fixes", "1 035,00 € par mois", chargeTable(SELECTED))],
+  inspector: chargeInspector,
+  over: [T("div", { style: { position: "absolute", inset: 0, zIndex: 39, background: "rgba(20, 10, 20, .12)" } }), settingsWindow("Établissement", venuePaneWith(logo, name), 14), ...(over ? [over] : [])] });
 
 // rows as PROPOSALS: [file, title, build, note, width, height]
 export const CPT35_PROPOSALS = [

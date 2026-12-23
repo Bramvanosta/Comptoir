@@ -397,6 +397,8 @@ impl ComptoirMcp {
             name: input.name,
             time_zone: input.time_zone,
             subject_to_vat: input.subject_to_vat,
+            logo: None,
+            colour: None,
         };
         answer_of(change_venue_inner(&self.venue().ports().await, change).await)
     }

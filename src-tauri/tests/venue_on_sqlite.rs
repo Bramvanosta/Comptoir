@@ -34,14 +34,28 @@ async fn ac1_the_venue_and_the_settings_of_the_mockup_read_back_on_sqlite_as_the
     let work = read_work_settings_inner(&ports).await.map(json_of);
     let charges = list_fixed_charges_inner(&ports).await.expect("the charges");
 
+    let venue = venue.map(without_ids);
     assert_eq!(
-        venue.map(without_ids),
-        Ok(json!({
-            "name": null,
-            "timeZone": "Europe/Paris",
-            "timeZoneShown": "Europe/Paris, heure de Paris",
-            "subjectToVat": true,
-        }))
+        venue.as_ref().map(|venue| {
+            (
+                &venue["name"],
+                &venue["timeZone"],
+                &venue["timeZoneShown"],
+                &venue["subjectToVat"],
+                &venue["logo"],
+                &venue["colour"],
+                &venue["mark"]["icon"],
+            )
+        }),
+        Ok((
+            &Value::Null,
+            &json!("Europe/Paris"),
+            &json!("Europe/Paris, heure de Paris"),
+            &json!(true),
+            &Value::Null,
+            &Value::Null,
+            &json!("store"),
+        ))
     );
     assert!(
         json_of(list_time_zones_inner())

@@ -63,7 +63,7 @@ Framed in lot 3 on 2026-11-30 (Q-301 to Q-316). A word marked "to confirm" is Cl
 
 | Code | Interface | Definition | Is not |
 |---|---|---|---|
-| Venue | établissement | The business Comptoir is used for. There is one | |
+| Venue | établissement | The business Comptoir is used for. There is one: its name, its time zone, its VAT, its logo, an icon of the catalogue, and its colour, one of a set of eight, which the PDF dossier carries | |
 | Fixed charge | charge fixe | A monthly cost that does not depend on what is made: rent, insurance, subscriptions, the energy not computed per step. Typed per month or per year, dated (Q-1010) | |
 | Name without an appliance | appareil inconnu | The name of an appliance a step holds that matches no appliance of the venue; it makes the recipe incomplete | |
 | Appliance | appareil | A main machine with its power and its utilisation, whose energy is computed per step | |

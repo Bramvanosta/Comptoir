@@ -323,7 +323,9 @@ async fn ac1_a_database_without_a_venue_opened_in_paris_gets_one_there_subject_t
         serde_json::json!([
             { "name": "name", "after": null },
             { "name": "timeZone", "after": "Europe/Paris" },
-            { "name": "subjectToVat", "after": true }
+            { "name": "subjectToVat", "after": true },
+            { "name": "logo", "after": null },
+            { "name": "colour", "after": null }
         ])
     );
     opened.database.close().await;

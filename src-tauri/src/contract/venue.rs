@@ -12,8 +12,9 @@ use specta::Type;
 use super::reading::present;
 
 /// The venue as Établissement shows it: its name, `null` until one is typed, the IANA name of its
-/// time zone and the zone written (`Europe/Paris, heure de Paris`), and whether it is subject to
-/// VAT.
+/// time zone and the zone written (`Europe/Paris, heure de Paris`), whether it is subject to VAT,
+/// the key of its logo in the catalogue of the icons and of its colour, each `null` until one is
+/// chosen, how it shows where its logo goes, and the colours it chooses among.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownVenue {
@@ -22,10 +23,38 @@ pub struct ShownVenue {
     pub time_zone: String,
     pub time_zone_shown: String,
     pub subject_to_vat: bool,
+    pub logo: Option<String>,
+    pub colour: Option<String>,
+    pub mark: ShownVenueMark,
+    pub colours: Vec<ShownVenueColour>,
+}
+
+/// How the venue shows where its logo goes, in white on its colour: the key of the icon drawn
+/// (its logo, or `store` when it has neither a logo nor a name), or else the first letter of its
+/// name as a capital (`P`); the key of its colour, `plum` when it has none, its value (`#5b2350`)
+/// and what is said of the mark (`Logo : Cupcake, sur Prune`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ShownVenueMark {
+    pub icon: Option<String>,
+    pub letter: Option<String>,
+    pub colour: String,
+    pub hex: String,
+    pub said: String,
+}
+
+/// A colour of the set a venue chooses among, in the order it is offered: its key, its name
+/// (`Prune`) and its value (`#5b2350`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ShownVenueColour {
+    pub key: String,
+    pub name: String,
+    pub hex: String,
 }
 
 /// What changes the venue: only the fields given change. A name is typed (`Pâtisserie exemple`),
-/// never removed; a time zone is the IANA name of one of the zones listed; the VAT is chosen.
+/// never removed; a time zone is the IANA name of one of the zones listed; the VAT is chosen; the
+/// logo is the key of an icon of the catalogue (`cupcake`) and the colour the key of one of the
+/// set (`plum`), each chosen, never removed.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct VenueChange {
@@ -38,6 +67,12 @@ pub struct VenueChange {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = bool, optional)]
     pub subject_to_vat: Option<bool>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub logo: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub colour: Option<String>,
 }
 
 /// A time zone the venue may choose: its IANA name, which a change sends, and the zone written

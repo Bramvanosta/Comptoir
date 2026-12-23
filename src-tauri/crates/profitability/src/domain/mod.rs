@@ -70,5 +70,6 @@ pub mod sale;
 pub mod step_costs;
 pub mod vat_rate;
 pub mod venue;
+pub mod venue_colour;
 pub mod work_settings;
 pub mod workshop_hourly_cost;

@@ -37,12 +37,34 @@ export const TIME_ZONES: readonly ShownTimeZone[] = [
   PARIS,
 ];
 
+/** The colours of the venue the core offers, in its order (CPT-27.25). */
+export const VENUE_COLOURS: ShownVenue["colours"] = [
+  { key: "plum", name: "Prune", hex: "#5b2350" },
+  { key: "raspberry", name: "Framboise", hex: "#a3294f" },
+  { key: "brick", name: "Brique", hex: "#a0361c" },
+  { key: "caramel", name: "Caramel", hex: "#8a5a12" },
+  { key: "olive", name: "Olive", hex: "#5e6118" },
+  { key: "forest", name: "Sapin", hex: "#2e6b45" },
+  { key: "teal", name: "Canard", hex: "#136a73" },
+  { key: "navy", name: "Marine", hex: "#2a4f8f" },
+];
+
 export const THE_VENUE: ShownVenue = {
   id: "00000000-0000-4000-8000-0000000012a4",
   name: VENUE_NAME,
   timeZone: PARIS.name,
   timeZoneShown: PARIS.shown,
   subjectToVat: true,
+  logo: "cupcake",
+  colour: "plum",
+  mark: {
+    icon: "cupcake",
+    letter: null,
+    colour: "plum",
+    hex: "#5b2350",
+    said: "Logo\u202f: Cupcake, sur Prune",
+  },
+  colours: VENUE_COLOURS,
 };
 
 export const RATE_OF_NOVEMBER: ShownRate = {

@@ -1,16 +1,18 @@
-//! The operations of the venue: read it, change its name, its time zone and its VAT, and list the
-//! time zones it chooses among, each written as Établissement shows it.
+//! The operations of the venue: read it, change its name, its time zone, its VAT, its logo and its
+//! colour, and list the time zones it chooses among, each written as Établissement shows it.
 
 use std::fmt::Display;
 
 use comptoir_kernel::TimeZone;
 use comptoir_profitability::{
-    self as profitability, ChangeVenueOutcome, ChangeVenuePorts, ChangeVenueRequest, VenueReading,
-    change_the_venue, read_the_venue,
+    self as profitability, ChangeVenueOutcome, ChangeVenuePorts, ChangeVenueRequest, VenueColour,
+    VenueReading, change_the_venue, read_the_venue,
 };
 
 use super::input::name_refused;
-use crate::contract::{ErrorDto, ShownTimeZone, ShownVenue, VenueChange, sentence_of};
+use crate::contract::{
+    ErrorDto, ShownTimeZone, ShownVenue, ShownVenueColour, ShownVenueMark, VenueChange, sentence_of,
+};
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
 /// The message of a venue the station does not have yet, which the core makes at its opening.
@@ -31,6 +33,50 @@ pub fn time_zone_shown(zone: &TimeZone) -> String {
     format!("{name}, heure de {place}")
 }
 
+/// The name of a colour of the venue, as the popover and Activité say it: `Prune`.
+pub fn colour_said(colour: VenueColour) -> &'static str {
+    match colour {
+        VenueColour::Plum => "Prune",
+        VenueColour::Raspberry => "Framboise",
+        VenueColour::Brick => "Brique",
+        VenueColour::Caramel => "Caramel",
+        VenueColour::Olive => "Olive",
+        VenueColour::Forest => "Sapin",
+        VenueColour::Teal => "Canard",
+        VenueColour::Navy => "Marine",
+    }
+}
+
+/// How the venue shows where its logo goes, and what is said of it: `Logo : Cupcake, sur Prune`,
+/// `Logo : P, sur Prune`.
+fn shown_mark(venue: &profitability::Venue) -> ShownVenueMark {
+    let mark = venue.mark();
+    let drawn = match (&mark.icon, &mark.letter) {
+        (Some(icon), _) => icon.name().to_string(),
+        (None, Some(letter)) => letter.clone(),
+        (None, None) => String::new(),
+    };
+    ShownVenueMark {
+        icon: mark.icon.map(|icon| icon.as_str().to_string()),
+        said: format!("Logo\u{202F}: {drawn}, sur {}", colour_said(mark.colour)),
+        letter: mark.letter,
+        colour: mark.colour.key().to_string(),
+        hex: mark.colour.hex(),
+    }
+}
+
+/// The colours of the set, in the order they are offered.
+fn shown_colours() -> Vec<ShownVenueColour> {
+    VenueColour::ALL
+        .into_iter()
+        .map(|colour| ShownVenueColour {
+            key: colour.key().to_string(),
+            name: colour_said(colour).to_string(),
+            hex: colour.hex(),
+        })
+        .collect()
+}
+
 fn shown_venue(venue: &profitability::Venue) -> ShownVenue {
     ShownVenue {
         id: venue.id().to_string(),
@@ -38,6 +84,10 @@ fn shown_venue(venue: &profitability::Venue) -> ShownVenue {
         time_zone: venue.time_zone().name().to_string(),
         time_zone_shown: time_zone_shown(venue.time_zone()),
         subject_to_vat: venue.is_subject_to_vat(),
+        logo: venue.logo().map(|logo| logo.as_str().to_string()),
+        colour: venue.colour().map(|colour| colour.key().to_string()),
+        mark: shown_mark(venue),
+        colours: shown_colours(),
     }
 }
 
@@ -82,6 +132,8 @@ where
             name: change.name,
             time_zone: change.time_zone,
             subject_to_vat: change.subject_to_vat,
+            logo: change.logo.map(Some),
+            colour: change.colour.map(Some),
         },
         actor: ports.actor.clone(),
     };
@@ -98,6 +150,10 @@ where
             ),
             ChangeVenueOutcome::InvalidTimeZone => {
                 ErrorDto::invalid_input("timeZone", &refusal.message)
+            }
+            ChangeVenueOutcome::UnknownIcon => ErrorDto::invalid_input("logo", &refusal.message),
+            ChangeVenueOutcome::UnknownColour => {
+                ErrorDto::invalid_input("colour", &refusal.message)
             }
             ChangeVenueOutcome::NoVenue => no_venue(),
         })
@@ -136,7 +192,7 @@ pub mod tauri_commands {
         super::read_venue_inner(&venue.ports().await).await
     }
 
-    /// Changes the name, the time zone or the VAT of the venue.
+    /// Changes the name, the time zone, the VAT, the logo or the colour of the venue.
     #[tauri::command]
     #[specta::specta]
     pub async fn change_venue(

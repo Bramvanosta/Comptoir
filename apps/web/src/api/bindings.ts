@@ -316,7 +316,7 @@ export const commands = {
 	createRecipeFromDraft: (draft: DraftCreation, options?: InvokeOptions) => typedError<RecipeCreatedFromDraft, ErrorDto>(__TAURI_INVOKE("create_recipe_from_draft", { draft }, options)),
 	/**  The venue of the station. */
 	readVenue: (options?: InvokeOptions) => typedError<ShownVenue, ErrorDto>(__TAURI_INVOKE("read_venue", undefined, options)),
-	/**  Changes the name, the time zone or the VAT of the venue. */
+	/**  Changes the name, the time zone, the VAT, the logo or the colour of the venue. */
 	changeVenue: (change: VenueChange, options?: InvokeOptions) => typedError<ShownVenue, ErrorDto>(__TAURI_INVOKE("change_venue", { change }, options)),
 	/**  The time zones the venue chooses among. */
 	listTimeZones: (options?: InvokeOptions) => typedError<ShownTimeZone[], ErrorDto>(__TAURI_INVOKE("list_time_zones", undefined, options)),
@@ -6595,8 +6595,9 @@ export type ShownVariant = {
 
 /**
  *  The venue as Établissement shows it: its name, `null` until one is typed, the IANA name of its
- *  time zone and the zone written (`Europe/Paris, heure de Paris`), and whether it is subject to
- *  VAT.
+ *  time zone and the zone written (`Europe/Paris, heure de Paris`), whether it is subject to VAT,
+ *  the key of its logo in the catalogue of the icons and of its colour, each `null` until one is
+ *  chosen, how it shows where its logo goes, and the colours it chooses among.
  */
 export type ShownVenue = {
 	id: string,
@@ -6604,6 +6605,34 @@ export type ShownVenue = {
 	timeZone: string,
 	timeZoneShown: string,
 	subjectToVat: boolean,
+	logo: string | null,
+	colour: string | null,
+	mark: ShownVenueMark,
+	colours: ShownVenueColour[],
+};
+
+/**
+ *  A colour of the set a venue chooses among, in the order it is offered: its key, its name
+ *  (`Prune`) and its value (`#5b2350`).
+ */
+export type ShownVenueColour = {
+	key: string,
+	name: string,
+	hex: string,
+};
+
+/**
+ *  How the venue shows where its logo goes, in white on its colour: the key of the icon drawn
+ *  (its logo, or `store` when it has neither a logo nor a name), or else the first letter of its
+ *  name as a capital (`P`); the key of its colour, `plum` when it has none, its value (`#5b2350`)
+ *  and what is said of the mark (`Logo : Cupcake, sur Prune`).
+ */
+export type ShownVenueMark = {
+	icon: string | null,
+	letter: string | null,
+	colour: string,
+	hex: string,
+	said: string,
 };
 
 /**
@@ -7214,12 +7243,16 @@ export type VatRateChoice = {
 
 /**
  *  What changes the venue: only the fields given change. A name is typed (`Pâtisserie exemple`),
- *  never removed; a time zone is the IANA name of one of the zones listed; the VAT is chosen.
+ *  never removed; a time zone is the IANA name of one of the zones listed; the VAT is chosen; the
+ *  logo is the key of an icon of the catalogue (`cupcake`) and the colour the key of one of the
+ *  set (`plum`), each chosen, never removed.
  */
 export type VenueChange = {
 	name?: string,
 	timeZone?: string,
 	subjectToVat?: boolean,
+	logo?: string,
+	colour?: string,
 };
 
 /**  A setting of the venue a cost may miss, which the panel opens to type it. */

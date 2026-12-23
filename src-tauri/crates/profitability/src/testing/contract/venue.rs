@@ -1,6 +1,6 @@
 //! The contract of the venue: its repository and its read, and its writes with their entries,
-//! made by the core and changed through the use cases (CPT-12.5 AC1 to AC3). Examples of a
-//! fictional tea room.
+//! made by the core and changed through the use cases (CPT-12.5 AC1 to AC3), its logo and its
+//! colour (CPT-27.25 AC1 and AC2). Examples of a fictional tea room.
 
 use comptoir_journal::{
     Actor, ChangeAction, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteUnit,
@@ -13,9 +13,10 @@ use super::{VenueHarness, recorder};
 use crate::testing::a_venue;
 use crate::{
     ChangeVenueOutcome, ChangeVenuePorts, ChangeVenueRequest, MakeVenuePorts, MakeVenueRequest,
-    NO_VENUE_MESSAGE, SAID_OF_AN_UNKNOWN_TIME_ZONE, VENUE_OBJECT_KIND, Venue, VenueAddition,
-    VenueChange, VenueChanging, VenueField, VenueId, VenueMaking, VenueReading, VenueRepository,
-    change_the_venue, make_the_venue,
+    NO_VENUE_MESSAGE, SAID_OF_AN_UNKNOWN_COLOUR, SAID_OF_AN_UNKNOWN_TIME_ZONE, VENUE_OBJECT_KIND,
+    Venue, VenueAddition, VenueChange, VenueChanging, VenueColour, VenueField, VenueId,
+    VenueMaking, VenueReading, VenueRepository, change_the_venue, make_the_venue,
+    said_of_an_unknown_icon,
 };
 
 fn venue_id() -> VenueId {
@@ -103,6 +104,8 @@ fn made_in_paris() -> Vec<FieldChange> {
         FieldChange::created("name", Value::Null),
         FieldChange::created("timeZone", json!("Europe/Paris")),
         FieldChange::created("subjectToVat", json!(true)),
+        FieldChange::created("logo", Value::Null),
+        FieldChange::created("colour", Value::Null),
     ]
 }
 
@@ -147,7 +150,8 @@ pub async fn reads_no_venue_before_one_is_added<H: VenueHarness>() {
     assert_eq!(for_a_change, None);
 }
 
-/// Keeps a venue with its name, its time zone and without VAT, and reads it back as it was added.
+/// Keeps a venue with its name, its time zone, without VAT, with its logo and its colour, and reads
+/// it back as it was added.
 pub async fn keeps_a_venue_with_its_name_its_time_zone_and_its_vat_as_it_was_added<
     H: VenueHarness,
 >() {
@@ -157,6 +161,7 @@ pub async fn keeps_a_venue_with_its_name_its_time_zone_and_its_vat_as_it_was_add
         .named("Salon de thé exemple")
         .in_zone("America/Montreal")
         .without_vat()
+        .with_logo("croissant", "teal")
         .build();
 
     let addition = in_a_unit(&harness, async |stores: &mut H::Stores| {
@@ -172,6 +177,8 @@ pub async fn keeps_a_venue_with_its_name_its_time_zone_and_its_vat_as_it_was_add
             kept.name().map(|name| name.value().to_string()),
             kept.time_zone().name().to_string(),
             kept.is_subject_to_vat(),
+            kept.logo().map(|logo| logo.as_str()),
+            kept.colour(),
         )
     });
     assert_eq!(
@@ -179,7 +186,9 @@ pub async fn keeps_a_venue_with_its_name_its_time_zone_and_its_vat_as_it_was_add
         Some((
             Some("Salon de thé exemple".to_string()),
             "America/Montreal".to_string(),
-            false
+            false,
+            Some("croissant"),
+            Some(VenueColour::Teal),
         ))
     );
 }
@@ -400,6 +409,7 @@ pub async fn records_only_the_fields_that_differ_and_nothing_for_a_change_that_c
             name: Some("Salon de thé exemple".to_string()),
             time_zone: Some("europe/paris".to_string()),
             subject_to_vat: Some(false),
+            ..VenueChange::default()
         },
     )
     .await;
@@ -409,6 +419,7 @@ pub async fn records_only_the_fields_that_differ_and_nothing_for_a_change_that_c
             name: Some("Salon de thé exemple".to_string()),
             time_zone: Some("Europe/Paris".to_string()),
             subject_to_vat: Some(false),
+            ..VenueChange::default()
         },
     )
     .await;
@@ -493,6 +504,120 @@ pub async fn refuses_an_unknown_time_zone_and_a_name_empty_or_on_several_lines_a
     assert_eq!(journaled(&harness).await.len(), 2);
 }
 
+/// CPT-27.25 AC2: the logo and the colour, changed through the use case, are held when the venue is
+/// read again, journaled by their keys before and after, the first ones from none; taken away, as
+/// the undo of the first does, they are none again.
+pub async fn changes_the_logo_and_the_colour_each_journaled_by_its_key_before_and_after<
+    H: VenueHarness,
+>() {
+    let harness = harness::<H>().await;
+    made_in(&harness, "Europe/Paris").await;
+    let chosen = |logo: Option<&str>, colour: Option<&str>| VenueChange {
+        logo: Some(logo.map(str::to_string)),
+        colour: Some(colour.map(str::to_string)),
+        ..VenueChange::default()
+    };
+
+    let first = changed(&harness, chosen(Some("cupcake"), Some("plum"))).await;
+    let other = changed(&harness, chosen(Some("croissant"), Some("raspberry"))).await;
+    let kept = read(&harness).await;
+    let taken_away = changed(&harness, chosen(None, None)).await;
+
+    let fields_of =
+        |changing: Result<VenueChanging, _>| changing.map(|changing| changing.changed_fields).ok();
+    let both = Some(vec![VenueField::Logo, VenueField::Colour]);
+    assert_eq!(fields_of(first), both);
+    assert_eq!(fields_of(other), both);
+    assert_eq!(fields_of(taken_away), both);
+    assert_eq!(
+        kept.map(|kept| (kept.logo().map(|logo| logo.as_str()), kept.colour())),
+        Some((Some("croissant"), Some(VenueColour::Raspberry)))
+    );
+    assert_eq!(
+        read(&harness).await,
+        Some(Venue::made(venue_id(), zone("Europe/Paris")))
+    );
+    let fields: Vec<Vec<FieldChange>> = journaled(&harness)
+        .await
+        .into_iter()
+        .skip(1)
+        .map(|(_, _, fields)| fields)
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            vec![
+                FieldChange::changed("logo", Value::Null, json!("cupcake")),
+                FieldChange::changed("colour", Value::Null, json!("plum")),
+            ],
+            vec![
+                FieldChange::changed("logo", json!("cupcake"), json!("croissant")),
+                FieldChange::changed("colour", json!("plum"), json!("raspberry")),
+            ],
+            vec![
+                FieldChange::changed("logo", json!("croissant"), Value::Null),
+                FieldChange::changed("colour", json!("raspberry"), Value::Null),
+            ],
+        ]
+    );
+}
+
+/// CPT-27.25 AC2: a logo none of the catalogue is refused `unknown_icon`, a colour none of the set
+/// `unknown_colour`, each on its field, whatever the other fields of the change, and nothing is
+/// written.
+pub async fn refuses_a_logo_none_of_the_catalogue_and_a_colour_none_of_the_set_and_writes_nothing<
+    H: VenueHarness,
+>() {
+    let harness = harness::<H>().await;
+    made_in(&harness, "Europe/Paris").await;
+    let kept = read(&harness).await;
+
+    let icon = changed(
+        &harness,
+        VenueChange {
+            name: Some("Salon de thé exemple".to_string()),
+            logo: Some(Some("licorne".to_string())),
+            colour: Some(Some("plum".to_string())),
+            ..VenueChange::default()
+        },
+    )
+    .await
+    .expect_err("an icon refused");
+    let colour = changed(
+        &harness,
+        VenueChange {
+            logo: Some(Some("cupcake".to_string())),
+            colour: Some(Some("#5b2350".to_string())),
+            ..VenueChange::default()
+        },
+    )
+    .await
+    .expect_err("a colour refused");
+
+    assert_eq!(
+        (icon.outcome, icon.outcome.field(), icon.message),
+        (
+            ChangeVenueOutcome::UnknownIcon,
+            Some(VenueField::Logo),
+            said_of_an_unknown_icon("licorne")
+        )
+    );
+    assert_eq!(
+        (
+            colour.outcome,
+            colour.outcome.field(),
+            colour.message.as_str()
+        ),
+        (
+            ChangeVenueOutcome::UnknownColour,
+            Some(VenueField::Colour),
+            SAID_OF_AN_UNKNOWN_COLOUR
+        )
+    );
+    assert_eq!(read(&harness).await, kept);
+    assert_eq!(journaled(&harness).await.len(), 1);
+}
+
 /// A change of a venue the station does not have yet is refused, and nothing is written.
 pub async fn refuses_a_change_before_the_venue_is_made<H: VenueHarness>() {
     let harness = harness::<H>().await;
@@ -532,6 +657,8 @@ macro_rules! venue_contract {
             records_only_the_fields_that_differ_and_nothing_for_a_change_that_changes_nothing,
             refuses_an_unknown_time_zone_and_a_name_empty_or_on_several_lines_and_writes_nothing,
             refuses_a_change_before_the_venue_is_made,
+            changes_the_logo_and_the_colour_each_journaled_by_its_key_before_and_after,
+            refuses_a_logo_none_of_the_catalogue_and_a_colour_none_of_the_set_and_writes_nothing,
         );
     };
 }

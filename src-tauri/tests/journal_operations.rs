@@ -3,7 +3,7 @@
 //! JSON, the shape of the routes of the journal and of its actors of the Node server (removed in
 //! CPT-05.9) but for the actor, told apart by its kind; the query the route refused, refused with
 //! the field that is wrong; and the types the bindings generate. Examples of a fictional pastry
-//! shop.
+//! shop. The logo and the colour of the venue changed and undone, said by Activité (CPT-27.25 AC2).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod forecast_support;
@@ -2249,5 +2249,122 @@ async fn cpt_27_21_ac4_activite_says_the_sale_of_the_forecast_deleted_by_its_nam
             ),
         ],
         "the undo, then the deletion it undoes, newest first, before the sales the set added"
+    );
+}
+
+/// The two latest changes of the venue Activité shows: their action, the name, the detail, the
+/// write and whether each is an undo.
+async fn venue_changes_shown(journal: &Journal) -> Vec<(Value, Value, Value, Value, bool)> {
+    let page = as_json(
+        list_shown_changes_inner(
+            &journal.ports().await.expect("the ports"),
+            serde_json::from_value(json!({})).expect("a query"),
+        )
+        .await,
+    )
+    .expect("the page");
+    (page["days"].as_array())
+        .expect("its days")
+        .iter()
+        .flat_map(|day| day["changes"].as_array().expect("its changes").clone())
+        .filter(|change| change["said"] == json!("venue"))
+        .take(2)
+        .map(|change| {
+            (
+                change["action"].clone(),
+                change["namesShown"]["name"].clone(),
+                change["detailShown"].clone(),
+                change["write"].clone(),
+                change["undoes"].is_string(),
+            )
+        })
+        .collect()
+}
+
+/// CPT-27.25 AC2: on the example data, the logo changed to the croissant and the colour to the
+/// second of the set, then the write undone from Activité: the cupcake on plum comes back, and
+/// Activité says the change of the venue by its name, its logo and its colour before and after,
+/// then its undo.
+#[tokio::test]
+async fn cpt_27_25_ac2_the_logo_and_the_colour_changed_then_undone_come_back_and_activite_says_both()
+ {
+    let station = forecast_support::ForecastStation::loaded(
+        comptoir_lib::example_data::LoadOptions::default(),
+    )
+    .await;
+    let journal = Journal::on(
+        &station.database,
+        station.station,
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+    let venue = station.venue.ports().await;
+    let second = comptoir_profitability::VenueColour::ALL[1].key();
+    comptoir_lib::commands::change_venue_inner(
+        &venue,
+        arguments(json!({ "logo": "croissant", "colour": second })),
+    )
+    .await
+    .expect("the logo and the colour changed");
+    let before_the_undo = venue_changes_shown(&journal).await;
+    let write: Uuid = (before_the_undo[0].3.as_str())
+        .expect("the write")
+        .parse()
+        .expect("a UUID");
+
+    comptoir_lib::commands::undo_write_inner(
+        &journal.ports().await.expect("the ports"),
+        venue.unit,
+        venue.actor,
+        write,
+    )
+    .await
+    .expect("the change undone");
+
+    let read = json_of(
+        comptoir_lib::commands::read_venue_inner(&venue)
+            .await
+            .expect("the venue"),
+    );
+    assert_eq!(
+        (&read["logo"], &read["colour"]),
+        (&json!("cupcake"), &json!("plum"))
+    );
+    let after_the_undo = venue_changes_shown(&journal).await;
+    let said = |shown: &[(Value, Value, Value, Value, bool)]| -> Vec<(Value, Value, Value, bool)> {
+        shown
+            .iter()
+            .map(|(action, name, detail, _, undoes)| {
+                (action.clone(), name.clone(), detail.clone(), *undoes)
+            })
+            .collect()
+    };
+    let changed = (
+        json!("changed"),
+        json!("P\u{E2}tisserie exemple"),
+        json!("Logo\u{202F}: Cupcake devient Croissant, Couleur\u{202F}: Prune devient Framboise."),
+    );
+    assert_eq!(
+        said(&before_the_undo)[0],
+        (
+            changed.0.clone(),
+            changed.1.clone(),
+            changed.2.clone(),
+            false
+        )
+    );
+    assert_eq!(
+        said(&after_the_undo),
+        [
+            (
+                json!("changed"),
+                json!("P\u{E2}tisserie exemple"),
+                json!(
+                    "Logo\u{202F}: Croissant devient Cupcake, Couleur\u{202F}: Framboise devient Prune."
+                ),
+                true
+            ),
+            (changed.0, changed.1, changed.2, false),
+        ],
+        "the undo, then the change it undoes, newest first"
     );
 }

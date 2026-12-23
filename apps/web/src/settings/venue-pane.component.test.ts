@@ -7,7 +7,15 @@ import type {
   ShownWorkSettings,
 } from "../api/bindings.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
-import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import {
+  checkScreen,
+  expect,
+  keepScreen,
+  nameTheScreen,
+  openScreen,
+  Screen,
+  test,
+} from "../testing/stage.ts";
 import {
   answerTheVenuePane,
   HOURS_EXPLAINED,
@@ -385,4 +393,146 @@ test("CPT-11.6 AC5, CPT-35: a price of the kWh saved from today in L'énergie ch
     `0,22${NBSP}€ le kWhdu 1er janv. au 31 juil.`,
   ]);
   await checkScreen(page);
+});
+
+/** The venue of the mockup with another logo or colour, as the core answers it once changed. */
+function venueWith(
+  logo: string,
+  name: string,
+  colour: string,
+  colourName: string,
+  hex: string,
+): ShownVenue {
+  return {
+    ...THE_VENUE,
+    logo,
+    colour,
+    mark: { icon: logo, letter: null, colour, hex, said: `Logo : ${name}, sur ${colourName}` },
+  };
+}
+
+const logoOf = (page: Page, said: string) => mainOf(page).getByRole("img", { name: said });
+const logoPopover = (page: Page) => page.getByRole("dialog", { name: "Logo et couleur" });
+const colourChoice = (page: Page, name: string) =>
+  logoPopover(page).getByRole("group", { name: "Couleur" }).getByRole("button", { name });
+
+test("CPT-27.25 AC4, AC5: the row Logo et couleur shows the cupcake on the plum under the name; Changer opens the searched grid of the catalogue by its groups and the eight colours, a logo and a colour chosen show at once on the row, the popover staying open until Escape", async ({
+  page,
+}) => {
+  await openTheVenuePane(page, "logo");
+
+  await expect(mainOf(page)).toContainText(
+    "Logo et couleurEn tête du dossier PDF : sa couverture, un filet sur chaque page et ses graphiques",
+  );
+  await expect(logoOf(page, "Logo : Cupcake, sur Prune")).toBeVisible();
+  await keepScreen(page);
+
+  await mainOf(page).getByRole("button", { name: "Changer…" }).click();
+  const popover = logoPopover(page);
+  await expect(popover.getByRole("combobox", { name: "Chercher une icône" })).toBeFocused();
+  await expect(popover.getByRole("listbox", { name: "Icônes" })).toBeVisible();
+  await expect(popover.getByRole("toolbar", { name: "Groupes d'icônes" })).toBeVisible();
+  await expect(
+    popover
+      .getByRole("listbox", { name: "Icônes" })
+      .getByRole("option", { name: "Cupcake" })
+      .first(),
+  ).toHaveAttribute("aria-selected", "true");
+  const colours = popover.getByRole("group", { name: "Couleur" }).getByRole("button");
+  await expect(colours).toHaveCount(8);
+  expect(
+    await colours.evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label"))),
+  ).toEqual(["Prune", "Framboise", "Brique", "Caramel", "Olive", "Sapin", "Canard", "Marine"]);
+  await expect(colourChoice(page, "Prune")).toHaveAttribute("aria-pressed", "true");
+  await expect(popover).toContainText(
+    "Foncée, pour le blanc du logo ; imprimée en noir et blanc, elle reste un gris foncé.",
+  );
+  nameTheScreen(page, { screen: Screen.SettingsVenue, state: "logo-choice" });
+  await keepScreen(page);
+
+  const withTheCroissant = venueWith("croissant", "Croissant", "plum", "Prune", "#5b2350");
+  const relogo = answerCommand(page, {
+    command: "changeVenue",
+    arguments: [{ logo: "croissant" }],
+    answer: withTheCroissant,
+  });
+  await popover
+    .getByRole("listbox", { name: "Icônes" })
+    .getByRole("option", { name: "Croissant" })
+    .first()
+    .click();
+  await expect(logoOf(page, "Logo : Croissant, sur Prune")).toBeVisible();
+  await expect(popover).toBeVisible();
+  expect(relogo).toHaveLength(1);
+
+  const recolour = answerCommand(page, {
+    command: "changeVenue",
+    arguments: [{ colour: "raspberry" }],
+    answer: venueWith("croissant", "Croissant", "raspberry", "Framboise", "#a3294f"),
+  });
+  await colourChoice(page, "Framboise").click();
+  await expect(logoOf(page, "Logo : Croissant, sur Framboise")).toBeVisible();
+  await expect(colourChoice(page, "Framboise")).toHaveAttribute("aria-pressed", "true");
+  await expect(colourChoice(page, "Prune")).toHaveAttribute("aria-pressed", "false");
+  await expect(popover).toBeVisible();
+  expect(recolour).toHaveLength(1);
+  nameTheScreen(page, { screen: Screen.SettingsVenue, state: "logo-chosen" });
+  await keepScreen(page);
+
+  await page.keyboard.press("Escape");
+  await expect(popover).toBeHidden();
+  await expect(mainOf(page).getByRole("button", { name: "Changer…" })).toBeFocused();
+});
+
+test("CPT-27.25 AC4, AC5: a colour the core refuses is said in the popover, the row unchanged", async ({
+  page,
+}) => {
+  await openTheVenuePane(page, "logo-refused");
+  const refused = failCommand(page, {
+    command: "changeVenue",
+    arguments: [{ colour: "navy" }],
+    refusal: {
+      kind: "invalid_input",
+      message: "the colour is none of the set",
+      data: { field: "colour" },
+    },
+  });
+
+  await mainOf(page).getByRole("button", { name: "Changer…" }).click();
+  await colourChoice(page, "Marine").click();
+
+  await expect(logoPopover(page).getByRole("alert")).toHaveText(
+    "Choisis une des couleurs proposées.",
+  );
+  await expect(logoOf(page, "Logo : Cupcake, sur Prune")).toBeVisible();
+  expect(refused).toHaveLength(1);
+  await keepScreen(page);
+});
+
+test("CPT-27.25 AC5: a venue with neither logo nor colour shows the first letter of its name on the plum", async ({
+  page,
+}) => {
+  await openTheVenuePane(page, "logo-neither", {
+    venue: {
+      ...THE_VENUE,
+      logo: null,
+      colour: null,
+      mark: {
+        icon: null,
+        letter: "P",
+        colour: "plum",
+        hex: "#5b2350",
+        said: "Logo : P, sur Prune",
+      },
+    },
+  });
+
+  await expect(logoOf(page, "Logo : P, sur Prune")).toHaveText("P");
+  await mainOf(page).getByRole("button", { name: "Changer…" }).click();
+  await expect(
+    logoPopover(page).getByRole("listbox", { name: "Icônes" }).locator('[aria-selected="true"]'),
+  ).toHaveCount(1);
+  await expect(colourChoice(page, "Prune")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await keepScreen(page);
 });

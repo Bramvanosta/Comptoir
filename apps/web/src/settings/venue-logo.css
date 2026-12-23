@@ -1,0 +1,181 @@
+/* The logo and the colour of the venue (CPT-27.25, `Reglages-etablissement-logo`): the logo round,
+   28 points, its icon in white or the first letter of the name in the display face; its colour in
+   a square of 22; then the popover of "Changer…" (`Reglages-etablissement-logo-choix`). A colour is
+   named by its key, mapped here to its token, never an inline style. */
+[data-venue-colour="plum"] {
+  --venue-colour: var(--venue-plum);
+}
+
+[data-venue-colour="raspberry"] {
+  --venue-colour: var(--venue-raspberry);
+}
+
+[data-venue-colour="brick"] {
+  --venue-colour: var(--venue-brick);
+}
+
+[data-venue-colour="caramel"] {
+  --venue-colour: var(--venue-caramel);
+}
+
+[data-venue-colour="olive"] {
+  --venue-colour: var(--venue-olive);
+}
+
+[data-venue-colour="forest"] {
+  --venue-colour: var(--venue-forest);
+}
+
+[data-venue-colour="teal"] {
+  --venue-colour: var(--venue-teal);
+}
+
+[data-venue-colour="navy"] {
+  --venue-colour: var(--venue-navy);
+}
+
+.venue-logo-tools {
+  display: flex;
+  align-items: center;
+}
+
+.venue-logo-tools > * + * {
+  margin-left: var(--space-8);
+}
+
+.venue-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--venue-colour, var(--venue-plum));
+  color: var(--on-accent-fixed);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.venue-mark > svg {
+  width: 15px;
+  height: 15px;
+}
+
+.venue-colour-square {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-6);
+  background: var(--venue-colour, var(--venue-plum));
+}
+
+/* The grid of the catalogue, as wide as the mockup's popover of 348 points allows. */
+.venue-logo-grid {
+  width: 320px;
+  max-width: 100%;
+}
+
+/* The colours, under a hairline: their label and the one chosen, the eight round, what they are,
+   as wide as the grid, what they say wrapping. */
+.venue-colours {
+  width: 320px;
+  max-width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--menu-line);
+}
+
+.venue-colours-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--menu-muted);
+  font-size: var(--micro-size);
+  line-height: 14px;
+}
+
+.venue-colours-head > :first-child {
+  font-weight: 600;
+}
+
+.venue-colours-set {
+  min-width: 0;
+  margin: var(--space-8) 0 0;
+  padding: 0 var(--space-4);
+  border: 0;
+}
+
+.venue-colours-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.venue-colour {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--venue-colour);
+  color: var(--on-accent-fixed);
+  cursor: default;
+}
+
+.venue-colour > svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+}
+
+/* The colour of the venue, ringed in itself past a ring of white (`--on-accent-fixed`). */
+.venue-colour[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--on-accent-fixed),
+    0 0 0 4px var(--venue-colour);
+}
+
+.ui-keys-focus .venue-colour:focus {
+  outline: var(--focus-ring-system);
+  outline-offset: 4px;
+}
+
+/* Its name under the pointer, in a bubble under it, as the grid says the name of an icon. */
+.venue-colour:hover::after {
+  content: attr(data-name);
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  z-index: 3;
+  padding: 3px 7px;
+  border-radius: var(--radius-4);
+  background: var(--surface);
+  box-shadow: var(--shadow-tip);
+  color: var(--menu-fg);
+  font-size: var(--micro-size);
+  font-weight: 400;
+  line-height: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.venue-colours-said {
+  margin: var(--space-8) 0 0;
+  color: var(--menu-muted);
+  font-size: var(--micro-size);
+  line-height: 14px;
+}
+
+.venue-logo-refusal {
+  margin: 0;
+  font-weight: 600;
+  color: var(--bad);
+}

@@ -62,6 +62,8 @@ enum Shape {
     DosedIn,
     /// The key of an icon of the catalogue, said by its name.
     Icon,
+    /// The key of a colour of the venue, said by its name.
+    VenueColour,
     Quantity,
     Amount,
     /// The amount of a fixed charge, said with its period when the entry tells it: `420,00 € par
@@ -258,6 +260,8 @@ static KINDS: [Kind; 28] = [
             NAME,
             labelled("timeZone", Shape::Text, "Fuseau horaire"),
             labelled("subjectToVat", Shape::YesOrNo, "Assujettie \u{E0} la TVA"),
+            labelled("logo", Shape::Icon, "Logo"),
+            labelled("colour", Shape::VenueColour, "Couleur"),
         ],
         named_by: Some("name"),
     },
@@ -681,6 +685,8 @@ fn text_said(shape: Shape, text: &str) -> Option<String> {
             _ => None,
         },
         Shape::Icon => comptoir_icons::IconKey::of(text).map(|icon| icon.name().to_string()),
+        Shape::VenueColour => comptoir_profitability::VenueColour::of(text)
+            .map(|colour| super::venue::colour_said(colour).to_string()),
         Shape::DosedIn => match text {
             "gram" => Some("se dose en grammes".to_string()),
             "kilogram" => Some("se dose en kilogrammes".to_string()),
@@ -765,6 +771,7 @@ fn value_said(shape: Shape, value: Option<&Value>, companion: Option<&Value>) ->
         | Shape::ArticleType
         | Shape::DosedIn
         | Shape::Icon
+        | Shape::VenueColour
         | Shape::Period
         | Shape::Day => text_said(shape, value.as_str()?),
     }
