@@ -58,7 +58,9 @@ test("CPT-27.15 AC1 AC5: Exporter opens Exporter le prévisionnel, the workbook 
   );
   await expect(sheet.getByRole("radiogroup", { name: "Format" }).getByRole("radio")).toHaveText([
     "Classeur Excel",
+    "Dossier PDF",
   ]);
+  await expect(sheet.getByRole("radio", { name: "Classeur Excel" })).toBeChecked();
   const parts = sheet.locator(".forecast-export-check");
   await expect(parts.locator("b")).toHaveText([
     ...EXPORT.parts.map(({ label }) => label),
