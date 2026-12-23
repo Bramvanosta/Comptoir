@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-forecast-dossier"
+description = "Enables the export_forecast_dossier command without any pre-configured scope."
+commands.allow = ["export_forecast_dossier"]
+
+[[permission]]
+identifier = "deny-export-forecast-dossier"
+description = "Denies the export_forecast_dossier command without any pre-configured scope."
+commands.deny = ["export_forecast_dossier"]

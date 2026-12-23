@@ -65,6 +65,33 @@
   height: 15px;
 }
 
+/* The row "L'en-tête" of the export (`Previsionnel-export-pdf`): the logo at 36 points, the name
+   and what is said under it taking the width, 12 points after the logo. */
+.venue-logo-tools[data-look="head"] {
+  width: 100%;
+}
+
+.venue-logo-tools[data-look="head"] > .venue-mark {
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+}
+
+.venue-logo-tools[data-look="head"] > .venue-mark > svg {
+  width: 19px;
+  height: 19px;
+}
+
+.venue-logo-tools[data-look="head"] > .venue-logo-named {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-12);
+}
+
+.venue-logo-named > b {
+  font-weight: 500;
+}
+
 .venue-colour-square {
   flex: none;
   width: 22px;

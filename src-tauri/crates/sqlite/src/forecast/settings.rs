@@ -1,9 +1,10 @@
-//! The forecast and its settings, in `forecast`, and its calendar and the person's hours, in
+//! The forecast and its settings, what the dossier says of the project with them, in `forecast`,
+//! and its calendar and the person's hours, in
 //! `forecast_month`.
 
 use comptoir_forecast::{
     ContributionBase, Forecast, ForecastAddition, ForecastDescription, ForecastId, ForecastReading,
-    ForecastRepository, Season, VatPeriod,
+    ForecastRepository, ProjectOfTheDossier, Season, VatPeriod,
 };
 use sqlx::SqliteConnection;
 
@@ -55,6 +56,13 @@ async fn forecast_in(connection: &mut SqliteConnection) -> Result<Option<Forecas
         purchases_vat_rate: forecast.ratio("purchases_vat_rate")?,
         vat_period: VatPeriod::of_key(&forecast.text("vat_period")?)
             .ok_or_else(|| forecast.corrupted("its VAT period is not one of the domain"))?,
+        project: ProjectOfTheDossier {
+            presentation: forecast.optional_text("presentation")?,
+            activity: forecast.optional_text("activity")?,
+            place: forecast.optional_text("place")?,
+            opening: forecast.optional_text("opening")?,
+            status: forecast.optional_text("status")?,
+        },
     };
     Forecast::define(description)
         .map(Some)
@@ -70,8 +78,8 @@ async fn insert(connection: &mut SqliteConnection, forecast: &Forecast) -> Resul
          change_of_the_second_year_denominator, change_of_the_third_year_numerator, \
          change_of_the_third_year_denominator, own_contribution_numerator, \
          own_contribution_denominator, purchases_vat_rate_numerator, \
-         purchases_vat_rate_denominator, vat_period) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         purchases_vat_rate_denominator, vat_period, presentation, activity, place, opening, \
+         status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(forecast.id().to_string())
     .bind(forecast.first_month().to_string());
@@ -85,8 +93,14 @@ async fn insert(connection: &mut SqliteConnection, forecast: &Forecast) -> Resul
     let statement = with_ratio(statement, forecast.change_of_the_third_year());
     let statement = with_ratio(statement, forecast.own_contribution().euros());
     let statement = with_ratio(statement, forecast.purchases_vat_rate());
+    let project = forecast.project();
     statement
         .bind(forecast.vat_period().key())
+        .bind(project.presentation.as_deref())
+        .bind(project.activity.as_deref())
+        .bind(project.place.as_deref())
+        .bind(project.opening.as_deref())
+        .bind(project.status.as_deref())
         .execute(&mut *connection)
         .await?;
     for (at, days) in forecast.days_open().iter().enumerate() {

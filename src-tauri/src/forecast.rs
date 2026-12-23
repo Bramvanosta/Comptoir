@@ -553,6 +553,21 @@ pub trait ForecastNeedsReading {
     /// The name of the venue, which the export of the forecast is titled with; none until one is
     /// typed.
     fn venue_name(&self) -> impl std::future::Future<Output = Result<Option<String>, Self::Error>>;
+
+    /// The logo of the venue as its mark draws it, which heads every page of the dossier
+    /// (CPT-27.16): its icon, or the first letter of its name, on its colour.
+    fn venue_mark(
+        &self,
+    ) -> impl std::future::Future<Output = Result<profitability::VenueMark, Self::Error>>;
+}
+
+/// The mark of a station without a venue: the shop on the plum, as the venue's own without a name.
+pub fn mark_without_a_venue() -> profitability::VenueMark {
+    profitability::VenueMark {
+        icon: comptoir_icons::IconKey::of(profitability::ICON_OF_A_VENUE_WITHOUT_A_NAME),
+        letter: None,
+        colour: profitability::VenueColour::OF_A_VENUE_WITHOUT_ONE,
+    }
 }
 
 /// What the forecast needs read through the ports of the full costs as the application composes
@@ -628,5 +643,10 @@ where
     async fn venue_name(&self) -> Result<Option<String>, E> {
         let venue = self.ports.venue.find_venue().await?;
         Ok(venue.and_then(|venue| venue.name().map(|name| name.value().to_string())))
+    }
+
+    async fn venue_mark(&self) -> Result<profitability::VenueMark, E> {
+        let venue = self.ports.venue.find_venue().await?;
+        Ok(venue.map_or_else(mark_without_a_venue, |venue| venue.mark()))
     }
 }

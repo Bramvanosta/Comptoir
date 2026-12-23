@@ -33,12 +33,18 @@ function VenueMark({ mark }: { readonly mark: ShownVenue["mark"] }): ReactElemen
  * on the left of the logo rather than under the button (G-27.25-2).
  * A choice, of an icon or of a colour, is sent at once and shows on the row; the popover stays
  * open, Escape or a press outside closing it. Nothing takes the logo away: none is offered.
+ * Given `named`, it is the row "L'en-tête" of the export's tab "Dossier PDF"
+ * (`Previsionnel-export-pdf`, CPT-27.16): the logo at 36 points, then the name of the venue and
+ * where its logo and its colour come from, the colour and "Changer…" at the end of the row.
  */
 export function VenueLogo({
   venue,
+  named,
   onChange,
 }: {
   readonly venue: ShownVenue;
+  /** The name of the venue and what is said under it, the row then that of the export. */
+  readonly named?: { readonly name: string; readonly said: string };
   /** Sends a change of the venue: answers nothing once it is kept, or what to say when it was not. */
   readonly onChange: (change: VenueChange) => Promise<string | undefined>;
 }): ReactElement {
@@ -71,12 +77,24 @@ export function VenueLogo({
   }
 
   return (
-    <span ref={tools} className="venue-logo-tools">
+    <span
+      ref={tools}
+      className="venue-logo-tools"
+      data-look={named === undefined ? undefined : "head"}
+    >
       <VenueMark mark={venue.mark} />
+      {named === undefined ? null : (
+        <span className="ui-row-text venue-logo-named">
+          <b>{named.name}</b>
+          <small>{named.said}</small>
+        </span>
+      )}
       <span className="venue-colour-square" aria-hidden data-venue-colour={venue.mark.colour} />
       <Popover
         trigger={{ label: t("settings.venue.changeLogo"), size: ButtonSize.Small }}
         anchor={tools}
+        // On the sheet of the export, under the row, which leaves the logo in view as it changes.
+        isUnderTheAnchor={named !== undefined}
         label={t("settings.venue.logo")}
         onOpenChange={openOrClose}
       >

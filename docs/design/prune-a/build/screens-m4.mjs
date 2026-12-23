@@ -591,7 +591,28 @@ export function forecast(EX) {
     const P1 = PJ.activity ? PJ.activity[0].toUpperCase() + PJ.activity.slice(1) : EX.venue;
     return `${P1}${PJ.place ? `, dans ${PJ.place.replace(/, exemple$/, "")}` : ""}${PJ.opening ? `, ouverture en ${PJ.opening}` : ""}. ${EX.sales.length} façons de vendre, dont ${lower(EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key))[0].name)} pour ${pct(Math.max(...EX.sales.map((x) => Y1.sale(x.key))) / CA1, 0)} du chiffre d'affaires. ${eur(CA1)} la première année, ${pct(MEASURED / CA1, 0)} mesurés sur l'an passé ; une rémunération de ${eur(NETM)} par mois, ${eur(P[2].net / 12)} la troisième année.`;
   };
-  const exportSheet = (pdf, ai, inc) => X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: pdf ? "Un dossier PDF en A4 paysage, pour une banque, une mairie ou un partenaire : les chiffres et les hypothèses écrites." : "Un classeur Excel, une feuille par partie, pour ton comptable." },
+  // The four facts of the project under "Ta présentation" (choice 23 of "The choices of the tickets of M4", gap
+  // G-27.16-2), validated by Bram on 2026-12-23: what page 2 of the dossier sets beside the text, each a short line, optional. A label
+  // on the left and its field, as page 2 lists them; the opening's field narrower. Empty, a field says what
+  // to give, or for the activity and the opening what the dossier writes without it, as page 2 does.
+  const factsOf = (filled) => {
+    const row = (label, value, placeholder, width) => [T("span", { style: { fontSize: 13, color: "var(--muted)", whiteSpace: "nowrap" } }, label),
+      T("div", { style: { minWidth: 0, ...(width ? { width } : {}) } }, tf(filled ? value : "", { placeholder, label }))];
+    return T("div", { style: { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", gap: "8px 14px", marginTop: 14 } },
+      ...row("Activité", PJ.activity, EX.sales.map((s) => lower(s.name)).join(", ")),
+      ...row("Lieu", PJ.place, "Où, en quelques mots : un local, un quartier, un marché"),
+      ...row("Ouverture", PJ.opening, `${MONTH[EX.days.findIndex((d) => d)]} ${Y}`, 180),
+      ...row("Statut", PJ.status, "Ta forme juridique et ton régime"));
+  };
+  // facts: undefined as validated; "top" or "foot" the sheet with the facts, no higher than the window under
+  // the toolbar, a margin from its edge, what it holds scrolled under its head to its top or its foot, as the
+  // application's sheet does (acceptance of 0.3.0-rc.2, CPT-26); "empty" at its top, every field empty.
+  const exportSheet = (pdf, ai, inc, facts) => X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: pdf ? "Un dossier PDF en A4 paysage, pour une banque, une mairie ou un partenaire : les chiffres et les hypothèses écrites." : "Un classeur Excel, une feuille par partie, pour ton comptable." },
+    // scrolled to its foot, what it holds passes under the head 20 points below its text
+    ...(facts ? [...(facts === "foot" ? [T("div", { style: { height: 20 } })] : []),
+      T("div", { style: { maxHeight: 800 - 60 - 16 - 24 - 70 - 24 - (facts === "foot" ? 20 : 0), overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: facts === "foot" ? "flex-end" : "flex-start", margin: "0 -24px", padding: "0 24px" } },
+        T("div", { style: { flex: "none" } }, ...exportParts(pdf, ai, inc, facts)))] : exportParts(pdf, ai, inc)));
+  const exportParts = (pdf, ai, inc, facts) => [
     X("SheetPart", {}, X("Segmented", { items: ["Classeur Excel", "Dossier PDF"], selected: pdf ? 1 : 0, label: "Format" })),
     ...(inc ? [X("SheetPart", {}, X("Callout", { tone: "warn", compact: true, title: "Un coût manque" }, T("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
       T("p", { style: { flex: 1 } }, `${up(INC.the)} sont comptées sans ${INC.theArticle}, qui n'a pas de prix. ${pdf ? "Le dossier" : "Le classeur"} le dit en note de ${pdf ? "la couverture" : "la synthèse"} et de chaque chiffre qu'il touche.`), B("Donner un prix", { size: "small" }))))] : []),
@@ -602,7 +623,7 @@ export function forecast(EX) {
         T("div", { style: { fontSize: 13, lineHeight: 1.5 } }, proposed()),
         T("div", { style: { display: "flex", gap: 8 } }, B("Utiliser ce texte", { size: "small", variant: "primary" }), B("Une autre", { size: "small" }), B("Garder le mien", { size: "small" }))),
       X("Text", { tone: "muted", size: "small" }, "Écrite d'après ta fiche Établissement et tes hypothèses ; ses chiffres viennent de Comptoir. Part chez Anthropic : ce résumé, pas tes recettes. Moins d'un centime."))] : []),
-    ...(pdf && !ai ? [X("SheetPart", { divided: true, label: "Ta présentation" }, T("div", { style: { minHeight: 64, padding: "8px 10px", border: "1px solid var(--line-strong)", borderRadius: 8, background: "var(--surface)", fontSize: 13, color: (EX.project || {}).text ? "var(--fg)" : "var(--muted)" } }, (EX.project || {}).text ? EX.project.text[0] : "Ce que tu fais, pour qui, où, et pourquoi ça marchera."), T("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, X("Text", { tone: "muted", size: "small" }, "Reprise en page 2 du dossier."), T("span", { style: { flex: 1 } }), B("Proposer un texte", { size: "small", icon: "sparkles" })))] : []),
+    ...(pdf && !ai ? [X("SheetPart", { divided: true, label: "Ta présentation" }, T("div", { style: { minHeight: 64, padding: "8px 10px", border: "1px solid var(--line-strong)", borderRadius: 8, background: "var(--surface)", fontSize: 13, color: (EX.project || {}).text ? "var(--fg)" : "var(--muted)" } }, (EX.project || {}).text ? EX.project.text[0] : "Ce que tu fais, pour qui, où, et pourquoi ça marchera."), T("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, X("Text", { tone: "muted", size: "small" }, "Reprise en page 2 du dossier."), T("span", { style: { flex: 1 } }), B("Proposer un texte", { size: "small", icon: "sparkles" })), ...(facts ? [factsOf(facts !== "empty")] : []))] : []),
     pdf && ai ? X("SheetPart", { divided: true, label: "Les pages" }, T("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, X("Text", {}, `Les ${PAGES} pages`), T("span", { style: { flex: 1 } }), B("Choisir…", { size: "small" }))) :
     pdf ? X("SheetPart", { divided: true, label: "Les pages" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } },
       check(true, "Couverture", "les chiffres clés"), check(true, "Le projet", "ta présentation"),
@@ -617,8 +638,8 @@ export function forecast(EX) {
       check(true, "Investissements et amortissements"), check(true, "Prêts", "les échéanciers"),
       check(false, "Coûts complets des recettes", "le détail de chaque recette"))),
     ...(pdf ? [] : [X("SheetPart", { divided: true, label: "Les scénarios" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } }, check(true, "Base"), ...SCS.map((sc) => check(true, sc.name))))]),
-    X("Actions", {}, B("Annuler"), B("Exporter…", { variant: "primary" })));
-  const scrExport = (pdf, ai, inc) => screen({ side: side("ans"), over: exportSheet(pdf, ai, inc), toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
+    X("Actions", {}, B("Annuler"), B("Exporter…", { variant: "primary" }))];
+  const scrExport = (pdf, ai, inc, facts) => screen({ side: side("ans"), over: exportSheet(pdf, ai, inc, facts), toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
 
   // ---------- 12. the exported workbook, sheet by sheet ----------
   // A spreadsheet drawn plainly, as the file opens: the column letters, the row numbers, the tabs of the sheets.
@@ -1284,10 +1305,12 @@ export function forecast(EX) {
       ["Previsionnel-trois-ans", "Sur 3 ans", scr3Years, "Choix 7 : trois années, la première mois par mois, les suivantes par une évolution en % et les charges datées. C'est ce que demande une banque."],
       ["Previsionnel-scenario", "Un scénario prudent", scrScenario, "Les scénarios restent : une copie de la base avec ce qu'elle change, ici moins de clients et moins d'événements, comparée ligne à ligne."],
       ["Previsionnel-export", "Exporter le prévisionnel", () => scrExport(false), "L'export suit le dossier d'une banque : compte de résultat sur 3 ans, plan de trésorerie, plan de financement, seuil et hypothèses avec leurs notes."],
-      ["Previsionnel-export-pdf", "Exporter le dossier PDF", () => scrExport(true, false), "Le même export, au format PDF : un dossier en A4 paysage pour la banque, ses pages au choix. L'Excel reste pour le comptable."],
+      ["Previsionnel-export-pdf", "Exporter le dossier PDF", () => scrExport(true, false, false, "top"), "Le même export, au format PDF : un dossier en A4 paysage pour la banque, ses pages au choix. L'Excel reste pour le comptable.\n\nSous « Ta présentation », les quatre faits que la page 2 du dossier met à côté du texte : l'activité, le lieu, l'ouverture et le statut, chacun une ligne courte, aucun obligatoire (validés par Bram le 2026-12-23, CPT-27.16)."],
+      ["Previsionnel-export-pdf-faits-vides", "Le projet, les champs vides", () => scrExport(true, false, false, "empty"), "Vides, l'activité et l'ouverture disent ce que le dossier écrit sans elles : les ventes, le premier mois ouvert. Le lieu et le statut disent quoi donner."],
+      ["Previsionnel-export-pdf-faits-pied", "La feuille défilée jusqu'en bas", () => scrExport(true, false, false, "foot"), "La feuille, plus haute que la fenêtre, défile sous son titre comme toutes les feuilles (recette de 0.3.0-rc.2) : en bas, les pages, « Annuler » et « Exporter »."],
       ...(INC ? [["Previsionnel-incomplet", "Un coût manque", () => scrSummary(null, true), "Une vente dont une recette n'a pas de prix : ici les commandes de fêtes, dont le coût suit les produits du canal Commande, et l'entremets framboise pistache sans prix de purée de framboise. Le prévisionnel ne bloque pas : il compte sans elle et le dit. Les coûts sont « au moins », la marge, le résultat et ce qui te reste « au plus », en orange ; le seuil ne peut qu'être plus haut. « Donner un prix » en haut et dans l'inspecteur."],
         ["Previsionnel-ventes-incomplet", "Une vente au coût incomplet", () => scrSalesAmount(true), "Dans Ventes, la vente porte « Coût incomplet » à la place de sa façon ; son inspecteur dit ce qui manque, avec « Donner un prix »."],
-        ["Previsionnel-export-incomplet", "Exporter avec un coût incomplet", () => scrExport(true, false, true), "L'export reste possible : la feuille dit ce qui manque, avec « Donner un prix », et le dossier comme le classeur le disent en note."]] : []),
+        ["Previsionnel-export-incomplet", "Exporter avec un coût incomplet", () => scrExport(true, false, true, "top"), "L'export reste possible : la feuille dit ce qui manque, avec « Donner un prix », et le dossier comme le classeur le disent en note."]] : []),
       ["Previsionnel-ia-import", "IA : un prévisionnel depuis un classeur", () => scrEmpty(importSheet()), "Usage 1 de l'assistant dans le prévisionnel. « Depuis un classeur… » sur le prévisionnel vide : un classeur Excel ou Numbers devient un brouillon.\n\nÀ gauche le classeur, à droite ce qui en est lu et ce qui ne tient pas : un total qui ne fait pas la somme de ses lignes, une échéance tapée à la main, des ventes un mois fermé, une charge déjà comptée dans les recettes. Chaque point a son geste ; une croix garde la valeur du classeur.\n\nLes formules ne sont pas reprises : Comptoir recalcule tout. Chaque valeur garde sa cellule comme source.\n\nCe qui part : le classeur. Environ 5 centimes."],
       ["Previsionnel-ia-relire", "IA : relire le prévisionnel", () => scrSummary(reviewSheet()), "Usage 2. « Relire » dans la barre : des remarques, pas des corrections. Une note qui contredit son chiffre, une charge encore à estimer, une grosse vente sur une estimation, une hausse sans note.\n\nChaque remarque ouvre le geste habituel ; une croix l'ignore. L'IA ne juge pas si le projet est bon."],
       ["Previsionnel-ia-texte", "IA : proposer la présentation", () => scrExport(true, true), "Usage 3. Dans l'export PDF, « Proposer un texte » écrit la présentation de la page 2 d'après la fiche Établissement et les hypothèses. Ses chiffres viennent de Comptoir. Une autre proposition, ou garder le sien.\n\nL'en-tête du dossier : le logo et la couleur de la fiche Établissement."],

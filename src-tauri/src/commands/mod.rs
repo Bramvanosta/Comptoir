@@ -19,6 +19,7 @@ mod exports;
 mod fixed_charges;
 mod forecast;
 mod forecast_charges;
+mod forecast_dossier;
 mod forecast_figures;
 mod forecast_investments;
 mod forecast_scenarios;
@@ -150,6 +151,7 @@ pub use forecast::{list_forecast_sales_with_exact_inner, read_forecast_sale_with
 pub use forecast_charges::{
     list_forecast_charges_with_exact_inner, read_staff_member_with_exact_inner,
 };
+pub use forecast_dossier::{export_forecast_dossier_inner, forecast_dossier_inner};
 pub use forecast_figures::{
     read_forecast_cash_with_exact_inner, read_forecast_summary_with_exact_inner,
     read_forecast_three_years_with_exact_inner, read_forecast_year_with_exact_inner,
@@ -538,6 +540,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             forecast_scenarios::tauri_commands::list_scenario_choices,
             forecast_workbook::tauri_commands::read_forecast_export,
             forecast_workbook::tauri_commands::export_forecast_workbook,
+            forecast_dossier::tauri_commands::export_forecast_dossier,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

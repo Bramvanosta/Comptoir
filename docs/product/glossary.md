@@ -174,6 +174,7 @@ The words of the forecast of M4 (epic 27; decisions.md, "The forecast, redrawn f
 | Result of the year | résultat de l'exercice | In the income statement, the operating result minus the financial charges: what is left of the year | The result before contributions |
 | Workbook | classeur Excel | The export of the forecast for the accountant, written by the core, every figure of the dossier in it | The export of the data |
 | Dossier | dossier PDF ("dossier prévisionnel") | The export of the forecast for any reader, a bank first, in A4 landscape and in the third person, made by the core | The technical sheet |
+| Project of the dossier | le projet ("ta présentation", activité, lieu, ouverture, statut) | What the dossier says of the project beside its figures: the presentation the person writes and four facts, each one short line, kept with the forecast | The venue's settings |
 
 ## Station and journal
 

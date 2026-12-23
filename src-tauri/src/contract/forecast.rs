@@ -99,7 +99,8 @@ pub enum ShownForecast {
 }
 
 /// What changes the forecast: only the settings given change, each as typed; a rate, a pay or
-/// hours given as `null` are taken away.
+/// hours given as `null` are taken away. A text of the project, the presentation or a fact of it,
+/// is kept without the spaces at either end; given empty or blank, it is taken away.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Type)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ForecastChangeGiven {
@@ -133,6 +134,21 @@ pub struct ForecastChangeGiven {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = VatPeriodKey, optional)]
     pub vat_period: Option<VatPeriodKey>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub presentation: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub activity: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub place: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub opening: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub status: Option<String>,
 }
 
 /// How a sale is forecast.

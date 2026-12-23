@@ -141,7 +141,8 @@ pub use forecast_charges::{
     StaffMemberChangeGiven, StaffMemberWritten, StartGiven, StartShown,
 };
 pub use forecast_export::{
-    ForecastExportChoice, ForecastExported, ForecastPartKey, ForecastPartShown,
+    ForecastDossierChoice, ForecastExportChoice, ForecastExported, ForecastPageKey,
+    ForecastPageShown, ForecastPartKey, ForecastPartShown, ForecastProjectShown,
     ForecastScenarioShown, ShownForecastExport,
 };
 pub use forecast_figures::{

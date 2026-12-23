@@ -923,3 +923,22 @@ fn cpt_27_15_the_bindings_carry_the_export_of_the_workbook() {
         );
     }
 }
+
+/// CPT-27.16: the bindings carry the export of the dossier and the pages it offers.
+#[test]
+fn cpt_27_16_the_bindings_carry_the_export_of_the_dossier() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "exportForecastDossier: (choice: ForecastDossierChoice, options?: InvokeOptions) => typedError<ForecastExported, ErrorDto>(__TAURI_INVOKE(\"export_forecast_dossier\", { choice }, options))",
+        "export type ForecastPageKey = \"cover\" | \"project\" | \"sales\" | \"assumptions\" | \"charges\";",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

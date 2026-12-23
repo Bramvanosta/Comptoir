@@ -26,7 +26,6 @@ use super::{
     InMemoryForecast, InMemoryProducts, InMemoryVenue, a_channel_id, a_charge, a_forecast,
     a_forecast_id, a_sale, a_staff_member,
 };
-use crate::VatPeriod;
 use crate::{
     AddChargeChangeRequest, AddChargeRequest, AddStaffMemberRequest, CHARGE_OBJECT_KIND,
     ChangeStaffMemberRequest, Charge, ChargeKind, ChargeReading, ChargeRepository, ChargeRequest,
@@ -63,6 +62,7 @@ use crate::{
     ScenarioChange, ScenarioReading, ScenarioRepository, ScenarioRequest, ScenarioWritePorts,
     add_scenario_change, create_scenario, delete_scenario, remove_scenario_change, rename_scenario,
 };
+use crate::{ProjectOfTheDossier, VatPeriod};
 use comptoir_journal::testing::TheseIds;
 use comptoir_kernel::CalendarDay;
 
@@ -179,7 +179,8 @@ fn euros(value: i64) -> Amount {
 
 /// An example forecast with every setting given: hours that differ from a month to the next, so
 /// that an adapter that mixes them up fails, a rate and a pay with their cents, a fall of the third
-/// year, an own contribution with its cents.
+/// year, an own contribution with its cents, and the presentation on two lines with the four facts
+/// of the project, accented.
 fn a_forecast_with_every_setting() -> Forecast {
     let hours =
         [230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241].map(|h| Ratio::of(h, 2));
@@ -192,8 +193,23 @@ fn a_forecast_with_every_setting() -> Forecast {
         .open(the_days_of_every_setting(), the_seasons_of_every_setting())
         .putting_in(Amount::of_cents(800_050))
         .paying_the_vat(Ratio::from(10), VatPeriod::Quarter)
+        .presenting(the_project_of_every_setting())
         .build()
 }
+
+/// The presentation and the four facts of the project, fictional.
+fn the_project_of_every_setting() -> ProjectOfTheDossier {
+    ProjectOfTheDossier {
+        presentation: Some(PRESENTATION.to_string()),
+        activity: Some("salon de th\u{E9} et p\u{E2}tisserie, exemple".to_string()),
+        place: Some("un local de 40 m\u{B2} en centre-ville, exemple".to_string()),
+        opening: Some("f\u{E9}vrier 2027".to_string()),
+        status: Some("entreprise individuelle, micro-entreprise".to_string()),
+    }
+}
+
+/// The presentation of the project of every setting, on two lines, fictional.
+const PRESENTATION: &str = "Un salon de th\u{E9} de quartier, exemple.\nUn march\u{E9} le samedi.";
 
 /// From March 2027: 22,5 days in March, April closed, then Monday to Friday of each month.
 fn the_days_of_every_setting() -> [Ratio; 12] {
@@ -492,6 +508,11 @@ pub async fn starts_the_forecast_journaled_with_every_setting<H: ForecastHarness
                 FieldChange::created("ownContribution", ratio("0", "1")),
                 FieldChange::created("purchasesVatRate", ratio("11", "2")),
                 FieldChange::created("vatPeriod", json!("month")),
+                FieldChange::created("presentation", Value::Null),
+                FieldChange::created("activity", Value::Null),
+                FieldChange::created("place", Value::Null),
+                FieldChange::created("opening", Value::Null),
+                FieldChange::created("status", Value::Null),
             ]
         )]
     );
@@ -517,6 +538,11 @@ pub async fn changes_the_settings_journaled_before_and_after<H: ForecastHarness>
         own_contribution: Some(every.own_contribution().clone()),
         purchases_vat_rate: Some(every.purchases_vat_rate().clone()),
         vat_period: Some(every.vat_period()),
+        presentation: Some(every.project().presentation.clone()),
+        activity: Some(every.project().activity.clone()),
+        place: Some(every.project().place.clone()),
+        opening: Some(every.project().opening.clone()),
+        status: Some(every.project().status.clone()),
     };
     let first = changed(&harness, change.clone()).await;
     let again = changed(&harness, change).await;
@@ -570,6 +596,23 @@ pub async fn changes_the_settings_journaled_before_and_after<H: ForecastHarness>
                 FieldChange::changed("ownContribution", ratio("0", "1"), ratio("16001", "2")),
                 FieldChange::changed("purchasesVatRate", ratio("11", "2"), ratio("10", "1")),
                 FieldChange::changed("vatPeriod", json!("month"), json!("quarter")),
+                FieldChange::changed("presentation", Value::Null, json!(PRESENTATION)),
+                FieldChange::changed(
+                    "activity",
+                    Value::Null,
+                    json!("salon de th\u{E9} et p\u{E2}tisserie, exemple")
+                ),
+                FieldChange::changed(
+                    "place",
+                    Value::Null,
+                    json!("un local de 40 m\u{B2} en centre-ville, exemple")
+                ),
+                FieldChange::changed("opening", Value::Null, json!("f\u{E9}vrier 2027")),
+                FieldChange::changed(
+                    "status",
+                    Value::Null,
+                    json!("entreprise individuelle, micro-entreprise")
+                ),
             ]
         ))
     );

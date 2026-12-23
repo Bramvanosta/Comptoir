@@ -48,6 +48,7 @@ import {
   type ForecastChargeAddition,
   type ForecastChargeChange,
   type ForecastChargeWritten,
+  type ForecastDossierChoice,
   type ForecastExportChoice,
   type ForecastExported,
   type ForecastSaleAddition,
@@ -133,9 +134,9 @@ import {
   type ShownFixedCharges,
   type ShownForecast,
   type ShownForecastCash,
-  type ShownForecastExport,
   type ShownForecastCharge,
   type ShownForecastCharges,
+  type ShownForecastExport,
   type ShownForecastSale,
   type ShownForecastSales,
   type ShownForecastSummary,
@@ -981,6 +982,12 @@ export const desktopApi = {
    */
   exportForecastWorkbook: (choice: ForecastExportChoice): Promise<ForecastExported> =>
     answered(() => commands.exportForecastWorkbook(choice)),
+  /**
+   * Writes the PDF dossier of the forecast, its pages as chosen, where the save dialog of the system
+   * says, then says it is done in a dialog of the system; answers how it ended (CPT-27.16).
+   */
+  exportForecastDossier: (choice: ForecastDossierChoice): Promise<ForecastExported> =>
+    answered(() => commands.exportForecastDossier(choice)),
   /** Creates a scenario of the name typed, without a change; answers it. */
   createScenario: (name: string): Promise<ShownScenario> =>
     answered(() => commands.createScenario(name)),

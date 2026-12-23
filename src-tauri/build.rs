@@ -244,6 +244,7 @@ const COMMANDS: &[&str] = &[
     "list_scenario_choices",
     "read_forecast_export",
     "export_forecast_workbook",
+    "export_forecast_dossier",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

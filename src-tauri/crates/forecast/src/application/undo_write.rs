@@ -560,6 +560,21 @@ fn change_of(entry: &ChangeEntry) -> Result<ForecastChange, Refusal<UndoOutcome>
                 let period = VatPeriod::of_key(before.text(name)?).ok_or_else(unreadable)?;
                 change.vat_period = Some(period);
             }
+            ForecastField::Presentation => {
+                change.presentation = Some(before.optional_text(name)?.map(str::to_string));
+            }
+            ForecastField::Activity => {
+                change.activity = Some(before.optional_text(name)?.map(str::to_string));
+            }
+            ForecastField::Place => {
+                change.place = Some(before.optional_text(name)?.map(str::to_string));
+            }
+            ForecastField::Opening => {
+                change.opening = Some(before.optional_text(name)?.map(str::to_string));
+            }
+            ForecastField::Status => {
+                change.status = Some(before.optional_text(name)?.map(str::to_string));
+            }
         }
     }
     Ok(change)

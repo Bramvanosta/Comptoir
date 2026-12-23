@@ -1,4 +1,5 @@
-//! The forecast and its settings through their use cases (CPT-27.1 AC1, AC2 and AC4): started,
+//! The forecast and its settings through their use cases (CPT-27.1 AC1, AC2 and AC4, and what the
+//! dossier says of the project, CPT-27.16 step 1): started,
 //! read, changed and undone, on its store in memory holding the forecast of the example data,
 //! written through the in-memory write unit whose journal the store reads inside a unit, with a
 //! clock a test moves and the time at the venue it fixes. Every figure is an example of a
@@ -13,10 +14,10 @@ use comptoir_forecast::testing::{InMemoryForecast, InMemoryVenue};
 use comptoir_forecast::{
     ALREADY_STARTED_MESSAGE, CHANGE_MESSAGE, ChangeForecastOutcome, ChangeForecastPorts,
     ChangeForecastRequest, ContributionBase, FORECAST_OBJECT_KIND, Forecast, ForecastChange,
-    ForecastChanging, ForecastField, ForecastId, HOURS_MESSAGE, Month, PAY_MESSAGE, RATE_MESSAGE,
-    StartForecastOutcome, StartForecastPorts, StartForecastRequest, UndoForecastWriteOutcome,
-    UndoForecastWritePorts, UndoForecastWriteRequest, change_forecast, read_forecast,
-    start_forecast, undo_forecast_write,
+    ForecastChanging, ForecastField, ForecastId, HOURS_MESSAGE, Month, PAY_MESSAGE,
+    ProjectOfTheDossier, RATE_MESSAGE, StartForecastOutcome, StartForecastPorts,
+    StartForecastRequest, UndoForecastWriteOutcome, UndoForecastWritePorts,
+    UndoForecastWriteRequest, change_forecast, read_forecast, start_forecast, undo_forecast_write,
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{
@@ -477,4 +478,152 @@ fn undoes_the_start_and_brings_it_back_with_the_undo_of_the_undo() {
     assert_eq!(removal.action(), ChangeAction::Deleted);
     assert_eq!(given.read(), Some(started));
     assert_eq!(given.latest().entry.action(), ChangeAction::Created);
+}
+
+// CPT-27.16: what the dossier says of the project, kept with the forecast.
+
+/// The presentation and the four facts of the project of these cases, fictional, as typed: with
+/// spaces at either end, the presentation on two lines.
+fn the_project_typed() -> ForecastChange {
+    ForecastChange {
+        presentation: Some(Some(
+            "  Un salon de th\u{E9} de quartier, exemple.\nUn march\u{E9} le samedi.\n".to_string(),
+        )),
+        activity: Some(Some(" salon de th\u{E9} et p\u{E2}tisserie ".to_string())),
+        place: Some(Some(
+            "un local de 40 m\u{B2} en centre-ville, exemple".to_string(),
+        )),
+        opening: Some(Some("f\u{E9}vrier 2027".to_string())),
+        status: Some(Some(
+            "entreprise individuelle, micro-entreprise".to_string(),
+        )),
+        ..ForecastChange::default()
+    }
+}
+
+/// CPT-27.16 step 1: the presentation and the four facts typed are kept without the spaces at
+/// either end, the lines of the presentation kept, and one entry records each before and after,
+/// none before.
+#[test]
+fn keeps_the_presentation_and_the_four_facts_of_the_project_journaled() {
+    let given = Given::with_the_forecast_of_the_set();
+    assert_eq!(
+        given.read().map(|forecast| forecast.project().clone()),
+        Some(ProjectOfTheDossier::default())
+    );
+
+    let changing = given.changed(the_project_typed());
+
+    assert_eq!(
+        changing.changed_fields,
+        [
+            ForecastField::Presentation,
+            ForecastField::Activity,
+            ForecastField::Place,
+            ForecastField::Opening,
+            ForecastField::Status
+        ]
+    );
+    let kept = ProjectOfTheDossier {
+        presentation: Some(
+            "Un salon de th\u{E9} de quartier, exemple.\nUn march\u{E9} le samedi.".to_string(),
+        ),
+        activity: Some("salon de th\u{E9} et p\u{E2}tisserie".to_string()),
+        place: Some("un local de 40 m\u{B2} en centre-ville, exemple".to_string()),
+        opening: Some("f\u{E9}vrier 2027".to_string()),
+        status: Some("entreprise individuelle, micro-entreprise".to_string()),
+    };
+    assert_eq!(given.read().map(|f| f.project().clone()), Some(kept));
+    assert_eq!(
+        given.latest().entry.fields(),
+        [
+            FieldChange::changed(
+                "presentation",
+                json!(null),
+                json!("Un salon de th\u{E9} de quartier, exemple.\nUn march\u{E9} le samedi.")
+            ),
+            FieldChange::changed(
+                "activity",
+                json!(null),
+                json!("salon de th\u{E9} et p\u{E2}tisserie")
+            ),
+            FieldChange::changed(
+                "place",
+                json!(null),
+                json!("un local de 40 m\u{B2} en centre-ville, exemple")
+            ),
+            FieldChange::changed("opening", json!(null), json!("f\u{E9}vrier 2027")),
+            FieldChange::changed(
+                "status",
+                json!(null),
+                json!("entreprise individuelle, micro-entreprise")
+            ),
+        ]
+    );
+}
+
+/// CPT-27.16 step 1: a fact given empty or blank is taken away, and the same text with other
+/// spaces at either end changes nothing and records nothing.
+#[test]
+fn takes_away_a_fact_given_blank_and_records_nothing_for_the_same_text() {
+    let given = Given::with_the_forecast_of_the_set();
+    given.changed(the_project_typed());
+    let entries = given.recorded().len();
+
+    let same = given.changed(ForecastChange {
+        opening: Some(Some("  f\u{E9}vrier 2027 ".to_string())),
+        ..ForecastChange::default()
+    });
+    assert_eq!(same.changed_fields, []);
+    assert_eq!(given.recorded().len(), entries);
+
+    let blank = given.changed(ForecastChange {
+        opening: Some(Some(" \n ".to_string())),
+        status: Some(None),
+        ..ForecastChange::default()
+    });
+
+    assert_eq!(
+        blank.changed_fields,
+        [ForecastField::Opening, ForecastField::Status]
+    );
+    let project = given
+        .read()
+        .map(|f| f.project().clone())
+        .unwrap_or_default();
+    assert_eq!((project.opening, project.status), (None, None));
+    assert_eq!(
+        given.latest().entry.fields(),
+        [
+            FieldChange::changed("opening", json!("f\u{E9}vrier 2027"), json!(null)),
+            FieldChange::changed(
+                "status",
+                json!("entreprise individuelle, micro-entreprise"),
+                json!(null)
+            ),
+        ]
+    );
+}
+
+/// CPT-27.16 step 1: the project typed, undone, gives back the forecast without it, and the undo
+/// of a fact taken away gives it back.
+#[test]
+fn undoes_the_project_typed_and_a_fact_taken_away() {
+    let given = Given::with_the_forecast_of_the_set();
+    given.changed(the_project_typed());
+    let typed = given.latest_write();
+    let with_the_project = given.read();
+    given.at(LATER);
+    given.changed(ForecastChange {
+        place: Some(None),
+        ..ForecastChange::default()
+    });
+    let taken_away = given.latest_write();
+    given.at(LATEST);
+
+    given.undone(taken_away);
+    assert_eq!(given.read(), with_the_project);
+    given.undone(typed);
+
+    assert_eq!(given.read(), Some(the_forecast_of_the_set()));
 }

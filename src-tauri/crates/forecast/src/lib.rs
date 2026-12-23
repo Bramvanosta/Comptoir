@@ -126,7 +126,7 @@ pub use domain::financing::{
 pub use domain::forecast::{
     CHANGE_MESSAGE, ContributionBase, Forecast, ForecastChange, ForecastChanging,
     ForecastDescription, ForecastField, ForecastId, ForecastOutcome, HOURS_MESSAGE,
-    HoursOfTheMonths, OWN_CONTRIBUTION_MESSAGE, PAY_MESSAGE, RATE_MESSAGE,
+    HoursOfTheMonths, OWN_CONTRIBUTION_MESSAGE, PAY_MESSAGE, ProjectOfTheDossier, RATE_MESSAGE,
 };
 pub use domain::incomplete_cost::{Bound, Bounds, MissingInTheForecast};
 pub use domain::investment::{

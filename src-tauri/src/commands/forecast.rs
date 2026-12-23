@@ -590,6 +590,11 @@ fn forecast_change_of(given: ForecastChangeGiven) -> Result<ForecastChange, Erro
             VatPeriodKey::Month => VatPeriod::Month,
             VatPeriodKey::Quarter => VatPeriod::Quarter,
         }),
+        presentation: given.presentation.map(Some),
+        activity: given.activity.map(Some),
+        place: given.place.map(Some),
+        opening: given.opening.map(Some),
+        status: given.status.map(Some),
     })
 }
 
