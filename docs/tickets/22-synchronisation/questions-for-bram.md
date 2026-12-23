@@ -104,15 +104,15 @@ Why A: S is already the largest epic after M4, and elicitation depends on client
 
 # Second round, the tickets of S
 
-The points the decisions of 2026-12-23 and the redrawn mockups leave open, written with the tickets the same day. Each gives its options with Claude's recommendation first; the tickets follow the recommendation until Bram answers, and the answers go to `decisions.md` with their date.
+The points the decisions of 2026-12-23 and the redrawn mockups leave open, written with the tickets the same day and rewritten after an independent review of them. Each gives its options with Claude's recommendation first; the tickets follow the recommendation until Bram answers, and the answers go to `decisions.md` with their date. Questions 3, 12 and 14 would amend a decision taken today (choices 3, 5 and 8): each says so.
 
 ## 1. Where do the server and its backups live?
 
 The server needs a small VPS, a name that points to it, and the backups an object storage at a provider (Q-605: "the provider is presented in the ticket that plugs it in", CPT-22.11 and CPT-22.12).
 
-- **A. One European provider for both, a VPS and its object storage in another region, a name under a domain of yours (recommended).** One account, one bill of a few euros a month; the backups go through the S3 API, so the provider can change without a line of code. You tell me which provider and which name.
+- **A. One European provider for both, a VPS and its object storage in another region, a name under a domain of yours (recommended).** One account, a bill of a few euros a month; the backups go through the S3 API, so the provider can change without a line of code. You tell me which provider and which name.
 - B. Two providers, the VPS at one and the storage at the other. A lost account loses only one of the two, at the cost of a second account.
-- C. A provider you already use, whatever it is, if it offers an S3-compatible storage.
+- C. A provider you already use, if it offers an S3-compatible storage.
 
 Why A: the smallest thing to run, and the copies are off the server already.
 
@@ -123,46 +123,56 @@ A copy of the venue's data leaves the server each day.
 - **A. To a public key, the private key kept by you off the server (recommended).** The server can write a backup and never read one: a stolen server gives no old copy. The private key lives in your password manager and on paper; the restore asks for it.
 - B. With a passphrase kept in the server's environment. Simpler, but whoever takes the server takes the copies too.
 
-Why A: it is the only option where the copies are safe from the server itself, for no more work at restore.
+Why A: the only option where the copies are safe from the server itself, for no more work at restore.
 
-## 3. The first link key, lost
+## 3. The first link key (amends choice 3)
 
-The server prints its link key once, at its first start, for the first Mac (choice 3). If it is lost before a Mac is linked, nothing else can make one.
+Choice 3 has the server print a key at its first start. In a container that line lands in the container's log, which keeps it, and the key has no end.
 
-- **A. A command on the server, `comptoir-server link-key`, that prints a new one and voids the old, only while no station is linked (recommended).** It needs a shell on the server, as the first start does anyway.
-- B. Nothing: the person empties the server's volume and starts again.
+- **A. The first start prints how to get a key, and `comptoir-server link-key`, run in the server's terminal (`docker compose exec`), prints one valid ten minutes and once, there alone, while no station is linked (recommended).** Nothing secret in a log; a lost key is just made again.
+- B. Keep choice 3 as it is, the key printed at first start, valid until used.
 
-Why A: one line in the docs, and no way around the rule once a station is linked.
+Why A: the same one command for the first key and for a lost one, and no secret left in a log.
 
 ## 4. A station removed while it has writes waiting
 
 "Retirer" on another Mac refuses that Mac at once (CPT-22.7). It may hold writes made offline that never reached the server.
 
-- **A. Its writes are refused and stay on it, and its Réglages say it was removed, with "Exporter" (recommended).** Nothing is lost silently: the person can link it again with a new key, after which its data is replaced as any joining station's, or export it first.
+- **A. Its writes are refused and stay on it, and its Réglages say it was removed, with "Exporter" (recommended).** Nothing is lost silently: the person exports what it holds, then links it again with a new key as a joining station.
 - B. Its waiting writes are still taken once, then it is refused.
 
 Why A: a removal is how a lost or sold Mac is cut off; taking its writes would defeat it.
 
-## 5. The erasure of a person: what, and from where?
+## 5. Unlinking, then linking again, with writes waiting
 
-Choice 9 decided an erasure on request, journaled. Only suppliers name a person in the journal today (their name, their notes, later their contacts).
+A Mac unlinks ("Se délier") while it holds writes the server never took, then links again: as a joining station, its data is replaced by the server's (choice 4), and those writes with it.
 
-- **A. A supplier is erased: its name becomes "Fournisseur effacé", its notes and contacts are emptied, in its row and in every entry that held them; asked from the menu of the supplier, "Effacer à sa demande", with an alert; it cannot be undone (recommended, CPT-22.21).** Its offers and prices stay, so the costs of the recipes do not move.
+- **A. "Se délier" with writes waiting asks first: export them, or let them go, said with their count; linking again then replaces the data as for any joining station (recommended).**
+- B. Linking again is refused while writes wait, until the person exports.
+- C. The waiting writes are sent once more before the data is replaced.
+
+Why A: the person decides once, knowing what is at stake; C would bring back writes made while the Mac was not part of the venue.
+
+## 6. The erasure of a person: what, from where, and against later writes
+
+Choice 9 decided an erasure on request, journaled. Only suppliers name a person in the journal today (their name, their notes, later their contacts). A station offline may still rename that supplier or add a note after the erasure; the backups keep thirty days of copies.
+
+- **A. A supplier is erased: its name becomes "Fournisseur effacé", its notes and contacts are emptied, in its row and in every entry that held them; the erasure wins over every write of that supplier, earlier or later in time; asked from the menu of the supplier, "Effacer à sa demande", with an alert; it cannot be undone; the backups keep the erased values until their thirty days pass, which the docs say (recommended, CPT-22.21).** Its offers and prices stay, so the costs of the recipes do not move.
 - B. The supplier and its offers are deleted, the entries keeping only "Fournisseur effacé". The history of the costs loses its prices.
 - C. Only the journal is erased, the supplier kept as it is today.
 
 Why A: it answers the request and keeps every cost; the entry of the menu is drawn and shown to you before it is built.
 
-## 6. The switch "Écritures à valider" of the assistant on the web
+## 7. The switch "Écritures à valider" of the assistant on the web
 
 The proposal of 2026-12-03, kept in `S-assistant-web`, draws a switch "Écritures à valider". Q-209 says deletions and bulk writes are always validated in the application.
 
 - **A. No switch: a line says that deletions and bulk writes wait in Activité, "À valider", as Q-209 holds for every assistant (recommended).**
 - B. Keep the switch, off meaning the assistant on the web deletes and writes in bulk without asking. A change of Q-209 for this assistant alone.
 
-Why A: the rule stays one for every assistant, and the screen loses a control nobody should turn off. The mockup is redrawn with A once you answer.
+Why A: one rule for every assistant. The mockup keeps the switch until you answer.
 
-## 7. How long does an access of the assistant on the web last?
+## 8. How long does an access of the assistant on the web last?
 
 The tokens are short (one hour) and renewed by a refresh token, rotated at each use (CPT-22.17).
 
@@ -170,13 +180,70 @@ The tokens are short (one hour) and renewed by a refresh token, rotated at each 
 - B. 30 days, then the code of a Mac again.
 - C. Until it is revoked, with no end.
 
-Why A: it asks the person nothing while the assistant is in use, and closes what nobody uses.
+Why A: it asks nothing while the assistant is in use, and closes what nobody uses.
 
-## 8. Two stations with one name
+## 9. Two stations with one name
 
 A station is named when it is linked, the Mac's name by default. Two Macs may carry the same name.
 
-- **A. The server refuses a name a linked station already holds, said under "Nom de ce poste" (recommended).** Activité then never shows two stations alike.
+- **A. The server refuses a name a linked station already holds, said under "Nom de ce poste" (recommended).**
 - B. The second is made distinct, "Mac du comptoir (2)", as a name taken in the data is.
 
 Why A: the person chooses a name that means something, once, rather than reading "(2)" for ever.
+
+## 10. A Mac whose clock is wrong
+
+"The last write wins" by the time of the write. A Mac a day ahead would win for ever; one ten minutes behind would lose to a write made after it.
+
+- **A. Each exchange measures the Mac's offset to the server's clock, every write is dated by the server's time corrected by it, and the Mac says so when it is more than five minutes off (recommended, CPT-22.2).**
+- B. Only a time ahead of the server is brought back; a clock behind keeps its time.
+- C. The order of reception at the server, whatever the clocks.
+
+Why A: "the last" is then what the person lived, whatever the Macs' clocks, and a clock far off is seen and fixed.
+
+## 11. A request decided on two Macs
+
+A request of an assistant is accepted on one Mac and refused on the other, one of them offline. Today a decision is final at once and cannot be undone.
+
+- **A. A decision is final once the server takes it; until then the request says "décidée, en attente d'envoi", and the first decision the server receives wins, the other said not kept (recommended, CPT-22.28).**
+- B. A decision is final at once on its Mac, and the second Mac's is undone by a write of its own when it meets the first.
+
+Why A: no Mac ever shows a decision that later turns out not to hold without saying it waits.
+
+## 12. An update that changes the data (amends choice 5)
+
+Choice 5: one version of the data for all, the server updated first. The Macs update themselves in the background, and may install a release whose data the server does not read yet; the writes a Mac holds unsent were made under the older version.
+
+- **A. A Mac's updater waits to install a release that changes the data until its server runs that release, and says so in Mises à jour; the server's image of each release is published with it (recommended).** No Mac ever runs ahead of its server; the waiting is as short as updating the server.
+- B. Choice 5 as it is: the Mac installs, stops exchanging until the server is updated, and every write keeps the version of the data it was made under, the core reading the previous version.
+- C. The Mac sends its unsent writes before installing, and installs only once they are taken.
+
+Why A: the simplest rule to hold, and the one where no write ever crosses two versions.
+
+## 13. "Synchroniser automatiquement"
+
+`S-reglages-relie` draws a switch "Synchroniser automatiquement", which nothing decided does: a linked Mac sends after each write and every five minutes.
+
+- **A. No switch: a linked Mac always synchronises, "Synchroniser maintenant" staying for the impatient (recommended).**
+- B. Keep it, off meaning the Mac exchanges only on "Synchroniser maintenant".
+
+Why A: a Mac that forgets to synchronise is the source of the conflicts S is built to avoid. The mockup keeps the switch until you answer.
+
+## 14. Which assistants may sign in (amends choice 8)
+
+Choice 8 names Client ID Metadata Documents and dynamic registration. ChatGPT uses a metadata document (`https://chatgpt.com/oauth/client.json`); dynamic registration lets any program register itself, which is more to guard.
+
+- **A. Metadata documents only, any assistant whose document is served over HTTPS, the page of consent showing its name and the host it sends back to; no dynamic registration (recommended).** ChatGPT and Claude both fit; nothing registers itself.
+- B. Metadata documents only, from a list of known hosts (chatgpt.com, claude.ai), extended by a release.
+- C. Choice 8 as it is, dynamic registration kept, limited in number and expiring.
+
+Why A: the person approves each access with a code from a Mac, and sees who asks; a list would need a release for each new assistant.
+
+## 15. Exporting the forecast from ChatGPT
+
+The local assistant exports the forecast into the Mac's Téléchargements (CPT-27.34). On the server, that folder is nobody's, and each export takes the server's time.
+
+- **A. The tools that export the forecast are not served to the assistant on the web (recommended, CPT-22.16).** It reads the forecast; the files are made on a Mac.
+- B. Served, the file returned in the answer to the assistant, limited in size.
+
+Why A: nothing on the server is left for nobody, and the exports stay where the person is.
