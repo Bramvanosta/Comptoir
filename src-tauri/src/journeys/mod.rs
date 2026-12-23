@@ -42,7 +42,7 @@ pub use assistant::{
     JourneysPreparation, JourneysSheetReading, NO_NETWORK_MARK, NOT_A_RECIPE_MARK,
     NOT_AN_INVOICE_MARK, REFUSED_KEY_MARK, the_cake_of_the_mockup, the_invoice_ex_2041,
 };
-pub use dispatch::{ARGUMENTS, Failure, SERVED, dispatch, key_of};
+pub use dispatch::{ARGUMENTS, EXPORTS_FOLDER, Failure, SERVED, dispatch, key_of};
 
 /// What the operations of the shell are given: the database of its data folder, Purchasing,
 /// Recipes, the venue with its settings, the forecast and the journal composed on it as the application composes them, and the time, the system's or that of
