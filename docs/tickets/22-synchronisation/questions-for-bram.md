@@ -136,9 +136,9 @@ Why A: one line in the docs, and no way around the rule once a station is linked
 
 ## 4. A station removed while it has writes waiting
 
-"Retirer…" on another Mac refuses that Mac at once (CPT-22.7). It may hold writes made offline that never reached the server.
+"Retirer" on another Mac refuses that Mac at once (CPT-22.7). It may hold writes made offline that never reached the server.
 
-- **A. Its writes are refused and stay on it, and its Réglages say it was removed, with "Exporter…" (recommended).** Nothing is lost silently: the person can link it again with a new key, after which its data is replaced as any joining station's, or export it first.
+- **A. Its writes are refused and stay on it, and its Réglages say it was removed, with "Exporter" (recommended).** Nothing is lost silently: the person can link it again with a new key, after which its data is replaced as any joining station's, or export it first.
 - B. Its waiting writes are still taken once, then it is refused.
 
 Why A: a removal is how a lost or sold Mac is cut off; taking its writes would defeat it.
@@ -147,7 +147,7 @@ Why A: a removal is how a lost or sold Mac is cut off; taking its writes would d
 
 Choice 9 decided an erasure on request, journaled. Only suppliers name a person in the journal today (their name, their notes, later their contacts).
 
-- **A. A supplier is erased: its name becomes "Fournisseur effacé", its notes and contacts are emptied, in its row and in every entry that held them; asked from the menu of the supplier, "Effacer à sa demande…", with an alert; it cannot be undone (recommended, CPT-22.21).** Its offers and prices stay, so the costs of the recipes do not move.
+- **A. A supplier is erased: its name becomes "Fournisseur effacé", its notes and contacts are emptied, in its row and in every entry that held them; asked from the menu of the supplier, "Effacer à sa demande", with an alert; it cannot be undone (recommended, CPT-22.21).** Its offers and prices stay, so the costs of the recipes do not move.
 - B. The supplier and its offers are deleted, the entries keeping only "Fournisseur effacé". The history of the costs loses its prices.
 - C. Only the journal is erased, the supplier kept as it is today.
 

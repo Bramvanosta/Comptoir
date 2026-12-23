@@ -64,14 +64,14 @@ const paneAlone = (filled) => [
 const serverRow = (detail = "Relié, synchronisé aujourd'hui à 14:20", tone = "var(--status-online)") => srow(SERVER, detail, dot(tone));
 const stations = (other = true) => [
   head("Postes", hint(other ? "2" : "1")),
-  sgroup([badge("slate", "user"), ...srow(HERE, "Ce poste", B("Renommer…", { size: "small" }))],
-    ...(other ? [[badge("grey", "user"), ...srow(OTHER, "Vu aujourd'hui à 14:18", B("Retirer…", { size: "small" }))]] : []),
-    srow("Ajouter un poste", "Un autre Mac, ou plus tard un téléphone", B("Clé pour un autre poste…", { size: "small", icon: "plus" }))),
+  sgroup([badge("slate", "user"), ...srow(HERE, "Ce poste", B("Renommer", { size: "small" }))],
+    ...(other ? [[badge("grey", "user"), ...srow(OTHER, "Vu aujourd'hui à 14:18", B("Retirer", { size: "small" }))]] : []),
+    srow("Ajouter un poste", "Un autre Mac, ou plus tard un téléphone", B("Clé pour un autre poste", { size: "small", icon: "plus" }))),
 ];
 const paneLinked = [
   sgroup(serverRow(), srow("Synchroniser automatiquement", "À chaque changement, et toutes les 5 minutes", toggle(true))),
   ...stations(),
-  T("div", { style: { display: "flex", justifyContent: "space-between" } }, B("Se délier…"), B("Synchroniser maintenant")),
+  T("div", { style: { display: "flex", justifyContent: "space-between" } }, B("Se délier"), B("Synchroniser maintenant")),
 ];
 
 // ---------- a key for the next station: as text and as a QR code ----------
@@ -122,7 +122,7 @@ const waitList = T("div", { style: { display: "flex", flexDirection: "column", g
 const footPop = (title, meta, text, ...actions) => T("div", { style: { position: "absolute", zIndex: 30, left: 12, bottom: 72, width: 300, padding: 16, boxSizing: "border-box", borderRadius: 12, background: "var(--surface)", boxShadow: "var(--shadow-sheet)", display: "flex", flexDirection: "column", gap: 12 } }, popHead(title, meta), label("En attente, 3"), waitList,
   hint(text), X("Actions", {}, ...actions));
 const offPop = footPop("Hors ligne", "depuis 13:05", "Gardés sur ce poste, envoyés au retour du réseau.", B("Réessayer", { size: "small" }));
-const downPop = footPop("Serveur injoignable", SERVER, "Le réseau marche, le serveur ne répond pas. Gardés sur ce poste.", B("Réglages…", { size: "small" }), B("Réessayer", { size: "small", variant: "primary" }));
+const downPop = footPop("Serveur injoignable", SERVER, "Le réseau marche, le serveur ne répond pas. Gardés sur ce poste.", B("Réglages", { size: "small" }), B("Réessayer", { size: "small", variant: "primary" }));
 const updatePop = footPop("Le serveur doit être mis à jour", SERVER, "Ce poste a une version plus récente des données que le serveur. Tes changements restent ici et partent dès qu'il est à jour.", B("Comment faire", { size: "small" }));
 
 // ---------- the application to update: Réglages says it, the foot too ----------
@@ -197,7 +197,7 @@ const distinctInspector = [
     X("Line", { label: "Beurre doux", detail: `de ${OTHER}, 1 offre`, value: "Sablé breton" }),
     X("Line", { label: "Beurre doux (2)", detail: "de ce poste, 1 offre", value: "Financier noisette" }))),
   isec("", "", X("Text", { tone: "muted", size: "small" }, "C'est le même beurre ? Fusionne-les : les recettes et les offres passent à celui que tu gardes."),
-    X("Actions", { align: "start" }, B("Renommer…"), B("Fusionner…", { variant: "primary" }))),
+    X("Actions", { align: "start" }, B("Renommer"), B("Fusionner", { variant: "primary" }))),
 ];
 const scrActDistinct = () => scrAct([sec("Aujourd'hui", "", X("List", {}, DISTINCT[0], distinctRow(true), DISTINCT[1])), sec("Lundi 30 novembre", "", X("List", {}, linkedEv))], distinctInspector);
 const mergeSheet = X("Sheet", { x: 436, width: 600, hue: "gold", icon: "beurre", title: "Fusionner Beurre doux (2)", text: "Beurre doux (2) disparaît : ses recettes et ses offres passent à l'article que tu gardes." },
@@ -238,8 +238,8 @@ const paneWeb = (code) => [
   sgroup(srow("Adresse à donner à l'assistant", null, mono(`https://${SERVER}/mcp`), B("Copier", { size: "small" })),
     srow("Écritures à valider", "Suppressions et changements en lot attendent dans Activité, « À valider »", toggle(true))),
   head("Accès donnés", hint("1")),
-  sgroup([badge("blue", "bot"), ...srow("ChatGPT", "Donné le 2 déc. sur ce poste, dernière demande aujourd'hui à 10:05", B("Révoquer…", { size: "small" }))],
-    code ? [badge("blue", "key-round"), codeBox] : srow("Donner un accès", "L'assistant te demandera un code de ce poste", B("Donner un code…", { size: "small", icon: "plus" }))),
+  sgroup([badge("blue", "bot"), ...srow("ChatGPT", "Donné le 2 déc. sur ce poste, dernière demande aujourd'hui à 10:05", B("Révoquer", { size: "small" }))],
+    code ? [badge("blue", "key-round"), codeBox] : srow("Donner un accès", "L'assistant te demandera un code de ce poste", B("Donner un code", { size: "small", icon: "plus" }))),
   head("IA dans Comptoir"),
   sgroup(srow("Lecture par IA", "Clé API dans le trousseau de ce Mac, 41 lectures en décembre", toggle(true))),
 ];
@@ -258,7 +258,7 @@ const digit = (d, on) => T("div", { className: "pa-num", style: { width: 44, hei
 const scrConsent = () => browser(...consentHead("ChatGPT demande l'accès aux données de ton établissement", "Il pourra lire tes recettes, tes achats, tes coûts et ton prévisionnel, et y écrire. Ses suppressions et ses changements en lot attendront ta validation dans Activité."),
   T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, label("Code d'un poste relié"),
     T("div", { style: { display: "flex", gap: 8 } }, ["4", "8", "2", "9", "", ""].map((d, i) => digit(d, i === 4))),
-    hint("Sur un Mac relié : Réglages, Assistant, « Donner un code… ». Il vaut 10 minutes.")),
+    hint("Sur un Mac relié : Réglages, Assistant, « Donner un code ». Il vaut 10 minutes.")),
   T("div", { style: { display: "flex", justifyContent: "flex-end", gap: 8 } }, B("Refuser"), B("Autoriser", { variant: "primary", disabled: true })));
 const scrConsentDone = () => browser(...consentHead("Accès donné à ChatGPT", "Tu peux revenir à ChatGPT. L'accès apparaît dans Réglages, Assistant, sur chaque poste relié, et s'y révoque."),
   X("Callout", { tone: "info", compact: true, icon: "check", title: "Ce que ChatGPT écrit" }, T("p", {}, "Chaque écriture est dans Activité, au nom de ChatGPT, et s'annule comme les autres.")));
@@ -277,7 +277,7 @@ export const SYNCHRONISATION = {
     ["S-rejoindre", "Rejoindre : remplacer les données de ce poste", () => recS("sync", [settingsS("Synchronisation", paneAlone(true)),
       nalert({ top: 230, width: 300, title: "Remplacer les données de ce poste par celles du serveur ?", text: `Le serveur a 15 articles et 17 recettes, venus de ${OTHER}. Les 2 articles de ce poste seront remplacés. Une copie de ce poste est gardée.`, buttons: [["Remplacer", "danger"], ["Annuler", "default"]] })]),
       "Gardé, le poste nommé. Comme un import : la confirmation compte ce qui est remplacé, une copie du poste est gardée, l'établissement et le prévisionnel du serveur restent."],
-    ["S-reglages-relie", "Réglages, Synchronisation : relié, deux postes", settingsScreen("Synchronisation", paneLinked), "Gardé, les postes par leur nom ; « Renommer… » sur ce poste, « Retirer… » sur un autre (il ne peut plus échanger, ses données restent sur lui). Nouvelle ligne « Ajouter un poste » qui fait la clé du suivant."],
+    ["S-reglages-relie", "Réglages, Synchronisation : relié, deux postes", settingsScreen("Synchronisation", paneLinked), "Gardé, les postes par leur nom ; « Renommer » sur ce poste, « Retirer » sur un autre (il ne peut plus échanger, ses données restent sur lui). Nouvelle ligne « Ajouter un poste » qui fait la clé du suivant."],
     ["S-cle-poste", "Une clé pour un autre poste", () => recS("sync", [settingsS("Synchronisation", paneLinked), overSettings(keySheet)]), "Nouveau. Une feuille sur Réglages : la clé en texte et en QR code pour le téléphone de Mobile, valable dix minutes et une fois, montrée une seule fois. « Annuler la clé » la rend inutilisable tout de suite."],
     ["S-delier", "Se délier du serveur", () => recS("sync", [settingsS("Synchronisation", paneLinked),
       nalert({ top: 230, width: 300, title: `Se délier de ${SERVER} ?`, text: `Ce poste garde ses données, mais ne reçoit plus celles de ${OTHER}. Ses changements en attente restent sur lui.`, buttons: [["Se délier", "danger"], ["Annuler", "default"]] })]),
@@ -288,7 +288,7 @@ export const SYNCHRONISATION = {
     ["S-poste-a-mettre-a-jour", "Ce poste à mettre à jour", settingsScreen("Synchronisation", paneOld, "old"), "Nouveau. L'inverse : le serveur est plus récent que ce poste. Le pied de la barre latérale dit « Poste à mettre à jour », Réglages le dit avec « Rechercher la mise à jour », qui lance celle des Mises à jour."],
     ["S-activite-ecrase", "Activité : un changement écrit par-dessus", () => scrActOver(), "Gardé, par champ, les postes nommés, la barre d'outils d'Activité de M3 avec « Qui » par poste. « Remettre 600 g » est un nouveau changement de ce poste, qui part comme les autres."],
     ["S-activite-non-gardee", "Activité : une écriture pas gardée", () => scrActNotKept(), "Nouveau. Deux prix de la même offre le même jour, faits hors ligne : le second arrivé n'est pas gardé (une place prise). Ce poste l'annule de lui-même, Activité le dit avec pourquoi, avec les mots du cœur, et propose de mettre ce prix à la place, ce qui est un nouveau changement. Même forme pour un cycle de recettes et pour un changement d'une recette supprimée entre-temps."],
-    ["S-activite-distinct", "Activité : un article rendu distinct", () => scrActDistinct(), "Nouveau. Deux « Beurre doux » créés hors ligne sur deux Macs : le second arrivé est gardé sous « Beurre doux (2) », rien n'est perdu. L'inspecteur dit pourquoi et offre « Renommer… » et « Fusionner… »."],
+    ["S-activite-distinct", "Activité : un article rendu distinct", () => scrActDistinct(), "Nouveau. Deux « Beurre doux » créés hors ligne sur deux Macs : le second arrivé est gardé sous « Beurre doux (2) », rien n'est perdu. L'inspecteur dit pourquoi et offre « Renommer » et « Fusionner »."],
     ["S-activite-fusion", "Fusionner l'article rendu distinct", () => scrActMerge(), "Nouveau, sur la fusion de M3 : la feuille part avec l'article à garder déjà choisi. La fusion est un changement comme un autre, sur tous les postes."],
     ["S-activite-annuler-autre", "Annuler un changement d'un autre poste", () => scrActUndoOther(), "Nouveau, la feuille d'aujourd'hui avec une phrase de plus : l'annulation part vers les autres postes, et n'est pas gardée si ce prix y a changé entre-temps (Activité le dirait comme une écriture pas gardée)."],
     ["S-assistant-web", "Réglages, Assistant : sur le web, par le serveur", settingsScreen("Assistant", paneWeb(false)), "Redessiné. Plus de clé à coller : ChatGPT entre par OAuth. On lui donne l'adresse ; il ouvre une page du serveur qui demande un code de ce poste. Les accès donnés sont listés et se révoquent ici, sur n'importe quel poste relié."],
