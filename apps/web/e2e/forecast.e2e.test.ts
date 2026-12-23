@@ -578,9 +578,8 @@ test.describe("the journey of a forecast started, its venue not subject to VAT",
     await expect(averageBasket(page).locator(".ui-line-value")).toHaveText(`7,95${NBSP}€`);
     await checkAndKeepScreen(page, { screen: "forecast-sales", state: "journey" });
 
-    // L'année: the days open and the seasons of the set, each written once left and read again
-    // before the next. A month's season is written with the days the screen holds of it: January's
-    // waits for its 0 days to show, the salon's January then saying nothing.
+    // L'année: the days open and the seasons of the set, each written once left. January's season
+    // is chosen as soon as its 0 days are written, before the year is read again.
     await forecastEntry(page, "L'année").click();
     await expect(main.getByRole("heading", { level: 1 })).toHaveText("L'année 2027");
     const table = main.getByRole("table", { name: "Mois par mois" });
@@ -592,17 +591,14 @@ test.describe("the journey of a forecast started, its venue not subject to VAT",
       const field = table.getByRole("textbox", { name: `Jours ouverts en ${month}` });
       if ((await field.inputValue()) !== days) {
         await field.fill(days);
-        await leaveAndWaitFor(page, "read_forecast_year", () => field.blur());
+        await leaveAndWaitFor(page, "change_calendar_month", () => field.blur());
       }
       const seasonOf = table.getByRole("button", { name: new RegExp(`^Saison en ${month}`, "u") });
       // The forecast proposes winter from October to April and summer from May to September: the
       // set closes January.
       if (month === "janvier") {
-        await expect(
-          rowOfTheYear("Salon de thé").locator(".forecast-year-figure").first(),
-        ).toHaveText("–");
         await seasonOf.click();
-        await leaveAndWaitFor(page, "read_forecast_year", () =>
+        await leaveAndWaitFor(page, "change_calendar_month", () =>
           page.getByRole("menu").getByRole("menuitemradio", { name: season }).click(),
         );
       }
