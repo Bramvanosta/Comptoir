@@ -367,7 +367,7 @@ static KINDS: [Kind; 28] = [
         named_by: Some("number"),
     },
     // The forecast is said by its settings a person types, its calendar and its lists of months
-    // said by nothing (CPT-27.21).
+    // said by nothing (CPT-27.21), and by what the dossier says of the project (CPT-27.16).
     Kind {
         kind: FORECAST_OBJECT_KIND,
         said: JournalSaid::Forecast,
@@ -394,6 +394,11 @@ static KINDS: [Kind; 28] = [
             ),
             labelled("ownContribution", Shape::Amount, "Apport personnel"),
             labelled("purchasesVatRate", Shape::PercentAsTyped, "TVA des achats"),
+            labelled("presentation", Shape::Quoted, "Pr\u{E9}sentation"),
+            labelled("activity", Shape::Text, "Activit\u{E9}"),
+            labelled("place", Shape::Text, "Lieu"),
+            labelled("opening", Shape::Text, "Ouverture"),
+            labelled("status", Shape::Text, "Statut"),
         ],
         named_by: None,
     },

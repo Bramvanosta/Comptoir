@@ -23,9 +23,9 @@ use crate::{
     FinancingRepository, FixedChargesOfTheVenue, Forecast, ForecastAddition, ForecastDescription,
     ForecastId, ForecastReading, ForecastRepository, HoursOfTheMonths, Investment,
     InvestmentDescription, InvestmentId, InvestmentReading, InvestmentRepository, Month,
-    NamedAddition, OfTheMonths, ProductForTheForecast, ProductsForTheForecast, RecipeCost,
-    RecipeId, Sale, SaleAddition, SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay,
-    Scenario, ScenarioDescription, ScenarioId, ScenarioReading, ScenarioRepository,
+    NamedAddition, OfTheMonths, ProductForTheForecast, ProductsForTheForecast, ProjectOfTheDossier,
+    RecipeCost, RecipeId, Sale, SaleAddition, SaleDescription, SaleId, SaleReading, SaleRepository,
+    SaleWay, Scenario, ScenarioDescription, ScenarioId, ScenarioReading, ScenarioRepository,
     SeasonsOfTheMonths, StaffMember, StaffMemberDescription, StaffMemberId, StaffReading,
     StaffRepository, TargetHourlyRateOfTheVenue, VenueFixedCharge, VenueVat,
 };
@@ -56,6 +56,7 @@ pub fn a_forecast() -> ForecastBuilder {
         own_contribution: Amount::zero(),
         purchases_vat_rate: default_purchases_vat_rate(),
         vat_period: VatPeriod::Month,
+        project: ProjectOfTheDossier::default(),
     })
 }
 
@@ -115,6 +116,12 @@ impl ForecastBuilder {
     pub fn paying_the_vat(mut self, purchases_vat_rate: Ratio, period: VatPeriod) -> Self {
         self.0.purchases_vat_rate = purchases_vat_rate;
         self.0.vat_period = period;
+        self
+    }
+
+    /// With what the dossier says of the project.
+    pub fn presenting(mut self, project: ProjectOfTheDossier) -> Self {
+        self.0.project = project;
         self
     }
 

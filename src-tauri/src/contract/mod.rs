@@ -142,7 +142,7 @@ pub use forecast_charges::{
 };
 pub use forecast_export::{
     ForecastExportChoice, ForecastExported, ForecastPartKey, ForecastPartShown,
-    ForecastScenarioShown, ShownForecastExport,
+    ForecastProjectShown, ForecastScenarioShown, ShownForecastExport,
 };
 pub use forecast_figures::{
     AgainstTheAim, BreakEvenMark, BreakEvenShown, BusiestMonthShown, CashCallout, CashCalloutTone,

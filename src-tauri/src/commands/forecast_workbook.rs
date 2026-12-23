@@ -42,7 +42,7 @@ use super::forecast_figures::{
 use super::forecast_investments::{depreciation_said, loan_said};
 use crate::contract::{
     ErrorDto, ForecastExportChoice, ForecastExported, ForecastPartKey, ForecastPartShown,
-    ForecastScenarioShown, IncompleteCallout, ShownForecastExport,
+    ForecastProjectShown, ForecastScenarioShown, IncompleteCallout, ShownForecastExport,
 };
 use crate::export::{ExportDialogs, ExportSaid, THE_FORECAST_WORKBOOK};
 use crate::forecast::ForecastNeedsReading;
@@ -1921,6 +1921,25 @@ where
     Ok((bytes, file_name_of(&read.base, read.venue.as_deref())))
 }
 
+/// What the dossier says of the project, as kept, and what it writes of the activity and the
+/// opening without them: the sales of the forecast in their order, each name with its first letter
+/// in lower case, and its first month open.
+fn project_shown(read: &FiguresRead) -> ForecastProjectShown {
+    let project = read.forecast.project();
+    let sales: Vec<String> = (read.sales.iter())
+        .map(|sale| lower_first(sale.name().value()))
+        .collect();
+    ForecastProjectShown {
+        presentation: project.presentation.clone(),
+        activity: project.activity.clone(),
+        activity_by_default: sales.join(", "),
+        place: project.place.clone(),
+        opening: project.opening.clone(),
+        opening_by_default: read.forecast.first_month_open().map(month_said),
+        status: project.status.clone(),
+    }
+}
+
 /// The sheet "Exporter le prévisionnel": the parts checked but the full costs, the base and every
 /// scenario checked, and with a cost missing what it leaves out, with "Donner un prix".
 pub async fn read_forecast_export_inner<U, P, V, N, E>(
@@ -1983,6 +2002,7 @@ where
     });
     Ok(ShownForecastExport {
         incomplete,
+        project: project_shown(&read),
         parts,
         scenarios,
     })

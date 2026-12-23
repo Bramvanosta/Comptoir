@@ -42,12 +42,32 @@ pub struct ForecastScenarioShown {
     pub checked: bool,
 }
 
+/// What the dossier says of the project, as the tab "Dossier PDF" offers it under "Ta
+/// présentation" (`Previsionnel-export-pdf`): the presentation and the four facts as kept, none
+/// until written, and what the dossier writes for the activity and the opening without them, which
+/// their empty fields say: the sales of the forecast, `salon de thé, marché du samedi`, and its
+/// first month open, `février 2027`, none when every month is closed. The labels and the other
+/// placeholders are the interface's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ForecastProjectShown {
+    pub presentation: Option<String>,
+    pub activity: Option<String>,
+    pub activity_by_default: String,
+    pub place: Option<String>,
+    pub opening: Option<String>,
+    pub opening_by_default: Option<String>,
+    pub status: Option<String>,
+}
+
 /// What the sheet "Exporter le prévisionnel" offers: what a cost missing leaves out, the parts and
-/// the scenarios to check. Its title, its text and its buttons are the interface's.
+/// the scenarios to check, and what the dossier says of the project. Its title, its text and its
+/// buttons are the interface's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownForecastExport {
     pub incomplete: Option<IncompleteCallout>,
+    pub project: ForecastProjectShown,
     pub parts: Vec<ForecastPartShown>,
     pub scenarios: Vec<ForecastScenarioShown>,
 }

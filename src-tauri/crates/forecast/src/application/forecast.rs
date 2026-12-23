@@ -1,7 +1,9 @@
 //! The use cases of the forecast: started, read and changed, each write journaled as `forecast`
 //! with its fields `firstMonth`, `contributionRate`, `contributionBase`, `netPayAimedFor`,
 //! `hours`, `changeOfTheSecondYear`, `changeOfTheThirdYear`, its calendar, `daysOpen` and
-//! `seasons`, `ownContribution`, `purchasesVatRate` and `vatPeriod`, `month` or `quarter`.
+//! `seasons`, `ownContribution`, `purchasesVatRate` and `vatPeriod`, `month` or `quarter`, and
+//! what the dossier says of the project, `presentation`, `activity`, `place`, `opening` and
+//! `status`.
 
 use comptoir_journal::{
     Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
@@ -44,6 +46,11 @@ fn name_of(field: ForecastField) -> &'static str {
         ForecastField::OwnContribution => "ownContribution",
         ForecastField::PurchasesVatRate => "purchasesVatRate",
         ForecastField::VatPeriod => "vatPeriod",
+        ForecastField::Presentation => "presentation",
+        ForecastField::Activity => "activity",
+        ForecastField::Place => "place",
+        ForecastField::Opening => "opening",
+        ForecastField::Status => "status",
     }
 }
 
@@ -52,7 +59,8 @@ fn name_of(field: ForecastField) -> &'static str {
 /// the hours as the list of the twelve months in their exact wire form, or `null`, the days open as
 /// the list of the twelve months in their exact wire form, and the seasons as the list of the keys
 /// of the twelve months, `null` for a month without one; the own contribution in euros; the rate
-/// of VAT of the purchases in its exact wire form and the key of the period of the VAT.
+/// of VAT of the purchases in its exact wire form and the key of the period of the VAT; a text of
+/// the project as it is kept, `null` for none.
 fn value_of(forecast: &Forecast, field: ForecastField) -> Value {
     match field {
         ForecastField::FirstMonth => json!(forecast.first_month().to_string()),
@@ -85,6 +93,11 @@ fn value_of(forecast: &Forecast, field: ForecastField) -> Value {
         }
         ForecastField::PurchasesVatRate => journaled_ratio(Some(forecast.purchases_vat_rate())),
         ForecastField::VatPeriod => json!(forecast.vat_period().key()),
+        ForecastField::Presentation
+        | ForecastField::Activity
+        | ForecastField::Place
+        | ForecastField::Opening
+        | ForecastField::Status => json!(forecast.project().text_of(field)),
     }
 }
 

@@ -76,11 +76,19 @@ pub enum ForecastField {
     PurchasesVatRate,
     /// How often the VAT due is paid, at a venue subject to VAT.
     VatPeriod,
+    /// What the person writes of the project for the dossier, its page "Le projet".
+    Presentation,
+    /// The four facts of the project page "Le projet" sets beside the presentation (decisions.md,
+    /// "The choices of the tickets of M4", 23): its activity, its place, its opening and its status.
+    Activity,
+    Place,
+    Opening,
+    Status,
 }
 
 impl ForecastField {
     /// Every setting, in the order a change lists those that differ.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 17] = [
         Self::FirstMonth,
         Self::ContributionRate,
         Self::ContributionBase,
@@ -93,6 +101,11 @@ impl ForecastField {
         Self::OwnContribution,
         Self::PurchasesVatRate,
         Self::VatPeriod,
+        Self::Presentation,
+        Self::Activity,
+        Self::Place,
+        Self::Opening,
+        Self::Status,
     ];
 }
 
@@ -154,6 +167,57 @@ pub struct ForecastDescription {
     pub purchases_vat_rate: Ratio,
     /// Each month until the person chooses each quarter.
     pub vat_period: VatPeriod,
+    /// What the dossier says of the project, each none until the person writes it.
+    pub project: ProjectOfTheDossier,
+}
+
+/// What the dossier says of the project beside its figures, on its page "Le projet": the
+/// presentation the person writes, and four facts, each one short line (decisions.md, "The choices
+/// of the tickets of M4", 23). Each is kept without the spaces at either end, and is none when it
+/// holds nothing else.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProjectOfTheDossier {
+    pub presentation: Option<String>,
+    /// What the venue does: "salon de thé et pâtisserie", for example.
+    pub activity: Option<String>,
+    /// Where it is: "un local de 40 m² en centre-ville", for example.
+    pub place: Option<String>,
+    /// When it opens: "février 2027", for example, as the person writes it.
+    pub opening: Option<String>,
+    /// Its legal form and its regime: "entreprise individuelle, micro-entreprise", for example.
+    pub status: Option<String>,
+}
+
+impl ProjectOfTheDossier {
+    /// The project as it is kept: each text without the spaces at either end, none when blank.
+    fn kept(self) -> Self {
+        Self {
+            presentation: kept_text(self.presentation),
+            activity: kept_text(self.activity),
+            place: kept_text(self.place),
+            opening: kept_text(self.opening),
+            status: kept_text(self.status),
+        }
+    }
+
+    /// The text of a field of the project, none for a field that is not one of it.
+    pub fn text_of(&self, field: ForecastField) -> Option<&str> {
+        match field {
+            ForecastField::Presentation => self.presentation.as_deref(),
+            ForecastField::Activity => self.activity.as_deref(),
+            ForecastField::Place => self.place.as_deref(),
+            ForecastField::Opening => self.opening.as_deref(),
+            ForecastField::Status => self.status.as_deref(),
+            _ => None,
+        }
+    }
+}
+
+/// A text without the spaces at either end, none when it holds nothing else.
+fn kept_text(text: Option<String>) -> Option<String> {
+    let text = text?;
+    let trimmed = text.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
 /// What a person changes of the forecast: only the settings given change. A rate, a pay or hours
@@ -172,6 +236,12 @@ pub struct ForecastChange {
     pub own_contribution: Option<Amount>,
     pub purchases_vat_rate: Option<Ratio>,
     pub vat_period: Option<VatPeriod>,
+    /// A text given as none, or blank, is taken away.
+    pub presentation: Option<Option<String>>,
+    pub activity: Option<Option<String>>,
+    pub place: Option<Option<String>>,
+    pub opening: Option<Option<String>>,
+    pub status: Option<Option<String>>,
 }
 
 /// The forecast once changed, with the settings whose value differs.
@@ -187,8 +257,8 @@ pub struct ForecastChanging {
 /// of the first year, the change of the sales of years 2 and 3, each on the year before, and its
 /// calendar, the days open and the season of each month of the first year, each month by its place
 /// from the first month, and the person's own contribution; at a venue subject to VAT, the rate of
-/// VAT of the purchases of the recipes and how often the VAT due is paid. The tool decides no rate.
-/// Never changed: a change gives another forecast.
+/// VAT of the purchases of the recipes and how often the VAT due is paid; and what the dossier says
+/// of the project. The tool decides no rate. Never changed: a change gives another forecast.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Forecast {
     id: ForecastId,
@@ -204,6 +274,7 @@ pub struct Forecast {
     own_contribution: Amount,
     purchases_vat_rate: Ratio,
     vat_period: VatPeriod,
+    project: ProjectOfTheDossier,
 }
 
 impl Forecast {
@@ -227,13 +298,15 @@ impl Forecast {
             own_contribution: Amount::zero(),
             purchases_vat_rate: default_purchases_vat_rate(),
             vat_period: VatPeriod::Month,
+            project: ProjectOfTheDossier::default(),
         }
     }
 
     /// The forecast a description defines, or the refusal of its first setting that is not one, in
     /// the order of `ForecastField::ALL`. Each month's days open are those of its place from the
     /// first month, so a first month changed keeps them and is refused `invalid_days` when a month
-    /// would have more days open than it has days.
+    /// would have more days open than it has days. The texts of the project are kept without the
+    /// spaces at either end, none when blank.
     pub fn define(description: ForecastDescription) -> Result<Self, Refusal<ForecastOutcome>> {
         if let Some(rate) = &description.contribution_rate {
             check(is_a_rate(rate), ForecastOutcome::InvalidRate, RATE_MESSAGE)?;
@@ -294,6 +367,7 @@ impl Forecast {
             own_contribution: description.own_contribution,
             purchases_vat_rate: description.purchases_vat_rate,
             vat_period: description.vat_period,
+            project: description.project.kept(),
         })
     }
 
@@ -313,6 +387,7 @@ impl Forecast {
             own_contribution: self.own_contribution.clone(),
             purchases_vat_rate: self.purchases_vat_rate.clone(),
             vat_period: self.vat_period,
+            project: self.project.clone(),
         }
     }
 
@@ -379,6 +454,11 @@ impl Forecast {
         self.vat_period
     }
 
+    /// What the dossier says of the project: the presentation and the four facts.
+    pub fn project(&self) -> &ProjectOfTheDossier {
+        &self.project
+    }
+
     /// The days open of the first year, half days counted.
     pub fn days_open_in_the_year(&self) -> Ratio {
         (self.days_open.iter()).fold(Ratio::zero(), |total, days| total.plus(days))
@@ -430,6 +510,7 @@ impl Forecast {
         change: ForecastChange,
     ) -> Result<ForecastChanging, Refusal<ForecastOutcome>> {
         let before = self.description();
+        let project = before.project;
         let forecast = Self::define(ForecastDescription {
             id: self.id,
             first_month: change.first_month.unwrap_or(before.first_month),
@@ -450,6 +531,13 @@ impl Forecast {
                 .purchases_vat_rate
                 .unwrap_or(before.purchases_vat_rate),
             vat_period: change.vat_period.unwrap_or(before.vat_period),
+            project: ProjectOfTheDossier {
+                presentation: change.presentation.unwrap_or(project.presentation),
+                activity: change.activity.unwrap_or(project.activity),
+                place: change.place.unwrap_or(project.place),
+                opening: change.opening.unwrap_or(project.opening),
+                status: change.status.unwrap_or(project.status),
+            },
         })?;
         let changed_fields: Vec<ForecastField> = ForecastField::ALL
             .into_iter()
@@ -479,6 +567,11 @@ impl Forecast {
             ForecastField::OwnContribution => self.own_contribution == other.own_contribution,
             ForecastField::PurchasesVatRate => self.purchases_vat_rate == other.purchases_vat_rate,
             ForecastField::VatPeriod => self.vat_period == other.vat_period,
+            ForecastField::Presentation
+            | ForecastField::Activity
+            | ForecastField::Place
+            | ForecastField::Opening
+            | ForecastField::Status => self.project.text_of(field) == other.project.text_of(field),
         }
     }
 }

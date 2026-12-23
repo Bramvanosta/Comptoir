@@ -42,8 +42,27 @@ const SCENARIOS: ShownForecastExport["scenarios"] = [
   { id: "db000000-0000-4000-8000-000000000002", name: "Ambitieux", checked: true },
 ];
 
+/**
+ * What the dossier says of the project before anything is typed (CPT-27.16): no presentation and
+ * no fact, the activity and the opening the dossier writes without them.
+ */
+const PROJECT: ShownForecastExport["project"] = {
+  presentation: null,
+  activity: null,
+  activityByDefault: "salon de thé, marché du samedi, brunch du dimanche, goûters d'entreprise",
+  place: null,
+  opening: null,
+  openingByDefault: "février 2027",
+  status: null,
+};
+
 /** The sheet as it opens (`Previsionnel-export`). */
-export const EXPORT: ShownForecastExport = { incomplete: null, parts: PARTS, scenarios: SCENARIOS };
+export const EXPORT: ShownForecastExport = {
+  incomplete: null,
+  project: PROJECT,
+  parts: PARTS,
+  scenarios: SCENARIOS,
+};
 
 /** The sheet once "Commandes de fêtes" is added (`Previsionnel-export-incomplet`). */
 export const EXPORT_INCOMPLETE: ShownForecastExport = {
@@ -51,6 +70,10 @@ export const EXPORT_INCOMPLETE: ShownForecastExport = {
     title: "Un coût manque",
     text: "Le coût de « Commandes de fêtes » est compté sans ce qui manque. Le classeur le dit en note de la synthèse et de chaque chiffre qu'il touche.",
     missing: SUMMARY_INCOMPLETE.incomplete?.missing ?? [],
+  },
+  project: {
+    ...PROJECT,
+    activityByDefault: `${PROJECT.activityByDefault}, commandes de fêtes`,
   },
   parts: PARTS,
   scenarios: SCENARIOS,
