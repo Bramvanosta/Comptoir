@@ -3087,3 +3087,32 @@ Claude's calls of 2026-12-23, made while building CPT-27.30 where choice 20 of "
 - **Assumptions in two columns that do not fit.** No mockup draws it: while they fit, the first half on the left as before; otherwise they fill the left column, then the right, then those of the next page, in their order.
 - **The widths of the columns.** As the mockups' `ptab` counts them: 7.6 points a character of a figure, 7.8 a character of the longest word of the head, 22 of insets, the months or the years at the widest of theirs, the labels or a long text taking the rest. A column is never narrower than its longest figure and the longest word of its head measure; when the count leaves the labels less than their longest (200 points at most for a long text, which wraps), what it adds gives way in proportion, and when even the measure leaves them too little, the insets of the cells narrow, down to 3 points a side, the type keeping its size.
 - **The numbers of the pages.** Counted once every page is laid out: a page that goes on takes the next number with its title and "(suite)", and every page after it moves on; the cover's "Sommaire" names the parts without their numbers, as before.
+
+### Anthropic's Rust SDK in beta
+
+Claude's call of 2026-12-23, made while writing the tickets of IA; Bram can reverse it.
+
+- **`claude-api` stays on `reqwest`.** IA1 wrote its own client because Anthropic had no Rust SDK ("IA1, a recipe from a photo"); Anthropic's page SDKs, CLI, and libraries (https://platform.claude.com/docs/en/api/client-sdks, read on 2026-12-23) now lists one, "Rust (beta)". A beta may change under a release, and `claude-api` already holds what IA needs but a message about a text, which CPT-28.12 adds. The SDK is weighed again once it leaves beta, in a ticket of its own.
+
+### Bram's answers on the tickets of IA
+
+Decided by Bram on 2026-12-23, answering `docs/tickets/28-ai-in-the-application/questions-for-bram.md`: "Oui, tes recos", the recommendation of every question. The tickets of epic 28 are written on them.
+
+- **Q1.** The AI of the forecast lives in epic 28, CPT-28.22 to CPT-28.30, milestone IA.
+- **Q2, Q26.** The small model (Claude Haiku 5.5) for every text; the larger one, Claude Opus 5.5, for the label and the workbook, compared with Opus 5.6 in the live runs; each model one constant of one adapter.
+- **Q4.** No cost on a sheet: each says what leaves the Mac, the cost stays in Réglages, "Dépenses de lecture par IA".
+- **Q5.** A use is hidden while the AI is off, greyed with why when it cannot be used.
+- **Q6.** No cap until one is typed; once the spending of the station's month reaches it, every use is refused before anything is sent.
+- **Q7.** One source of the journal per use, in the words of CPT-28.10; a workbook's file name kept beside its source.
+- **Q8.** "Mettre en étapes" and "Réécrire les étapes" in the menu "…" of a recipe and the menu Recette.
+- **Q9.** A value proposed by "Relire" is on its button, never applied without a press.
+- **Q10.** A recipe from a PDF of at most four pages, read as a photo; "Depuis une photo ou un PDF" ⌥⌘N in the list, "Nouvelle recette depuis une photo ou un PDF" ⌥⌘N in the menu Fichier.
+- **Q11.** A sentence of three words or more leaves the Mac on ⏎ of the palette's line "Comprendre", a second ⏎ doing what was understood.
+- **Q12, Q13.** The palette writes a new price of an offer, a selling price on a channel and a component's quantity; it answers a filter of the recipes on a channel and a margin rate, a category, an incomplete cost and an article used.
+- **Q14, Q15.** "Demander" answers one question at a time; an answer citing a number, in figures or in words, the core did not send is refused.
+- **Q16, Q17.** Allergens written from a proposal of the AI are marked "Proposé par l'IA", with "à vérifier" where proposed, until a person saves them; printing a recipe that holds one warns and names it.
+- **Q18.** A label fills AL's fields alone; no brand, net weight or photo is kept.
+- **Q19, Q20, Q24, Q25.** A workbook is a `.xlsx`, an `.ods` or a CSV, a Numbers file refused with how to export it; its sheets are chosen before the reading, all by default; each value read keeps the seventh source "Classeur" with its sheet and cell, said wherever a source is and offered by no menu.
+- **Q21.** The review of the forecast leaves out a rise of the years without a note.
+- **Q22.** A workbook's point the forecast cannot hold keeps the workbook's figure in the note of its item.
+- **Q23.** ⌘Z undoes a write of the palette or a sheet of IA while its banner shows and no field has the focus.
