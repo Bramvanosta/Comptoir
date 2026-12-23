@@ -29,8 +29,9 @@ use comptoir_lib::recipes::Recipes;
 use comptoir_lib::venue::VenueSettings;
 use comptoir_sqlite::Database;
 use mcp_support::{
-    CLIENT_NAME, DELETION_TOOLS, RECIPES_TOOLS, actors_journaled, answered, called, client_on,
-    closed, entries_journaled, json_of, refusal_of, within, without_rounded,
+    CLIENT_NAME, DELETION_TOOLS, FORECAST_DELETION_TOOLS, RECIPES_TOOLS, actors_journaled,
+    answered, called, client_on, closed, entries_journaled, json_of, refusal_of, within,
+    without_rounded,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -761,7 +762,8 @@ async fn ac4_the_tools_of_recipes_have_a_title_and_their_hints_and_none_deletes(
     assert!(
         tools
             .iter()
-            .filter(|tool| !DELETION_TOOLS.contains(&tool.name.as_ref()))
+            .filter(|tool| !DELETION_TOOLS.contains(&tool.name.as_ref())
+                && !FORECAST_DELETION_TOOLS.contains(&tool.name.as_ref()))
             .all(|tool| !tool.name.contains("delete")
                 && !tool.name.contains("remove")
                 && !tool

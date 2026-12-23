@@ -118,7 +118,17 @@ describe("the commands of the requests to validate", () => {
     expectTypeOf<RequestOpens["kind"]>().toEqualTypeOf<RequestObjectOpened>();
     expectTypeOf<RequestOpens["id"]>().toEqualTypeOf<string | null>();
     expectTypeOf<RequestObjectOpened>().toEqualTypeOf<
-      "recipe" | "article" | "supplier" | "channels" | "appliances" | "venue"
+      | "recipe"
+      | "article"
+      | "supplier"
+      | "channels"
+      | "appliances"
+      | "venue"
+      | "forecastSales"
+      | "forecastCharges"
+      | "forecastInvestments"
+      | "forecastFinancing"
+      | "forecastScenarios"
     >();
     expectTypeOf<ShownJournalChange["request"]>().toEqualTypeOf<string | null>();
   });

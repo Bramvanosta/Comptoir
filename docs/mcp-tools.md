@@ -102,7 +102,7 @@ listed is named in a topic. A tool added is so added to its topic in the same ch
 
 ## Tools
 
-**112 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**144 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, the move of an offer and
 the merge of two articles in `src-tauri/src/shells/mcp/moves.rs`, the deletions and the removals
@@ -115,7 +115,9 @@ settings, its channels, the full cost and the margins) in
 `src-tauri/src/shells/mcp/supplier_report.rs`, those of the journal and the requests in
 `src-tauri/src/shells/mcp/activity.rs`, those of the invoices and the spending in
 `src-tauri/src/shells/mcp/invoices.rs`, the reading tools of the forecast in
-`src-tauri/src/shells/mcp/forecast.rs`, what they take and answer in
+`src-tauri/src/shells/mcp/forecast.rs`, its writing tools in
+`src-tauri/src/shells/mcp/forecast_writes.rs`, its deletions and its export in
+`src-tauri/src/shells/mcp/forecast_requests.rs`, what they take and answer in
 `src-tauri/src/shells/mcp/answers.rs`.
 
 - **Numbers.** An amount, a quantity, the loss of an ingredient, a rate in percent, a power in
@@ -183,7 +185,15 @@ settings, its channels, the full cost and the margins) in
   `pageSize`, from 1 to 50, fifty when left out, another size refused `invalid_input` on
   `pageSize`; `list_forecast_charges` answers its sections whole. Before the forecast is started,
   `read_forecast` answers what it needs as the screen does, and the others are refused
-  `no_forecast`. None writes; the writing tools are CPT-27.34's.
+  `no_forecast`. The twenty-two writing tools of the forecast (CPT-27.34), one per operation of
+  its screens that writes, each named after its command, call the same operation on the forecast
+  journaled as the assistant's: applied at once, undone from Activité, answered as the command
+  answers. What a field takes is its text, as the window sends it: an amount, a rate in percent,
+  a number, a month (`2027-07`) and the twelve months of the first year as twelve texts.
+  `take_last_year_spread`, "Reprendre" of Ventes, has its tool beside the twenty-one the ticket
+  names (decisions.md, "The forecast written by the assistant"). Its nine deletions and removals
+  are requests, through `deletion_asked`; `export_forecast` writes the workbook or the dossier in
+  Téléchargements, as the sheet "Exporter" writes them, and answers the path of the file.
 - **Ages.** Beside the date of each price a read answers stands `daysOld`, how many days before
   today at the venue it is, 0 for today or a day after: beside `priceDate` in a unit price, in a
   `currentPrice` beside its `date`, on each purchase price of `list_purchase_prices_of_offer` and
@@ -226,8 +236,9 @@ settings, its channels, the full cost and the margins) in
   (`request_line_inner`). `merge_articles` is the first such tool (CPT-15.14); the seventeen tools
   of the deletions and the removals follow (CPT-16.3), each through one path, `deletion_asked`,
   which asks `{"asks": "deletion", "objectKind", "objectId"}`, the kind as the journal names it
-  (`DELETABLE_KINDS`). `create_whole_recipe` and `add_supplier_prices` ask a write of many objects
-  as one request (CPT-16.12), each refused now on the path of its field.
+  (`DELETABLE_KINDS`), and the nine of the forecast (CPT-27.34). `create_whole_recipe` and
+  `add_supplier_prices` ask a write of many objects as one request (CPT-16.12), each refused now
+  on the path of its field.
 - **Deletions of the window.** A deletion asked on a screen is written at once, its banner
   undoing it from the journal (decisions.md, "A deletion written at once, undone from the
   journal"): a read of a tool never sees what a screen deleted, and sees it again once
@@ -359,6 +370,38 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `remove_kwh_price` | Ask to remove a price of the kWh | true | `ask_request_inner` of the removal of the value `id` of the price of the kWh, journal kind `kwh-price`. |
 | `stop_selling` | Ask to take a product off a channel | true | `ask_request_inner` of the deletion of the sale of `product` on `channelId`, read first outside any unit by `sale_to_stop_inner`, journal kind `sale`; refused `product_not_sold`. |
 | `remove_packaging` | Ask to remove a packaging of a product on a channel | true | `ask_request_inner` of the removal of the packaging `articleId` of `product` on `channelId`, read first outside any unit by `packaging_to_remove_inner`, journal kind `sale-packaging`; refused `product_not_sold`, `article_not_packing`. |
+| `start_forecast` | Start the forecast | false | `start_forecast_inner`: `firstMonth` (`2027-01`) if given, January after today at the venue otherwise; refused `forecast_already_started`. Answers the forecast as `read_forecast` reads it. |
+| `change_forecast` | Change the settings of the forecast | true | `change_forecast_inner`: the fields of `ForecastChangeGiven` given change, its settings, its first month, its VAT at a venue subject to it, its presentation and the facts of its project. |
+| `add_forecast_sale` | Add a sale to the forecast | false | `add_forecast_sale_inner`: `name`, `channelId`, `way` told apart by `kind` (`visitors_and_basket`, `by_market`, `gathering`, `amount_over_the_year`), `source`, `note`, `lastYear`. Answers the sales and its inspector. |
+| `change_forecast_sale` | Change a sale of the forecast | true | `change_forecast_sale_inner` of `id`: the fields of `change` given change. |
+| `switch_forecast_market` | Switch a market between its pieces and one amount | true | `switch_forecast_market_inner` of `id` `to` `product_by_product` or `one_amount`. |
+| `take_last_year_spread` | Spread an amount as last year | true | `take_last_year_spread_inner` of `id`. |
+| `change_calendar_month` | Change a month of the calendar | true | `change_calendar_month_inner` of `month`: `days`, `season`. Answers the calendar. |
+| `add_forecast_charge` | Add a charge to the forecast | false | `add_forecast_charge_inner`: `name`, `kind` told apart by `kind` (`each_month`, `each_year`, `share_of_sales`, `start`), `source`, `note`, `vatRate`. |
+| `change_forecast_charge` | Change a charge of the forecast | true | `change_forecast_charge_inner` of `id`: the fields of `change` given change. |
+| `add_charge_change` | Add a dated change to a charge | false | `add_charge_change_inner` to `chargeId`: `from` (`2029-01`) and `amount`. |
+| `add_staff_member` | Add a person to the staff | false | `add_staff_member_inner`: `name`, `description`, `hourlyCost`, `hours` (twelve), `source`, `note`. |
+| `change_staff_member` | Change a person of the staff | true | `change_staff_member_inner` of `id`: the fields of `change` given change. |
+| `add_investment` | Add an investment to the forecast | false | `add_investment_inner`: `name`, `category`, `low`, `kept`, `high`, `source`, `note`, `depreciationYears`, `vatRate`. |
+| `change_investment` | Change an investment of the forecast | true | `change_investment_inner` of `id`: the fields of `change` given change. |
+| `change_own_contribution` | Change the own contribution | true | `change_own_contribution_inner`: `amount`. Answers the financing. |
+| `add_loan` | Add a loan to the forecast | false | `add_loan_inner`: `name`, `amount`, `yearlyRate`, `months`, `deferral`, `source`, `note`. |
+| `change_loan` | Change a loan of the forecast | true | `change_loan_inner` of `id`: the fields of `change` given change; an aid refused `unknown_financing`. |
+| `add_aid` | Add an aid to the forecast | false | `add_aid_inner`: `name`, `amount`, `month`, `source`, `note`. |
+| `change_aid` | Change an aid of the forecast | true | `change_aid_inner` of `id`: the fields of `change` given change; a loan refused `unknown_financing`. |
+| `create_scenario` | Create a scenario | false | `create_scenario_inner`: `name`. |
+| `rename_scenario` | Rename a scenario | true | `rename_scenario_inner` of `id`: `name`. |
+| `add_scenario_change` | Add a change to a scenario | false | `add_scenario_change_inner` to `scenarioId`: `change` told apart by `of` (`every_sale`, `sale`, `charge`, `investment`, `loan`, `net_pay_aimed_for`). |
+| `delete_forecast_sale` | Ask to delete a sale of the forecast | true | `ask_request_inner` of the deletion of the sale `id`, journal kind `forecast-sale`. |
+| `delete_forecast_charge` | Ask to delete a charge of the forecast | true | `ask_request_inner` of the deletion of the charge `id` with its dated changes, journal kind `forecast-charge`. |
+| `remove_charge_change` | Ask to remove a dated change of a charge | true | `ask_request_inner` of the removal of the dated change `id`, kind `forecast-charge-change`, run through `remove_charge_change` of the charge that holds it; the request is named by its charge. |
+| `delete_staff_member` | Ask to delete a person of the staff | true | `ask_request_inner` of the deletion of the person `id`, journal kind `forecast-staff-member`. |
+| `delete_investment` | Ask to delete an investment of the forecast | true | `ask_request_inner` of the deletion of the investment `id`, journal kind `forecast-investment`. |
+| `delete_loan` | Ask to delete a loan of the forecast | true | `financing_of_the_kind_inner`, then `ask_request_inner` of the deletion of the loan `id`, journal kind `forecast-financing`; an aid refused `unknown_financing`. |
+| `delete_aid` | Ask to delete an aid of the forecast | true | As `delete_loan`, for an aid; a loan refused `unknown_financing`. |
+| `delete_scenario` | Ask to delete a scenario | true | `ask_request_inner` of the deletion of the scenario `id` with its changes, journal kind `forecast-scenario`. |
+| `remove_scenario_change` | Ask to remove a change of a scenario | true | `ask_request_inner` of the removal of the change `id`, kind `forecast-scenario-change`, run through `remove_scenario_change` of the scenario that holds it; the request is named by its scenario. |
+| `export_forecast` | Export the forecast | false | `export_forecast_workbook_inner` (`file` `workbook`, `parts`) or `export_forecast_dossier_inner` (`dossier`, `pages`), with `scenarios`, each left out as `read_forecast_export_inner` checks it, written in `$HOME/Downloads` under the name offered, never over a file there. Answers `ForecastExported`: `{"outcome": "written", "file"}` or `{"outcome": "failed", "reason"}`. |
 
 No tool deletes a category, which neither the core nor a screen offers. A recipe is duplicated, a
 step moved, a dated value corrected on its own day, a fixed charge and an appliance renamed since

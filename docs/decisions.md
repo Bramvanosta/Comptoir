@@ -2956,6 +2956,16 @@ Claude's calls of 2026-12-22, made while building CPT-27.17 where the decisions 
 - **The size of a page.** `list_forecast_sales`, `list_investments` and `list_scenarios` take `pageSize`, from 1 to 50, fifty when it is left out, with `after` and `next` as every list; `list_forecast_charges` answers its sections whole, as Charges shows them.
 - **The scenario.** Each tool whose command takes a scenario takes `scenario`, left out for the base, `null` refused as every field only left out; `read_scenario` takes it as `id`.
 
+### The forecast written by the assistant
+
+Claude's calls of 2026-12-23, made while building CPT-27.34 where the decisions and the ticket leave a detail open; Bram can reverse each.
+
+- **"Reprendre" has its tool.** `take_last_year_spread`, which gives an amount over the year the shares of last year on Ventes (CPT-27.11), has its tool beside the twenty-one the ticket names, since every operation of the screens is the connector's.
+- **A value as its field takes it.** The writing tools take each value as the text the window sends (`1200`, `13`, `2027-07`, twelve texts for the months of the first year) and answer as the command answers, so a value the rules refuse is refused with the kind and the field of the screen's.
+- **A change removed is asked by its own identifier.** `remove_charge_change` and `remove_scenario_change` take the identifier of the change alone, as `read_forecast_charge` and `read_scenario` give it, and ask its removal under a kind of its own (`forecast-charge-change`, `forecast-scenario-change`); the request is named by the charge or the scenario it belongs to, which it does not take with it. A loan and an aid, one kind of the journal, are each refused `unknown_financing` by the other's tool, as their commands refuse them.
+- **The export never replaces a file.** `export_forecast` writes in `Downloads` of the person's home, which the Finder shows as Téléchargements, under the name the sheet offers; a name taken gives "… (2).pdf", and a folder missing is made. Its sheets, its pages and its scenarios are those the sheet checks unless the assistant gives them; the base is always in it. It writes nothing in the journal.
+- **The screen a request on the forecast opens.** A request refused on an object of the forecast opens the screen of Prévisionnel that lists it ("Ouvrir les ventes", "Ouvrir les charges", "Ouvrir les investissements", "Ouvrir le financement", "Ouvrir les scénarios"), as one on Rentabilité opens Canaux.
+
 ### The Excel workbook
 
 Claude's calls of 2026-12-22, made while building CPT-27.15 where the decisions and the mockups leave a detail open; Bram can reverse each.

@@ -24,7 +24,7 @@ use comptoir_requests::REQUEST_OBJECT_KIND;
 
 /// Each kind a request deletes or removes an object of, by the word its `objectKind` holds, which
 /// is the kind itself (CPT-16.11).
-const DELETED_BY_A_REQUEST: [(&str, &str); 17] = [
+const DELETED_BY_A_REQUEST: [(&str, &str); 23] = [
     (ARTICLE_OBJECT_KIND, ARTICLE_OBJECT_KIND),
     (VARIANT_OBJECT_KIND, VARIANT_OBJECT_KIND),
     (OFFER_OBJECT_KIND, OFFER_OBJECT_KIND),
@@ -48,6 +48,14 @@ const DELETED_BY_A_REQUEST: [(&str, &str); 17] = [
     (SALE_PACKAGING_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND),
     (CHANNEL_OBJECT_KIND, CHANNEL_OBJECT_KIND),
     (APPLIANCE_OBJECT_KIND, APPLIANCE_OBJECT_KIND),
+    // The objects of the forecast an assistant asks to delete (CPT-27.34); a change removed from a
+    // charge or a scenario has no entry of its own, and its request is named by its owner.
+    (FORECAST_SALE_OBJECT_KIND, FORECAST_SALE_OBJECT_KIND),
+    (FORECAST_CHARGE_OBJECT_KIND, FORECAST_CHARGE_OBJECT_KIND),
+    (STAFF_MEMBER_OBJECT_KIND, STAFF_MEMBER_OBJECT_KIND),
+    (INVESTMENT_OBJECT_KIND, INVESTMENT_OBJECT_KIND),
+    (FINANCING_OBJECT_KIND, FINANCING_OBJECT_KIND),
+    (SCENARIO_OBJECT_KIND, SCENARIO_OBJECT_KIND),
 ];
 
 /// How each kind of object an entry tells is named, as it was at the entry. An object with a name

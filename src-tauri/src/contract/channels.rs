@@ -119,10 +119,12 @@ impl ProductsSold {
 }
 
 /// A product sold on a channel, by its kind and the identifier of its recipe or its article.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
 pub struct SoldProduct {
     pub kind: ProductKind,
+    #[schemars(with = "String", extend("format" = "uuid"))]
     pub id: Uuid,
 }
 

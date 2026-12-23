@@ -244,8 +244,9 @@ pub struct RequestOpens {
     pub id: Option<String>,
 }
 
-/// The pages the inspector of a request opens: a recipe, an article, a supplier, or the screens
-/// Canaux, Appareils and Établissement of Rentabilité.
+/// The pages the inspector of a request opens: a recipe, an article, a supplier, the screens
+/// Canaux, Appareils and Établissement of Rentabilité, or those of Prévisionnel that list the
+/// objects of the forecast.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum RequestObjectOpened {
@@ -255,6 +256,11 @@ pub enum RequestObjectOpened {
     Channels,
     Appliances,
     Venue,
+    ForecastSales,
+    ForecastCharges,
+    ForecastInvestments,
+    ForecastFinancing,
+    ForecastScenarios,
 }
 
 /// A section of the inspector of a request: its title (`Ce qui part avec elle`, `Les prix`,

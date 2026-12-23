@@ -20,7 +20,8 @@ Call `guide` with `topic` set to one of them:
 - `profitability`: the venue and its settings, fixed charges, appliances, channels, selling prices,
   the full cost and the margins.
 - `forecast`: the forecast over three years, its sales, charges, investments and financing, its
-  result, its cash plan and its scenarios, read as {product} computes them.
+  result, its cash plan and its scenarios, read as {product} computes them and written as the person
+  writes them on Prévisionnel.
 
 ## The order of what a full cost needs
 
@@ -48,9 +49,6 @@ or channel of the same name.
 No tool deletes a category: when the person needs it, say they make it in the application. A
 dated value typed wrong is corrected on its own day (`correct_target_hourly_rate`, for example); a
 value that changes from a new day is set from that day.
-
-The forecast is read, not written: a person starts it and changes it on Prévisionnel in the
-application, and exports its workbook and its dossier there.
 
 An invoice is read and recorded by a person in the application: the tools read the invoices
 recorded and the spending (`read_invoice`, `read_spending`), but none sends a file to be read nor

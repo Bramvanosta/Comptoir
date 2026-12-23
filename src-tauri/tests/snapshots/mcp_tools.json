@@ -24,6 +24,100 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Add an aid to the forecast"
+      },
+      "description": "Adds an aid: its name, its amount in euros, the month it is paid in (`2027-04`), its source and its note. Answers the financing as `read_financing` gives it without `exact`. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/$defs/AssumptionSourceKey"
+          }
+        },
+        "required": [
+          "name",
+          "amount",
+          "month",
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "add_aid",
+      "title": "Add an aid to the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add a dated change to a charge"
+      },
+      "description": "Adds to a charge of each month (`chargeId`) a new amount a month from a month of the three years (`from`, such as `2029-01`), as \"Ajouter une évolution\" does on Charges. Answers the charges listed again and its inspector. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The amount a month from then, in euros, as a decimal text such as `1300`.",
+            "type": "string"
+          },
+          "chargeId": {
+            "description": "The identifier of the charge of each month, as `list_forecast_charges` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "from": {
+            "description": "The month the new amount counts from, such as `2029-01`, within the three years.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chargeId",
+          "from",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "name": "add_charge_change",
+      "title": "Add a dated change to a charge"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Add a component to a recipe"
       },
       "description": "Adds a component after those of a recipe: an ingredient (`articleId`, an article that is no packaging) or a nested recipe (`nestedRecipeId`, which may not contain the recipe), its quantity whose value is a decimal text, a note, and for an ingredient the percentage lost in its preparation, the offer of its article it is pinned on and costed at alone (`offerId`, absent for the preferred offer) or the variant of its article it asks for, costed at the preferred offer of that variant (`variantId`, absent for any variant), not both. Answers the component. Kept in the change journal with your name.",
@@ -159,6 +253,679 @@
       },
       "name": "add_fixed_charge_amount",
       "title": "Add an amount to a fixed charge"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add a charge to the forecast"
+      },
+      "description": "Adds a charge to the forecast: its name, its kind (`kind`, told apart by `kind`: `each_month`, its low, kept and high amounts a month; `each_year`, its amounts, its month from 1 and whether it is a tax; `share_of_sales`, its rate in percent and the sales it is taken on, `every` or those `named`; `start`, its amount and whether it is a charge of the first year), its source, its note and its rate of VAT in percent, 20 when `null`. Answers the charges listed again and its inspector, as `read_forecast_charge` gives it. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          },
+          "ChargeKindGiven": {
+            "description": "What a charge holds by its kind, as typed, told apart by its kind.",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "description": "A charge of each month as typed: its low, kept and high amounts. Its dated changes are given apart.",
+                "properties": {
+                  "high": {
+                    "type": "string"
+                  },
+                  "kept": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "each_month",
+                    "type": "string"
+                  },
+                  "low": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "low",
+                  "kept",
+                  "high"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A charge of each year as typed: its amounts, its month from 1, January, and whether it is a tax.",
+                "properties": {
+                  "high": {
+                    "type": "string"
+                  },
+                  "isATax": {
+                    "type": "boolean"
+                  },
+                  "kept": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "each_year",
+                    "type": "string"
+                  },
+                  "low": {
+                    "type": "string"
+                  },
+                  "month": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "low",
+                  "kept",
+                  "high",
+                  "month",
+                  "isATax"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A share of sales as typed: its rate in percent and the sales it is taken on.",
+                "properties": {
+                  "kind": {
+                    "const": "share_of_sales",
+                    "type": "string"
+                  },
+                  "rate": {
+                    "type": "string"
+                  },
+                  "sales": {
+                    "$ref": "#/$defs/SharedSalesGiven"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "rate",
+                  "sales"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A charge of the start as typed: its amount, and whether it is a charge of the first year.",
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  },
+                  "isACharge": {
+                    "type": "boolean"
+                  },
+                  "kind": {
+                    "const": "start",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "amount",
+                  "isACharge"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "SharedSalesGiven": {
+            "description": "The sales a share of sales is taken on, as chosen: every sale, those added later too, or the sales named.",
+            "oneOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "every",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "named",
+                    "type": "string"
+                  },
+                  "sales": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "sales"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/ChargeKindGiven"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/$defs/AssumptionSourceKey"
+          },
+          "vatRate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "add_forecast_charge",
+      "title": "Add a charge to the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add a sale to the forecast"
+      },
+      "description": "Adds a sale to the forecast after the others: its name, unique among the sales, its channel (`channelId`, as `list_channels` gives it), its way (`way`, told apart by `kind`: `visitors_and_basket`, visitors a day in winter and in summer and the products of the basket with their quantity a visitor; `by_market`, the pieces of each product a market or one amount a market with its cost rate, the placement and the markets of each month; `gathering`, the price a person, the people in winter and in summer, the formula, a recipe, the dates of each month, the hours a date and a helper; `amount_over_the_year`, the amount, its share of each month in percent and the hours for 100 euros), its source (`measured`, `contract`, `quote`, `survey`, `estimated`, `to_estimate`), its note and what it sold last year. The values of the months are twelve texts from the first month. Answers the sales listed again and its inspector, as `read_forecast_sale` gives it without `exact`. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          },
+          "HelperGiven": {
+            "additionalProperties": false,
+            "description": "The helper of a gathering as typed.",
+            "properties": {
+              "costPerDate": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "costPerDate"
+            ],
+            "type": "object"
+          },
+          "MarketAmountGiven": {
+            "additionalProperties": false,
+            "description": "One amount a market as typed, with its cost rate in percent, `null` to keep the exact rate the sale has, its field showing it only to the unit.",
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "costRate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "amount"
+            ],
+            "type": "object"
+          },
+          "ProductKind": {
+            "description": "What a product is: a recipe, or an article resold as it is.",
+            "enum": [
+              "recipe",
+              "article"
+            ],
+            "type": "string"
+          },
+          "ProductLineGiven": {
+            "additionalProperties": false,
+            "description": "A product of a basket as typed: the line it was, absent for a new one, the product and its quantity a visitor (`1`, `0,5`).",
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "product": {
+                "$ref": "#/$defs/SoldProduct"
+              },
+              "quantity": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "product",
+              "quantity"
+            ],
+            "type": "object"
+          },
+          "SaleWayGiven": {
+            "description": "How a sale is forecast, as typed, told apart by its way.",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "description": "A sale by visitors and a basket as typed.",
+                "properties": {
+                  "basket": {
+                    "items": {
+                      "$ref": "#/$defs/ProductLineGiven"
+                    },
+                    "type": "array"
+                  },
+                  "kind": {
+                    "const": "visitors_and_basket",
+                    "type": "string"
+                  },
+                  "visitorsInSummer": {
+                    "type": "string"
+                  },
+                  "visitorsInWinter": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "visitorsInWinter",
+                  "visitorsInSummer",
+                  "basket"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A sale by market as typed: its pieces product by product, its one amount a market, `null` while it is forecast product by product, its placement and the markets of each month of the first year.",
+                "properties": {
+                  "kind": {
+                    "const": "by_market",
+                    "type": "string"
+                  },
+                  "markets": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "oneAmount": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/MarketAmountGiven"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pieces": {
+                    "items": {
+                      "$ref": "#/$defs/ProductLineGiven"
+                    },
+                    "type": "array"
+                  },
+                  "placement": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "pieces",
+                  "placement",
+                  "markets"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A gathering as typed.",
+                "properties": {
+                  "dates": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "formulaId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "helper": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/HelperGiven"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hoursPerDate": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "gathering",
+                    "type": "string"
+                  },
+                  "peopleInSummer": {
+                    "type": "string"
+                  },
+                  "peopleInWinter": {
+                    "type": "string"
+                  },
+                  "pricePerPerson": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "pricePerPerson",
+                  "peopleInWinter",
+                  "peopleInSummer",
+                  "formulaId",
+                  "dates",
+                  "hoursPerDate"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "An amount over the year as typed: its shares of each month in percent, last year's shares when given.",
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  },
+                  "hoursPer100Euros": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "amount_over_the_year",
+                    "type": "string"
+                  },
+                  "lastYearShares": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "shares": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "amount",
+                  "shares",
+                  "hoursPer100Euros"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "SoldProduct": {
+            "additionalProperties": false,
+            "description": "A product sold on a channel, by its kind and the identifier of its recipe or its article.",
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProductKind"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lastYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/$defs/AssumptionSourceKey"
+          },
+          "way": {
+            "$ref": "#/$defs/SaleWayGiven"
+          }
+        },
+        "required": [
+          "name",
+          "channelId",
+          "way",
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "add_forecast_sale",
+      "title": "Add a sale to the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add an investment to the forecast"
+      },
+      "description": "Adds an investment: its name, its category, its low, kept and high amounts in euros, its source, its note, the years it is depreciated over (`null` for none) and its rate of VAT in percent, 20 when `null`. Answers the investments listed again and its inspector, as `read_investment` gives it without `exact`. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "depreciationYears": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "high": {
+            "type": "string"
+          },
+          "kept": {
+            "type": "string"
+          },
+          "low": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/$defs/AssumptionSourceKey"
+          },
+          "vatRate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "low",
+          "kept",
+          "high",
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "add_investment",
+      "title": "Add an investment to the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add a loan to the forecast"
+      },
+      "description": "Adds a loan: its name, its amount in euros, its yearly rate in percent (`4`, `0` for none), its duration and its deferral in months (no interest during a deferral), its source and its note. Answers the financing and the loan, as `read_loan` gives it without `exact`. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "deferral": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "months": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/$defs/AssumptionSourceKey"
+          },
+          "yearlyRate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "amount",
+          "yearlyRate",
+          "months",
+          "deferral",
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "add_loan",
+      "title": "Add a loan to the forecast"
     },
     {
       "annotations": {
@@ -396,6 +1163,421 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Add a change to a scenario"
+      },
+      "description": "Adds to a scenario (`scenarioId`) what it changes of the base (`change`, told apart by `of`): `every_sale`, a percentage of every sale (`80` for 80 %); `sale`, one value of one sale (`saleId`, and `value` told apart by `of`: `visitors_in_winter`, `visitors_in_summer`, `people_in_winter`, `people_in_summer` with a `number`, `basket_line` or `market_pieces` with the `lineId` of the line and a `number`, `markets` or `dates` with the twelve `months`, `amount` with an `amount`); `charge`, `investment` or `loan`, the amount kept of the object of `id`; `net_pay_aimed_for`, the pay aimed for. A value a change sets applies first, a percentage of every sale on top of it. Answers the scenario as `read_scenario` gives it without `exact`. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "SaleValueGiven": {
+            "description": "The value of one sale a change sets, told apart by what it is.",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "description": "A number of a sale as typed: visitors a day, participants.",
+                "properties": {
+                  "number": {
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "visitors_in_winter",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "number"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A number of a sale as typed: visitors a day, participants.",
+                "properties": {
+                  "number": {
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "visitors_in_summer",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "number"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "The quantity of a line of a basket or the pieces of a product at a market, as typed, with the identifier of its line.",
+                "properties": {
+                  "lineId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "basket_line",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "lineId",
+                  "number"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "The quantity of a line of a basket or the pieces of a product at a market, as typed, with the identifier of its line.",
+                "properties": {
+                  "lineId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "market_pieces",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "lineId",
+                  "number"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "The twelve months of a sale as typed, from the first month: its markets or its dates.",
+                "properties": {
+                  "months": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "of": {
+                    "const": "markets",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "months"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A number of a sale as typed: visitors a day, participants.",
+                "properties": {
+                  "number": {
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "people_in_winter",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "number"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A number of a sale as typed: visitors a day, participants.",
+                "properties": {
+                  "number": {
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "people_in_summer",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "number"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "The twelve months of a sale as typed, from the first month: its markets or its dates.",
+                "properties": {
+                  "months": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "of": {
+                    "const": "dates",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "months"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "An amount as typed.",
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "amount",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "amount"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "ScenarioChangeGiven": {
+            "description": "What a change of a scenario sets, as typed, told apart by what it is about.",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "description": "A percentage of every sale as typed (`80 %`).",
+                "properties": {
+                  "of": {
+                    "const": "every_sale",
+                    "type": "string"
+                  },
+                  "percentage": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "percentage"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A change of one sale: the sale, and the value it sets.",
+                "properties": {
+                  "of": {
+                    "const": "sale",
+                    "type": "string"
+                  },
+                  "saleId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "value": {
+                    "$ref": "#/$defs/SaleValueGiven"
+                  }
+                },
+                "required": [
+                  "of",
+                  "saleId",
+                  "value"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "The amount kept of a charge or of an investment, or the amount of a loan, a change sets, as typed, with the identifier of what it changes.",
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "charge",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "id",
+                  "amount"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "The amount kept of a charge or of an investment, or the amount of a loan, a change sets, as typed, with the identifier of what it changes.",
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "investment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "id",
+                  "amount"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "The amount kept of a charge or of an investment, or the amount of a loan, a change sets, as typed, with the identifier of what it changes.",
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "loan",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "id",
+                  "amount"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "An amount as typed.",
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  },
+                  "of": {
+                    "const": "net_pay_aimed_for",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "of",
+                  "amount"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "$ref": "#/$defs/ScenarioChangeGiven"
+          },
+          "scenarioId": {
+            "description": "The identifier of the scenario, as `list_scenarios` gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scenarioId",
+          "change"
+        ],
+        "type": "object"
+      },
+      "name": "add_scenario_change",
+      "title": "Add a change to a scenario"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add a person to the staff"
+      },
+      "description": "Adds a person of the staff paid by the hour: their name, their description, their hourly cost with its contributions in euros, their hours of each month (twelve texts from the first month), their source and their note. Answers the charges listed again and the person, as `read_staff_member` gives them without `exact`. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hourlyCost": {
+            "type": "string"
+          },
+          "hours": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/$defs/AssumptionSourceKey"
+          }
+        },
+        "required": [
+          "name",
+          "hourlyCost",
+          "hours",
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "add_staff_member",
+      "title": "Add a person to the staff"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Add a step to a recipe"
       },
       "description": "Adds a step after those of a recipe: its text and, if any, its working time, its appliance with its time in the appliance, and its resting time, each in whole minutes. The appliance is given by its name or by the identifier of an appliance of the venue (`applianceId`), never both; a name that matches no appliance stays on the step as a name without an appliance. Answers the step, its appliance by its name. Kept in the change journal with your name.",
@@ -584,6 +1766,76 @@
       },
       "name": "add_variant",
       "title": "Add a variant to an article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change an aid of the forecast"
+      },
+      "description": "Changes the fields given in `change` of an aid (`id`, as `read_financing` gives it), the others kept: its name, its amount, its month, its source and its note (`null` takes it away). A loan is refused `unknown_financing`: `change_loan` changes it. Answers the financing. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AidChangeGiven": {
+            "additionalProperties": false,
+            "description": "What changes an aid: only the fields given change; a note given as `null` is taken away.",
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "month": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/AssumptionSourceKey"
+              }
+            },
+            "type": "object"
+          },
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "$ref": "#/$defs/AidChangeGiven"
+          },
+          "id": {
+            "description": "The identifier of the aid, as a reading tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "change"
+        ],
+        "type": "object"
+      },
+      "name": "change_aid",
+      "title": "Change an aid of the forecast"
     },
     {
       "annotations": {
@@ -883,6 +2135,58 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Change a month of the calendar"
+      },
+      "description": "Changes the days open (`days`, half days counted, `0` to close it) and the season (`winter`, `summer`, `null` for a month closed) of one month of the first year (`month`, such as `2027-08`). Answers the calendar as `read_calendar` gives it. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "SeasonKey": {
+            "description": "A season of the calendar of the forecast.",
+            "enum": [
+              "winter",
+              "summer"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "Its days open, half days counted, as a decimal text such as `21` or `20,5`; `0` closes it.",
+            "type": "string"
+          },
+          "month": {
+            "description": "The month, as `read_calendar` gives it, such as `2027-08`.",
+            "type": "string"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SeasonKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its season, `winter` or `summer`, which sets how many visitors and people a sale counts; `null` for a month closed."
+          }
+        },
+        "required": [
+          "month",
+          "days"
+        ],
+        "type": "object"
+      },
+      "name": "change_calendar_month",
+      "title": "Change a month of the calendar"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change a category of recipes"
       },
       "description": "Changes the fields given of a category of recipes: its name, unique whatever the case of its letters, its colour, its icon. Its recipes stay in it, and its place in the order is changed by `move_category`. Answers the category. Kept in the change journal with your name.",
@@ -1080,6 +2384,816 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Change the settings of the forecast"
+      },
+      "description": "Changes the settings given of the forecast, the others kept: its first month (`2027-01`), the contribution rate in percent and its base (`turnover` or `result`), the net pay aimed for a month, the person's hours of each month (twelve texts from the first month), the change of the sales of years 2 and 3 in percent (`-5`, `8`), the own contribution, at a venue subject to VAT the rate of VAT of the purchases and how often it is paid (`month` or `quarter`), and the presentation and the four facts of the project the dossier writes (`activity`, `place`, `opening`, `status`), an empty text taking one away. A rate, the pay or the hours given `null` are taken away. Answers the forecast as `read_forecast` gives it. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "ContributionBaseKey": {
+            "description": "What the contributions are worked out on.",
+            "enum": [
+              "turnover",
+              "result"
+            ],
+            "type": "string"
+          },
+          "VatPeriodKey": {
+            "description": "How often the VAT due is paid.",
+            "enum": [
+              "month",
+              "quarter"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "type": "string"
+          },
+          "changeOfTheSecondYear": {
+            "type": "string"
+          },
+          "changeOfTheThirdYear": {
+            "type": "string"
+          },
+          "contributionBase": {
+            "$ref": "#/$defs/ContributionBaseKey"
+          },
+          "contributionRate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firstMonth": {
+            "type": "string"
+          },
+          "hours": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "netPayAimedFor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opening": {
+            "type": "string"
+          },
+          "ownContribution": {
+            "type": "string"
+          },
+          "place": {
+            "type": "string"
+          },
+          "presentation": {
+            "type": "string"
+          },
+          "purchasesVatRate": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "vatPeriod": {
+            "$ref": "#/$defs/VatPeriodKey"
+          }
+        },
+        "type": "object"
+      },
+      "name": "change_forecast",
+      "title": "Change the settings of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a charge of the forecast"
+      },
+      "description": "Changes the fields given in `change` of a charge of the forecast (`id`), the others kept: its name, its kind given whole as `add_forecast_charge` takes it (a charge of each month keeps its dated changes), its source, its note (`null` takes it away) and its rate of VAT. Answers the charges listed again and its inspector. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          },
+          "ChargeKindGiven": {
+            "description": "What a charge holds by its kind, as typed, told apart by its kind.",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "description": "A charge of each month as typed: its low, kept and high amounts. Its dated changes are given apart.",
+                "properties": {
+                  "high": {
+                    "type": "string"
+                  },
+                  "kept": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "each_month",
+                    "type": "string"
+                  },
+                  "low": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "low",
+                  "kept",
+                  "high"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A charge of each year as typed: its amounts, its month from 1, January, and whether it is a tax.",
+                "properties": {
+                  "high": {
+                    "type": "string"
+                  },
+                  "isATax": {
+                    "type": "boolean"
+                  },
+                  "kept": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "each_year",
+                    "type": "string"
+                  },
+                  "low": {
+                    "type": "string"
+                  },
+                  "month": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "low",
+                  "kept",
+                  "high",
+                  "month",
+                  "isATax"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A share of sales as typed: its rate in percent and the sales it is taken on.",
+                "properties": {
+                  "kind": {
+                    "const": "share_of_sales",
+                    "type": "string"
+                  },
+                  "rate": {
+                    "type": "string"
+                  },
+                  "sales": {
+                    "$ref": "#/$defs/SharedSalesGiven"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "rate",
+                  "sales"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A charge of the start as typed: its amount, and whether it is a charge of the first year.",
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  },
+                  "isACharge": {
+                    "type": "boolean"
+                  },
+                  "kind": {
+                    "const": "start",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "amount",
+                  "isACharge"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "ForecastChargeChange": {
+            "additionalProperties": false,
+            "description": "What changes a charge: only the fields given change; a note given as `null` is taken away. A charge of each month given its kind again keeps its dated changes.",
+            "properties": {
+              "kind": {
+                "$ref": "#/$defs/ChargeKindGiven"
+              },
+              "name": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/AssumptionSourceKey"
+              },
+              "vatRate": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "SharedSalesGiven": {
+            "description": "The sales a share of sales is taken on, as chosen: every sale, those added later too, or the sales named.",
+            "oneOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "every",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "named",
+                    "type": "string"
+                  },
+                  "sales": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "sales"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "$ref": "#/$defs/ForecastChargeChange"
+          },
+          "id": {
+            "description": "The identifier of the charge, as a reading tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "change"
+        ],
+        "type": "object"
+      },
+      "name": "change_forecast_charge",
+      "title": "Change a charge of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a sale of the forecast"
+      },
+      "description": "Changes the fields given in `change` of a sale of the forecast (`id`), the others kept: its name, its channel, its way given whole, as `add_forecast_sale` takes it, its source, its note and what it sold last year, `null` taking the note or last year away. A line of a basket or the pieces of a product keep their `id` when it is given again. Answers the sales listed again and its inspector. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          },
+          "ForecastSaleChange": {
+            "additionalProperties": false,
+            "description": "What changes a sale: only the fields given change; a note or last year given as `null` is taken away.",
+            "properties": {
+              "channelId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "lastYear": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/AssumptionSourceKey"
+              },
+              "way": {
+                "$ref": "#/$defs/SaleWayGiven"
+              }
+            },
+            "type": "object"
+          },
+          "HelperGiven": {
+            "additionalProperties": false,
+            "description": "The helper of a gathering as typed.",
+            "properties": {
+              "costPerDate": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "costPerDate"
+            ],
+            "type": "object"
+          },
+          "MarketAmountGiven": {
+            "additionalProperties": false,
+            "description": "One amount a market as typed, with its cost rate in percent, `null` to keep the exact rate the sale has, its field showing it only to the unit.",
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "costRate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "amount"
+            ],
+            "type": "object"
+          },
+          "ProductKind": {
+            "description": "What a product is: a recipe, or an article resold as it is.",
+            "enum": [
+              "recipe",
+              "article"
+            ],
+            "type": "string"
+          },
+          "ProductLineGiven": {
+            "additionalProperties": false,
+            "description": "A product of a basket as typed: the line it was, absent for a new one, the product and its quantity a visitor (`1`, `0,5`).",
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "product": {
+                "$ref": "#/$defs/SoldProduct"
+              },
+              "quantity": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "product",
+              "quantity"
+            ],
+            "type": "object"
+          },
+          "SaleWayGiven": {
+            "description": "How a sale is forecast, as typed, told apart by its way.",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "description": "A sale by visitors and a basket as typed.",
+                "properties": {
+                  "basket": {
+                    "items": {
+                      "$ref": "#/$defs/ProductLineGiven"
+                    },
+                    "type": "array"
+                  },
+                  "kind": {
+                    "const": "visitors_and_basket",
+                    "type": "string"
+                  },
+                  "visitorsInSummer": {
+                    "type": "string"
+                  },
+                  "visitorsInWinter": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "visitorsInWinter",
+                  "visitorsInSummer",
+                  "basket"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A sale by market as typed: its pieces product by product, its one amount a market, `null` while it is forecast product by product, its placement and the markets of each month of the first year.",
+                "properties": {
+                  "kind": {
+                    "const": "by_market",
+                    "type": "string"
+                  },
+                  "markets": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "oneAmount": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/MarketAmountGiven"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pieces": {
+                    "items": {
+                      "$ref": "#/$defs/ProductLineGiven"
+                    },
+                    "type": "array"
+                  },
+                  "placement": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "pieces",
+                  "placement",
+                  "markets"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A gathering as typed.",
+                "properties": {
+                  "dates": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "formulaId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "helper": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/HelperGiven"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hoursPerDate": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "gathering",
+                    "type": "string"
+                  },
+                  "peopleInSummer": {
+                    "type": "string"
+                  },
+                  "peopleInWinter": {
+                    "type": "string"
+                  },
+                  "pricePerPerson": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "pricePerPerson",
+                  "peopleInWinter",
+                  "peopleInSummer",
+                  "formulaId",
+                  "dates",
+                  "hoursPerDate"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "An amount over the year as typed: its shares of each month in percent, last year's shares when given.",
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  },
+                  "hoursPer100Euros": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "amount_over_the_year",
+                    "type": "string"
+                  },
+                  "lastYearShares": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "shares": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "amount",
+                  "shares",
+                  "hoursPer100Euros"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "SoldProduct": {
+            "additionalProperties": false,
+            "description": "A product sold on a channel, by its kind and the identifier of its recipe or its article.",
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProductKind"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "$ref": "#/$defs/ForecastSaleChange"
+          },
+          "id": {
+            "description": "The identifier of the sale, as a reading tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "change"
+        ],
+        "type": "object"
+      },
+      "name": "change_forecast_sale",
+      "title": "Change a sale of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change an investment of the forecast"
+      },
+      "description": "Changes the fields given in `change` of an investment (`id`), the others kept: its name, its category, its amounts, its source, its note (`null` takes it away), its years of depreciation (`null` for none) and its rate of VAT. Answers the investments listed again and its inspector. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          },
+          "InvestmentChangeGiven": {
+            "additionalProperties": false,
+            "description": "What changes an investment: only the fields given change; a note given as `null` is taken away, and a depreciation given as `null` makes the investment not depreciated.",
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "depreciationYears": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "high": {
+                "type": "string"
+              },
+              "kept": {
+                "type": "string"
+              },
+              "low": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/AssumptionSourceKey"
+              },
+              "vatRate": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "$ref": "#/$defs/InvestmentChangeGiven"
+          },
+          "id": {
+            "description": "The identifier of the investment, as a reading tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "change"
+        ],
+        "type": "object"
+      },
+      "name": "change_investment",
+      "title": "Change an investment of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a loan of the forecast"
+      },
+      "description": "Changes the fields given in `change` of a loan (`id`, as `read_financing` gives it), the others kept: its name, its amount, its yearly rate, its months, its deferral in months, its source and its note (`null` takes it away). An aid is refused `unknown_financing`: `change_aid` changes it. Answers the financing and the loan. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          },
+          "LoanChangeGiven": {
+            "additionalProperties": false,
+            "description": "What changes a loan: only the fields given change; a note given as `null` is taken away.",
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "deferral": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "months": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/AssumptionSourceKey"
+              },
+              "yearlyRate": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "$ref": "#/$defs/LoanChangeGiven"
+          },
+          "id": {
+            "description": "The identifier of the loan, as a reading tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "change"
+        ],
+        "type": "object"
+      },
+      "name": "change_loan",
+      "title": "Change a loan of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change an offer"
       },
       "description": "Changes the fields given of an offer: the size of its pack, its value a decimal text above zero, the name of its pack, its brand, range, label, link to the page of the product and note (null or empty removes a name or a detail). Answers the offer. Kept in the change journal with your name.",
@@ -1176,6 +3290,32 @@
       },
       "name": "change_offer",
       "title": "Change an offer"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change the own contribution"
+      },
+      "description": "Changes what the person puts in at the start (`amount`, in euros). Answers the financing as `read_financing` gives it without `exact`. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "What the person puts in at the start, in euros, as a decimal text such as `8000`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "type": "object"
+      },
+      "name": "change_own_contribution",
+      "title": "Change the own contribution"
     },
     {
       "annotations": {
@@ -1464,6 +3604,85 @@
       },
       "name": "change_selling_price",
       "title": "Change the selling price on a channel"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a person of the staff"
+      },
+      "description": "Changes the fields given in `change` of a person of the staff (`id`), the others kept: their name, their description and their note (`null` takes either away), their hourly cost, their hours of each month given whole, and their source. Answers the charges listed again and the person. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "AssumptionSourceKey": {
+            "description": "Where an assumption of the forecast comes from.",
+            "enum": [
+              "measured",
+              "contract",
+              "quote",
+              "survey",
+              "estimated",
+              "to_estimate"
+            ],
+            "type": "string"
+          },
+          "StaffMemberChangeGiven": {
+            "additionalProperties": false,
+            "description": "What changes a person of the staff: only the fields given change; a description or a note given as `null` is taken away.",
+            "properties": {
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hourlyCost": {
+                "type": "string"
+              },
+              "hours": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "name": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/AssumptionSourceKey"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "$ref": "#/$defs/StaffMemberChangeGiven"
+          },
+          "id": {
+            "description": "The identifier of the person of the staff, as a reading tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "change"
+        ],
+        "type": "object"
+      },
+      "name": "change_staff_member",
+      "title": "Change a person of the staff"
     },
     {
       "annotations": {
@@ -2329,6 +4548,32 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Create a scenario"
+      },
+      "description": "Creates a scenario of the forecast (`name`, unique among the scenarios), a copy of the base that changes nothing yet: `add_scenario_change` gives it what it changes. Answers the scenario as `read_scenario` gives it without `exact`. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Its name, such as `Prudent`, unique among the scenarios.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_scenario",
+      "title": "Create a scenario"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Create a supplier"
       },
       "description": "Creates a supplier, its name unique whatever the case of its letters, with a note if any. Answers the supplier. Kept in the change journal with your name.",
@@ -2655,6 +4900,33 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to delete an aid of the forecast"
+      },
+      "description": "Asks a person to delete an aid of the forecast (`id`, as `read_financing` gives it); a loan is refused `unknown_financing`, `delete_loan` asks it. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_aid",
+      "title": "Ask to delete an aid of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Ask to delete an appliance"
       },
       "description": "Asks a person to delete an appliance (`id`, as `read_appliances` gives it). An appliance a step uses is refused (`appliance_in_use`), naming the recipes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
@@ -2763,6 +5035,114 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to delete a charge of the forecast"
+      },
+      "description": "Asks a person to delete a charge of the forecast (`id`, as `list_forecast_charges` gives it), with its dated changes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_forecast_charge",
+      "title": "Ask to delete a charge of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a sale of the forecast"
+      },
+      "description": "Asks a person to delete a sale of the forecast (`id`, as `list_forecast_sales` gives it); a scenario that changes one of its values keeps the change, which no longer counts. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_forecast_sale",
+      "title": "Ask to delete a sale of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete an investment of the forecast"
+      },
+      "description": "Asks a person to delete an investment of the forecast (`id`, as `list_investments` gives it). Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_investment",
+      "title": "Ask to delete an investment of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a loan of the forecast"
+      },
+      "description": "Asks a person to delete a loan of the forecast (`id`, as `read_financing` gives it); an aid is refused `unknown_financing`, `delete_aid` asks it. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_loan",
+      "title": "Ask to delete a loan of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Ask to delete an offer"
       },
       "description": "Asks a person to delete an offer (`id`, as `read_article` gives it), with its purchase prices. The preferred offer of an article or a variant that has other offers is refused (`offer_is_preferred`), and an offer a recipe is pinned on (`offer_in_use`), naming the recipes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
@@ -2810,6 +5190,60 @@
       },
       "name": "delete_recipe",
       "title": "Ask to delete a recipe"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a scenario"
+      },
+      "description": "Asks a person to delete a scenario of the forecast (`id`, as `list_scenarios` gives it), with its changes; the base stays as it is. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_scenario",
+      "title": "Ask to delete a scenario"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a person of the staff"
+      },
+      "description": "Asks a person to delete a person of the staff of the forecast (`id`, as `list_forecast_charges` gives it). Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_staff_member",
+      "title": "Ask to delete a person of the staff"
     },
     {
       "annotations": {
@@ -2891,6 +5325,93 @@
       },
       "name": "duplicate_recipe",
       "title": "Duplicate a recipe"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Export the forecast"
+      },
+      "description": "Writes the Excel workbook (`file` `workbook`) or the PDF dossier (`dossier`) of the forecast in the folder Téléchargements of the person, as the sheet \"Exporter\" of Prévisionnel writes it: its sheets (`parts`) or its pages (`pages`) and the scenarios beside the base (`scenarios`), each left out as the sheet checks it. The file is named as the sheet offers it (`Dossier prévisionnel 2027, Pâtisserie exemple.pdf`), or followed by ` (2)` when that name is taken: a file there is never replaced. Writes nothing in the data and nothing in the journal. Answers `{\"outcome\": \"written\", \"file\"}`, the path of the file, which the person opens, or `{\"outcome\": \"failed\", \"reason\"}`, a sentence for the person; the dossier gives no presentation of its own: what `change_forecast` kept, or the sentence the dossier writes without one.",
+      "inputSchema": {
+        "$defs": {
+          "ExportedFile": {
+            "description": "Which file of the forecast is written.",
+            "enum": [
+              "workbook",
+              "dossier"
+            ],
+            "type": "string"
+          },
+          "ForecastPageKey": {
+            "description": "A page of the dossier, or the pages that go together under one check: the sales one by one and month by month, the assumptions of the sales and those of the calendar and the charges, the cash plan of the first year, the curve of its account and the years after it.",
+            "enum": [
+              "cover",
+              "project",
+              "sales",
+              "assumptions",
+              "charges",
+              "income_statement",
+              "cash_plan",
+              "financing",
+              "scenarios"
+            ],
+            "type": "string"
+          },
+          "ForecastPartKey": {
+            "description": "A part of the forecast, a sheet of the workbook (the cash plan its three sheets).",
+            "enum": [
+              "summary",
+              "assumptions",
+              "income_statement",
+              "cash_plan",
+              "financing_plan",
+              "break_even",
+              "investments",
+              "loans",
+              "full_costs"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "$ref": "#/$defs/ExportedFile",
+            "description": "`workbook`, the Excel workbook, or `dossier`, the PDF dossier."
+          },
+          "pages": {
+            "description": "The pages of the dossier, in any order; left out, those the sheet checks: every one. Refused for the workbook.",
+            "items": {
+              "$ref": "#/$defs/ForecastPageKey"
+            },
+            "type": "array"
+          },
+          "parts": {
+            "description": "The sheets of the workbook, in any order; left out, those the sheet \"Exporter\" checks: every one but `full_costs`. Refused for the dossier.",
+            "items": {
+              "$ref": "#/$defs/ForecastPartKey"
+            },
+            "type": "array"
+          },
+          "scenarios": {
+            "description": "The scenarios set beside the base, by the identifiers `list_scenarios` gives; left out, every scenario, as the sheet checks them; `[]` for the base alone.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "name": "export_forecast",
+      "title": "Export the forecast"
     },
     {
       "annotations": {
@@ -4554,6 +7075,33 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to remove a dated change of a charge"
+      },
+      "description": "Asks a person to remove a dated change of a charge of each month (`id`, the identifier of the change as `read_forecast_charge` gives it); the charge keeps its other amounts. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_charge_change",
+      "title": "Ask to remove a dated change of a charge"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Ask to remove a component of a recipe"
       },
       "description": "Asks a person to remove a component from its recipe (`id`, as `read_recipe` gives it). Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
@@ -4756,6 +7304,33 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to remove a change of a scenario"
+      },
+      "description": "Asks a person to remove a change of a scenario (`id`, the identifier of the change as `read_scenario` gives it); the scenario keeps its other changes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_scenario_change",
+      "title": "Ask to remove a change of a scenario"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Ask to remove a step of a recipe"
       },
       "description": "Asks a person to remove a step from its recipe (`id`, as `read_recipe` gives it); the steps after it move up. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
@@ -4867,6 +7442,38 @@
       },
       "name": "rename_fixed_charge",
       "title": "Rename a fixed charge"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Rename a scenario"
+      },
+      "description": "Renames a scenario (`id`) to `name`, unique among the scenarios. Answers the scenario as `read_scenario` gives it without `exact`. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier of the scenario, as `list_scenarios` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its new name, unique among the scenarios.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "rename_scenario",
+      "title": "Rename a scenario"
     },
     {
       "annotations": {
@@ -5065,6 +7672,29 @@
     },
     {
       "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Start the forecast"
+      },
+      "description": "Starts the forecast of the venue from its first month (`firstMonth`, such as `2027-01`), January after today at the venue when it is left out, with the days of each month proposed Monday to Friday and the fixed charges of the venue proposed as its charges. A station keeps one forecast: refused `forecast_already_started` once it is. Answers the forecast as `read_forecast` gives it. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "firstMonth": {
+            "description": "The first month of the forecast, such as `2027-01`; left out, January after today at the venue.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "start_forecast",
+      "title": "Start the forecast"
+    },
+    {
+      "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false,
@@ -5123,6 +7753,75 @@
       },
       "name": "stop_selling",
       "title": "Ask to take a product off a channel"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Switch a market between its pieces and one amount"
+      },
+      "description": "Switches a sale by market (`id`) to its pieces one product at a time (`product_by_product`) or to one amount a market (`one_amount`), as Ventes does: one amount takes the turnover and the cost rate of its pieces, its pieces come back as they were. Answers the sales listed again and its inspector. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$defs": {
+          "MarketForecastKey": {
+            "description": "How a market is forecast once switched: product by product, or as one amount.",
+            "enum": [
+              "product_by_product",
+              "one_amount"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier of the sale by market, as `list_forecast_sales` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/$defs/MarketForecastKey",
+            "description": "`product_by_product`, its pieces one product at a time, or `one_amount`, one amount a market."
+          }
+        },
+        "required": [
+          "id",
+          "to"
+        ],
+        "type": "object"
+      },
+      "name": "switch_forecast_market",
+      "title": "Switch a market between its pieces and one amount"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Spread an amount as last year"
+      },
+      "description": "Gives a sale of an amount over the year (`id`) the shares of each month of last year, which it keeps, as \"Reprendre\" does on Ventes; refused when it keeps none. Answers the sales listed again and its inspector. Applied at once and kept in the change journal with your name: the person sees it on Prévisionnel and undoes it from Activité. Each value is the text its field takes, as the topic `forecast` of the guide says; a value the rules refuse writes nothing and is refused with its kind and its field.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "take_last_year_spread",
+      "title": "Spread an amount as last year"
     }
   ]
 }

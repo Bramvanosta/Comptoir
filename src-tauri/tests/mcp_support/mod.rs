@@ -148,6 +148,47 @@ pub const FORECAST_READING_TOOLS: [&str; 18] = [
     "read_sensitivity",
 ];
 
+/// The deletions and the removals of the forecast, each asked as a request and named in the topic
+/// `forecast` (CPT-27.34).
+pub const FORECAST_DELETION_TOOLS: [&str; 9] = [
+    "delete_forecast_sale",
+    "delete_forecast_charge",
+    "remove_charge_change",
+    "delete_staff_member",
+    "delete_investment",
+    "delete_loan",
+    "delete_aid",
+    "delete_scenario",
+    "remove_scenario_change",
+];
+
+/// The writing tools of the forecast, each with whether it changes an existing object
+/// (`destructiveHint`), each named in the topic `forecast` (CPT-27.34).
+pub const FORECAST_WRITING_TOOLS: [(&str, bool); 22] = [
+    ("start_forecast", false),
+    ("change_forecast", true),
+    ("add_forecast_sale", false),
+    ("change_forecast_sale", true),
+    ("switch_forecast_market", true),
+    ("take_last_year_spread", true),
+    ("change_calendar_month", true),
+    ("add_forecast_charge", false),
+    ("change_forecast_charge", true),
+    ("add_charge_change", false),
+    ("add_staff_member", false),
+    ("change_staff_member", true),
+    ("add_investment", false),
+    ("change_investment", true),
+    ("change_own_contribution", true),
+    ("add_loan", false),
+    ("change_loan", true),
+    ("add_aid", false),
+    ("change_aid", true),
+    ("create_scenario", false),
+    ("rename_scenario", true),
+    ("add_scenario_change", false),
+];
+
 /// How long a server or a binary may take to answer, to see a migration or to stop, far above
 /// what it takes.
 pub const AT_MOST: Duration = Duration::from_secs(30);

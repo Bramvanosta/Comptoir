@@ -4,6 +4,16 @@
 //! acceptance's that keeps it with the request accepted; never a write of its own. A refusal of an
 //! operation is the typed error its command answers, written as that command writes it.
 
+use comptoir_forecast::{
+    CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, ChargeChangeId, ChargeRepository as _,
+    ChargeRequest, ChargeWritePorts, FINANCING_OBJECT_KIND, FinancingRequest,
+    INVESTMENT_OBJECT_KIND, InvestmentRequest, InvestmentWritePorts, RemoveChargeChangeRequest,
+    RemoveScenarioChangeRequest, SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND,
+    SCENARIO_OBJECT_KIND, STAFF_MEMBER_OBJECT_KIND, SaleRequest, SaleWritePorts, ScenarioChangeId,
+    ScenarioRepository as _, ScenarioRequest, ScenarioWritePorts, StaffMemberRequest,
+    delete_charge, delete_financing, delete_investment, delete_sale, delete_scenario,
+    delete_staff_member, remove_charge_change, remove_scenario_change,
+};
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
 use comptoir_kernel::Refusal;
 use comptoir_profitability::{
@@ -73,7 +83,7 @@ pub type SqlitePurchasingPorts<'a> = PurchasingPorts<
 
 /// The kinds of objects a request deletes or removes, as the journal names them: every deletion
 /// and removal of Purchasing, Recipes and Profitability (CPT-16.3).
-pub const DELETABLE_KINDS: [&str; 17] = [
+pub const DELETABLE_KINDS: [&str; 25] = [
     ARTICLE_OBJECT_KIND,
     VARIANT_OBJECT_KIND,
     OFFER_OBJECT_KIND,
@@ -91,7 +101,35 @@ pub const DELETABLE_KINDS: [&str; 17] = [
     SALE_PACKAGING_OBJECT_KIND,
     CHANNEL_OBJECT_KIND,
     APPLIANCE_OBJECT_KIND,
+    FORECAST_SALE_OBJECT_KIND,
+    FORECAST_CHARGE_OBJECT_KIND,
+    FORECAST_CHARGE_CHANGE_KIND,
+    STAFF_MEMBER_OBJECT_KIND,
+    INVESTMENT_OBJECT_KIND,
+    FINANCING_OBJECT_KIND,
+    SCENARIO_OBJECT_KIND,
+    FORECAST_SCENARIO_CHANGE_KIND,
 ];
+
+/// The word a request keeps for the removal of a dated change of a charge of the forecast
+/// (CPT-27.34): a change has no entry of its own in the journal, its charge's tells it, so the
+/// request names it by its own identifier under a kind of its own and is named by its charge.
+pub const FORECAST_CHARGE_CHANGE_KIND: &str = "forecast-charge-change";
+
+/// The word a request keeps for the removal of a change of a scenario of the forecast
+/// (CPT-27.34), named by its scenario as a dated change of a charge is by its charge.
+pub const FORECAST_SCENARIO_CHANGE_KIND: &str = "forecast-scenario-change";
+
+/// The kind of the object a change removed belongs to, which the removal changes and does not take
+/// with it: a charge for a dated change, a scenario for a change of a scenario; none for any other
+/// deletion.
+pub fn owner_of_a_change(kind: &str) -> Option<&'static str> {
+    match kind {
+        FORECAST_CHARGE_CHANGE_KIND => Some(FORECAST_CHARGE_OBJECT_KIND),
+        FORECAST_SCENARIO_CHANGE_KIND => Some(SCENARIO_OBJECT_KIND),
+        _ => None,
+    }
+}
 
 /// The write unit a use case runs in when a request runs it: the unit of the request itself,
 /// whose stores and entries it lends, so that the operation and the request are one write. What
@@ -494,6 +532,111 @@ impl OperationsOfTheRequests<'_> {
                     delete_appliance(ports, request).await,
                     appliance_not_deleted,
                 )?
+            }
+            FORECAST_SALE_OBJECT_KIND => {
+                let unit = WithinTheUnit::of(stores, entries);
+                let request = SaleRequest {
+                    id: id.into(),
+                    actor,
+                };
+                let done = stored(delete_sale(SaleWritePorts { writes: &unit }, request).await)?;
+                written(super::forecast::sale_written(done, "", "basket"))
+            }
+            FORECAST_CHARGE_OBJECT_KIND => {
+                let unit = WithinTheUnit::of(stores, entries);
+                let request = ChargeRequest {
+                    id: id.into(),
+                    actor,
+                };
+                let done =
+                    stored(delete_charge(ChargeWritePorts { writes: &unit }, request).await)?;
+                written(super::forecast_charges::charge_written(done, ""))
+            }
+            FORECAST_CHARGE_CHANGE_KIND => {
+                let change = ChargeChangeId::from(id);
+                let charges = stores.find_charges_for_change().await?;
+                let Some(charge) = charges
+                    .iter()
+                    .find(|charge| charge.changes().iter().any(|dated| dated.id == change))
+                else {
+                    return Ok(Err(unknown_field("id", "change of a charge", id)));
+                };
+                let request = RemoveChargeChangeRequest {
+                    charge: charge.id(),
+                    change,
+                    actor,
+                };
+                let unit = WithinTheUnit::of(stores, entries);
+                let done = stored(
+                    remove_charge_change(ChargeWritePorts { writes: &unit }, request).await,
+                )?;
+                written(super::forecast_charges::charge_written(done, ""))
+            }
+            STAFF_MEMBER_OBJECT_KIND => {
+                let unit = WithinTheUnit::of(stores, entries);
+                let request = StaffMemberRequest {
+                    id: id.into(),
+                    actor,
+                };
+                let done =
+                    stored(delete_staff_member(ChargeWritePorts { writes: &unit }, request).await)?;
+                written(super::forecast_charges::staff_written(done, ""))
+            }
+            INVESTMENT_OBJECT_KIND => {
+                let unit = WithinTheUnit::of(stores, entries);
+                let request = InvestmentRequest {
+                    id: id.into(),
+                    actor,
+                };
+                let done = stored(
+                    delete_investment(InvestmentWritePorts { writes: &unit }, request).await,
+                )?;
+                written(super::forecast_investments::investment_written(
+                    done, "", "",
+                ))
+            }
+            FINANCING_OBJECT_KIND => {
+                let unit = WithinTheUnit::of(stores, entries);
+                let request = FinancingRequest {
+                    id: id.into(),
+                    actor,
+                };
+                let done = stored(
+                    delete_financing(InvestmentWritePorts { writes: &unit }, request).await,
+                )?;
+                written(super::forecast_investments::financing_written(done, ""))
+            }
+            SCENARIO_OBJECT_KIND => {
+                let unit = WithinTheUnit::of(stores, entries);
+                let request = ScenarioRequest {
+                    id: id.into(),
+                    actor,
+                };
+                let done =
+                    stored(delete_scenario(ScenarioWritePorts { writes: &unit }, request).await)?;
+                written(super::forecast_scenarios::scenario_done(done, "", ""))
+            }
+            FORECAST_SCENARIO_CHANGE_KIND => {
+                let change = ScenarioChangeId::from(id);
+                let scenarios = stores.find_scenarios_for_change().await?;
+                let Some(scenario) = scenarios.iter().find(|scenario| {
+                    scenario
+                        .changes()
+                        .iter()
+                        .any(|changed| changed.id == change)
+                }) else {
+                    return Ok(Err(unknown_field("id", "change of a scenario", id)));
+                };
+                let request = RemoveScenarioChangeRequest {
+                    scenario: scenario.id(),
+                    change,
+                    actor,
+                };
+                let unit = WithinTheUnit::of(stores, entries);
+                let done = stored(
+                    remove_scenario_change(ScenarioWritePorts { writes: &unit }, request).await,
+                )?;
+                written(super::forecast_scenarios::scenario_done(done, "", ""))
             }
             other => Err(ErrorDto::invalid_input(
                 "objectKind",

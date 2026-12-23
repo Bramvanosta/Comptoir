@@ -10,7 +10,8 @@ mod support;
 mod undo_support;
 
 use comptoir_example_data::{
-    article_id, category_id, channel_id, fixed_charge_id, offer_id, recipe_id, supplier_id,
+    article_id, category_id, channel_id, fixed_charge_id, forecast_id, offer_id, recipe_id,
+    supplier_id,
 };
 use comptoir_lib::commands::{
     ArticleMergeAsked, accept_request_inner, add_component_inner, add_offer_inner,
@@ -1705,4 +1706,81 @@ async fn a_request_decided_keeps_the_icon_of_its_object_while_it_is_there() {
     let merged = json_of(read(&set, &merge).await);
     assert_eq!(merged["title"], "Beurre doux");
     assert_eq!(merged["icon"], Value::Null);
+}
+
+const SCENARIOS_OF_THE_ID: &str = "SELECT count(*) FROM forecast_scenario WHERE id = ?";
+const SCENARIO_CHANGES_OF_THE_ID: &str =
+    "SELECT count(*) FROM forecast_scenario_change WHERE id = ?";
+
+/// CPT-27.34 AC3: the deletion of "Ambitieux" and the removal of the second change of "Prudent",
+/// asked by the assistant, wait on top of Activité, each named by its scenario, and change nothing;
+/// the deletion refused leaves "Ambitieux" as it was and opens Scénarios, the removal accepted
+/// takes the change away and leaves "Prudent" with its other change.
+#[tokio::test]
+async fn cpt_27_34_ac3_a_scenario_deleted_or_a_change_removed_waits_until_it_is_decided() {
+    let set = UndoOnSqlite::new().await;
+    let ambitieux = forecast_id::scenario(2).to_string();
+    let change = forecast_id::scenario_change(2).to_string();
+    let other = forecast_id::scenario_change(1).to_string();
+
+    let deletion = asked(&set, deletion_of("forecast-scenario", &ambitieux))
+        .await
+        .expect("asked");
+    let removal = asked(&set, deletion_of("forecast-scenario-change", &change))
+        .await
+        .expect("asked");
+    let unknown = asked(
+        &set,
+        deletion_of("forecast-scenario-change", &Uuid::nil().to_string()),
+    )
+    .await;
+
+    let shown = json_of(listed(&set, json!({})).await);
+    let said: Vec<(String, String, String)> = (shown["requests"].as_array().expect("the requests"))
+        .iter()
+        .map(|line| {
+            let text = |field: &str| line[field].as_str().expect("a text").to_string();
+            (text("verbShown"), text("objectShown"), text("detailShown"))
+        })
+        .collect();
+    assert_eq!(said.len(), 2, "{shown}");
+    assert_eq!(
+        (said[0].0.as_str(), said[0].1.as_str()),
+        ("demande de supprimer le sc\u{E9}nario", "Ambitieux")
+    );
+    assert_eq!(
+        (said[1].0.as_str(), said[1].1.as_str()),
+        ("demande de retirer un changement de", "Prudent")
+    );
+    // A change removed takes nothing with it: its scenario stays.
+    assert!(said[1].2.starts_with("Demand\u{E9}"), "{}", said[1].2);
+    assert!(
+        matches!(unknown, Err(ErrorDto::InvalidInput { ref data, .. }) if data.field == "id"),
+        "{unknown:?}"
+    );
+    assert_eq!(number(&set, SCENARIOS_OF_THE_ID, &ambitieux).await, 1);
+    assert_eq!(number(&set, SCENARIO_CHANGES_OF_THE_ID, &change).await, 1);
+
+    assert_eq!(json_of(read(&set, &removal).await)["title"], "Prudent");
+
+    refused(&set, &deletion).await.expect("refused");
+    accepted(&set, &removal).await.expect("accepted");
+
+    // A request refused opens the screen of what it would have deleted.
+    let inspected = json_of(read(&set, &deletion).await);
+    assert_eq!(
+        (
+            inspected["opens"]["kind"].clone(),
+            inspected["opens"]["label"].clone()
+        ),
+        (
+            json!("forecastScenarios"),
+            json!("Ouvrir les sc\u{E9}narios")
+        ),
+        "{inspected}"
+    );
+
+    assert_eq!(number(&set, SCENARIOS_OF_THE_ID, &ambitieux).await, 1);
+    assert_eq!(number(&set, SCENARIO_CHANGES_OF_THE_ID, &change).await, 0);
+    assert_eq!(number(&set, SCENARIO_CHANGES_OF_THE_ID, &other).await, 1);
 }

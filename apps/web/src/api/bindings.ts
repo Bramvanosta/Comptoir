@@ -4534,10 +4534,11 @@ export type RequestNotDecided = {
 };
 
 /**
- *  The pages the inspector of a request opens: a recipe, an article, a supplier, or the screens
- *  Canaux, Appareils and Établissement of Rentabilité.
+ *  The pages the inspector of a request opens: a recipe, an article, a supplier, the screens
+ *  Canaux, Appareils and Établissement of Rentabilité, or those of Prévisionnel that list the
+ *  objects of the forecast.
  */
-export type RequestObjectOpened = "recipe" | "article" | "supplier" | "channels" | "appliances" | "venue";
+export type RequestObjectOpened = "recipe" | "article" | "supplier" | "channels" | "appliances" | "venue" | "forecastSales" | "forecastCharges" | "forecastInvestments" | "forecastFinancing" | "forecastScenarios";
 
 /**
  *  What the inspector of a request refused opens: its words (`Ouvrir la recette`, `Ouvrir les

@@ -865,7 +865,7 @@ fn charge_refused(refusal: &Refusal<ChargeOutcome>, typed_name: &str) -> ErrorDt
 }
 
 /// What a write of a charge did, or its refusal as the typed error.
-fn charge_written<T, E: Display>(
+pub(super) fn charge_written<T, E: Display>(
     done: Result<Result<T, Refusal<ChargeOutcome>>, WriteFailure<E>>,
     typed_name: &str,
 ) -> Result<T, ErrorDto> {
@@ -1181,7 +1181,7 @@ fn staff_refused(refusal: &Refusal<StaffOutcome>, typed_name: &str) -> ErrorDto 
     }
 }
 
-fn staff_written<T, E: Display>(
+pub(super) fn staff_written<T, E: Display>(
     done: Result<Result<T, Refusal<StaffOutcome>>, WriteFailure<E>>,
     typed_name: &str,
 ) -> Result<T, ErrorDto> {

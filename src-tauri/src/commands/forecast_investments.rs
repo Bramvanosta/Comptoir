@@ -347,7 +347,7 @@ fn investment_refused(
 }
 
 /// What a write of an investment did, or its refusal as the typed error.
-fn investment_written<T, E: Display>(
+pub(super) fn investment_written<T, E: Display>(
     done: Result<Result<T, Refusal<InvestmentOutcome>>, WriteFailure<E>>,
     typed_name: &str,
     typed_category: &str,
@@ -988,7 +988,7 @@ fn financing_refused(refusal: &Refusal<FinancingOutcome>, typed_name: &str) -> E
 }
 
 /// What a write of a loan or an aid did, or its refusal as the typed error.
-fn financing_written<T, E: Display>(
+pub(super) fn financing_written<T, E: Display>(
     done: Result<Result<T, Refusal<FinancingOutcome>>, WriteFailure<E>>,
     typed_name: &str,
 ) -> Result<T, ErrorDto> {
@@ -1010,6 +1010,23 @@ where
     (financing.into_iter())
         .find(|one| one.id() == id && one.kind().key() == kind)
         .ok_or_else(unknown_financing)
+}
+
+/// Refuses `unknown_financing` unless the forecast holds a loan, or an aid, of the identifier, as
+/// the deletion of a loan or of an aid refuses the other: what the assistant checks before it asks
+/// to delete one (CPT-27.34).
+pub async fn financing_of_the_kind_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    id: Uuid,
+    kind: FinancingKindKey,
+) -> Result<(), ErrorDto>
+where
+    U: FinancingReading<Error = E>,
+    E: Display,
+{
+    financing_of_the_kind(ports, id.into(), kind)
+        .await
+        .map(|_| ())
 }
 
 /// Adds a loan as typed, and answers the financing read again with its inspector.
