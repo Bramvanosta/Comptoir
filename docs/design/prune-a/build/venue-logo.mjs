@@ -22,7 +22,7 @@ const logo = (size, { icon, letter, colour }) => T("span", { role: "img", "aria-
 const square = (colour) => T("span", { style: { width: 22, height: 22, flex: "none", borderRadius: 6, background: colourOf(colour) } });
 
 // The row: what the logo is for, then the logo, its colour and "Changer…".
-const logoRow = (mark, { said, pressed } = {}) => srow("Logo et couleur", said || "Sur la couverture et chaque page du dossier PDF.",
+const logoRow = (mark, { said, pressed } = {}) => srow("Logo et couleur", said || "En tête du dossier PDF : sa couverture, un filet sur chaque page et ses graphiques",
   T("span", { style: { display: "inline-flex", alignItems: "center", gap: 8 } }, logo(28, mark), square(mark.colour)),
   T("span", pressed ? { style: { borderRadius: 6, boxShadow: "inset 0 0 0 100px rgba(44, 26, 46, 0.08)" } } : {}, B("Changer…", { size: "small" })));
 
