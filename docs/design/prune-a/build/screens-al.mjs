@@ -61,7 +61,7 @@ const LABEL_W = 236;
 const labelTabBar = () => toolbar([X("Segmented", { items: ["Fiche technique", "Édition", "Étiquette"], selected: 2, label: "Vue" }), X("ToolbarSeparator"), B("Imprimer…", { icon: "printer" }), X("IconButton", { icon: "ellipsis", label: "Plus", variant: "default" })]);
 // the tab keeps every detail, laid out as the other screens of a recipe: what it contains and its values in the content,
 // the label as it prints and what is missing in the inspector
-const onLabelTab = (over) => screen({ nav: "rec", item: "tar", over, toolbar: labelTabBar(),
+export const onLabelTab = (over) => screen({ nav: "rec", item: "tar", over, toolbar: labelTabBar(),
   content: [
     sec("Allergènes", "4 sur 14, tirés des composants", X("List", {}, FROM.map(([k, from, via]) => X("ListRow", { hue: "amber", icon: A[k].icon, title: A[k].name, subtitle: from + ", par " + via })))),
     sec("Valeurs", "tirées des composants, cuisson comprise", X("Table", { columns: ["", { label: "Pour 100 g", align: "end" }, { label: "Une pièce", align: "end" }], rows: [
@@ -90,7 +90,7 @@ const picksList = (picks, of) => T("div", { style: { display: "flex", flexDirect
   X("List", {}, picks.map(([k, n]) => X("ListRow", { hue: SH[k][1], icon: SH[k][2], badgeSize: 28, title: SH[k][0] }, X("Stepper", { value: String(n) })))),
   T("div", {}, B("Ajouter une recette…", { icon: "plus", size: "small" })));
 const FORMATS = ["Affiche", "Étiquettes vitrine", "Étiquettes produit"];
-const printSheet = (sel, preview, side, act) => X("Sheet", { x: 306, width: 900, icon: "printer", hue: "amber", title: "Imprimer", text: "Tartelette citron meringuée" },
+export const printSheet = (sel, preview, side, act) => X("Sheet", { x: 306, width: 900, icon: "printer", hue: "amber", title: "Imprimer", text: "Tartelette citron meringuée" },
   X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: LABEL_W + "px minmax(0, 1fr)", gap: 28, alignItems: "start" } },
     T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, preview, T("span", { className: "pa-muted", style: { fontSize: 12 } }, sel === 1 ? "A4, 8 étiquettes de 105 × 74 mm" : sel === 2 ? "A4, 21 étiquettes de 70 × 42 mm" : "A4, une recette par page")),
     T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },

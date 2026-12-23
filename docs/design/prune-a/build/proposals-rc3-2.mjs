@@ -20,7 +20,7 @@ const muted = (text, style = {}) => T("span", { className: "pa-muted", style: { 
 const TABS = [["Général", "gear"], ["Établissement", null, "store"], ["Données", "database"], ["Assistant", null, "bot"], ["Mises à jour", "refresh"]];
 // the window Réglages as tauri.conf.json opens it, 600 by 520, its toolbar fixed and its pane
 // scrolled to its end, the overlay scroller at its right
-const settingsWindow = (tab, body) => T("div", { style: { position: "absolute", zIndex: 40, left: "50%", top: 120, width: 600, height: 520, marginLeft: -300, borderRadius: 16, overflow: "hidden", background: "var(--bg)", boxShadow: "var(--shadow-window)", display: "flex", flexDirection: "column" } },
+export const settingsWindow = (tab, body) => T("div", { style: { position: "absolute", zIndex: 40, left: "50%", top: 120, width: 600, height: 520, marginLeft: -300, borderRadius: 16, overflow: "hidden", background: "var(--bg)", boxShadow: "var(--shadow-window)", display: "flex", flexDirection: "column" } },
   T("div", { style: { flex: "none", position: "relative", padding: "12px 0 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, background: "var(--surface)", borderBottom: "1px solid var(--line)" } },
     T("div", { className: "pa-lights", style: { left: 14, top: 14 }, "aria-hidden": "true" }, T("i", {}), T("i", {}), T("i", { style: { background: "var(--line-strong)" } })),
     T("b", { style: { fontSize: 13 } }, tab),
@@ -31,7 +31,7 @@ const settingsWindow = (tab, body) => T("div", { style: { position: "absolute", 
     T("i", { style: { position: "absolute", right: 3, bottom: 6, width: 6, height: 150, borderRadius: 3, background: "rgba(0, 0, 0, .28)" } })));
 
 // a section of the pane: its label, a control at its end, then what it holds
-const spart = (lab, end, ...body) => T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
+export const spart = (lab, end, ...body) => T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
   T("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between" } }, label(lab), end), ...body);
 const hint = (text) => T("span", { className: "pa-hint" }, text);
 
@@ -74,7 +74,7 @@ const spendingRow = (open, hover) => {
       T("span", { className: "pa-hint pa-num" }, `${usd(TOTAL)} sur 12 mois, ${readings(COUNT)}`)))];
 };
 
-const LEAVES = "À chaque lecture que tu demandes, Comptoir envoie à Anthropic le fichier à lire et les noms de tes articles et de tes recettes. Jamais tes prix, tes coûts ni ton journal.";
+export const LEAVES = "À chaque lecture que tu demandes, Comptoir envoie à Anthropic le fichier à lire et les noms de tes articles et de tes recettes. Jamais tes prix, tes coûts ni ton journal.";
 const assistantPane = (open, hover) => [
   sgroup(srow("Assistant exemple", "Dernière modification : aujourd'hui, 14:12")),
   spart("Noms des assistants", null,

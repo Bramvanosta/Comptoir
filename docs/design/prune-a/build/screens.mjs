@@ -812,7 +812,7 @@ const allergenSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", 
   X("Actions", {}, B("Annuler"), B("Enregistrer", { variant: "primary" })));
 
 // a supplier's label read into the article: what it holds, its allergens and traces, its pack, its values
-const labelPhoto = T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, label("etiquette-chocolat.jpg"),
+export const labelPhoto = T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, label("etiquette-chocolat.jpg"),
   T("div", { style: { padding: "16px 18px", borderRadius: 10, border: "1px solid var(--line)", background: "#f7f1e8", color: "#2a1d14", fontSize: 11.5, lineHeight: "16px", transform: "rotate(-0.8deg)", display: "flex", flexDirection: "column", gap: 8 } },
     T("b", { style: { fontSize: 14, letterSpacing: ".02em" } }, "CHOCOLAT NOIR 64 % CACAO"), T("span", {}, "Pistoles de couverture, sac de 5 kg. Chocolatier exemple."),
     T("span", {}, T("b", {}, "Ingrédients : "), "fèves de cacao, sucre, beurre de cacao, matière grasse de ", T("b", {}, "lait"), ", émulsifiant : lécithine de ", T("b", {}, "soja"), ", extrait naturel de vanille. Peut contenir des traces de ", T("b", {}, "fruits à coque"), "."),
@@ -832,7 +832,7 @@ const labelSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "copper", icon:
         X("Line", { label: "Glucides", detail: "dont sucres 34 g", value: "38 g" }), X("Line", { label: "Protéines", value: "8,1 g" }), X("Line", { label: "Sel", value: "0,02 g" })))))),
   X("Actions", {}, B("Annuler"), B("Enregistrer sur l'article", { variant: "primary" })));
 
-const askToolbar = X("Toolbar", { history: true, title: "Tartelette citron meringuée", subtitle: "Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux", hue: "gold", icon: "tartelette" },
+export const askToolbar = X("Toolbar", { history: true, title: "Tartelette citron meringuée", subtitle: "Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux", hue: "gold", icon: "tartelette" },
   B("Demander", { icon: "sparkles", pressed: true }), ...recipeActions(1));
 const askField = (q) => tf(q, { focused: true, width: "100%" });
 const scrAsk = (inspector) => screen({ nav: "rec", item: "tar", toolbar: askToolbar,

@@ -134,18 +134,18 @@ The facts about Anthropic's API were read on Anthropic's pages on 2026-12-23: Pr
 
 ## Missing mockups
 
-No mockup is drawn for these, and nothing new is drawn by the tickets without saying so: each ticket names its gap in `gaps.md` and builds the state with the components and the words of its neighbours.
+**Drawn on 2026-12-23 after Bram's answers, waiting for his validation.** Each state below is drawn in [`../../design/prune-a/build/screens-ia-missing.mjs`](../../design/prune-a/build/screens-ia-missing.mjs), shown with its note on the canvas page "En cours" through `in-progress.mjs`, and captured into `assets/28.N/` beside the ticket that uses it, which links it. Until Bram validates them, nothing new is drawn by the tickets without saying so: each ticket names its gap in `gaps.md` and builds the state with the components and the words of its neighbours.
 
-1. Where "Mettre en étapes" and "Réécrire les étapes" open (Q8), and the sheet "Mettre en étapes" before its reading, with the field where the text is typed or pasted (CPT-28.14).
-2. The sheet "Nouvelle recette depuis un texte" before its reading, the text field empty (CPT-28.16).
-3. "Relire" in the menu "…" of a recipe, and a review with no point (CPT-28.15).
-4. A use under way and a use failed (a key refused, no network, the cap reached, an answer refused) on each sheet, the palette and the panel; IA1 had them for the photo, IA has none (CPT-28.14 to CPT-28.20, CPT-28.22, CPT-28.24, CPT-28.28).
-5. The palette before its sentence is understood (Q11) and a sentence not understood (CPT-28.17).
-6. The panel "Demander" before a question, and whether it shows on "Fiche technique" as on "Édition" (CPT-28.18).
-7. Where "Allergènes proposés" opens in Articles, and the sheet with no article to propose (CPT-28.19).
-8. The mark "Proposé par l'IA" in the table of Articles and its inspector, and the warning before printing a recipe that holds it (Q16, CPT-28.8, CPT-28.19).
-9. Where "Lire l'étiquette" opens on an article, the photo chosen or dropped, and the sheet with AL's fields ("Nom sur l'étiquette", no brand nor net weight, Q18) (CPT-28.20).
-10. The cap reached, in Réglages and on a control (CPT-28.13).
-11. The detail of an entry of Activité for the sources other than a photo and an invoice (CPT-28.10).
-12. The workbook chosen or dropped on the empty forecast, and its sheets chosen before its reading (Q25, CPT-28.28), and a review of the forecast with no remark (CPT-28.24).
-13. The source "Classeur" in the inspector of a value of the forecast (Q24, CPT-28.29).
+1. Where "Mettre en étapes" and "Réécrire les étapes" open (Q8), and the sheet "Mettre en étapes" before its reading, with the field where the text is typed or pasted (CPT-28.14). Drawn: `IA-recette-menu-plus`, `IA-etapes-texte`.
+2. The sheet "Nouvelle recette depuis un texte" before its reading, the text field empty (CPT-28.16). Drawn: `IA-recette-texte-champ`.
+3. "Relire" in the menu "…" of a recipe, and a review with no point (CPT-28.15). Drawn: `IA-recette-menu-plus`, `IA-relire-rien`.
+4. A use under way and a use failed (a key refused, no network, the cap reached, an answer refused) on each sheet, the palette and the panel; IA1 had them for the photo, IA has none (CPT-28.14 to CPT-28.20, CPT-28.22, CPT-28.24, CPT-28.28). Drawn: `IA-etapes-lecture`, `IA-etapes-echec`, `IA-recette-texte-lecture`, `IA-relire-echec`, `IA-palette-lecture`, `IA-palette-echec`, `IA-demander-lecture`, `IA-demander-echec`, `IA-allergenes-lecture`, `IA-allergenes-echec`, `IA-etiquette-lecture`, `IA-etiquette-echec`, `IA-presentation-lecture`, `IA-presentation-echec`, `IA-relire-previsionnel-echec`, `IA-classeur-lecture`, `IA-classeur-numbers`.
+5. The palette before its sentence is understood (Q11) and a sentence not understood (CPT-28.17). Drawn: `IA-palette-comprendre`, `IA-palette-pas-compris`.
+6. The panel "Demander" before a question, and whether it shows on "Fiche technique" as on "Édition" (CPT-28.18). Drawn: `IA-demander-fiche`.
+7. Where "Allergènes proposés" opens in Articles, and the sheet with no article to propose (CPT-28.19). Drawn: `IA-allergenes-menu`, `IA-allergenes-menu-rien`.
+8. The mark "Proposé par l'IA" in the table of Articles and its inspector, and the warning before printing a recipe that holds it (Q16, CPT-28.8, CPT-28.19). Drawn: `IA-articles-propose`, `IA-imprimer-propose`.
+9. Where "Lire l'étiquette" opens on an article, the photo chosen or dropped, and the sheet with AL's fields ("Nom sur l'étiquette", no brand nor net weight, Q18) (CPT-28.20). Drawn: `IA-etiquette-menu`, `IA-etiquette-photo`, `IA-etiquette-champs`.
+10. The cap reached, in Réglages and on a control (CPT-28.13). Drawn: `IA-plafond-reglages`, `IA-plafond-controles`.
+11. The detail of an entry of Activité for the sources other than a photo and an invoice (CPT-28.10). Drawn: `IA-activite-sources`.
+12. The workbook chosen or dropped on the empty forecast, and its sheets chosen before its reading (Q25, CPT-28.28), and a review of the forecast with no remark (CPT-28.24). Drawn: `IA-classeur-depose`, `IA-classeur-feuilles`, `IA-relire-previsionnel-rien`.
+13. The source "Classeur" in the inspector of a value of the forecast (Q24, CPT-28.29). Drawn: `IA-source-classeur`.
