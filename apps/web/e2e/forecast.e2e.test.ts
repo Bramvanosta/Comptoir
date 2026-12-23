@@ -1,8 +1,10 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { widthOfPng } from "@comptoir/browser-testing";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./testing/example-data.ts";
-import { checkAndKeepScreen } from "./testing/screen.ts";
+import { checkAndKeepScreen, SCREENSHOTS_FOLDER } from "./testing/screen.ts";
 
 // The stations of the forecast (CPT-27.20 AC3): the journeys' station loads the example data with
 // its forecast or without it (`exampleForecast`), its venue subject to VAT as the set gives it or
@@ -400,4 +402,193 @@ test("CPT-27.20 AC3: the station as the journeys ask it by default holds the set
   await page.goto(exampleStation.address(VENUE_SETTINGS_PATH));
   await expect(vatChoice(page, "Assujettie à la TVA")).toHaveAttribute("aria-checked", "true");
   expect(forecastHeldIn(exampleStation.dataFolder)).toEqual({ forecasts: 1, sales: 4 });
+});
+
+// The journeys of the forecast (CPT-27.31), through the interface, the journeys' shell and SQLite,
+// on the example data of a fictional tea room loaded at its today, 30 November 2026, its venue made
+// not subject to VAT. The first starts a forecast on the set without its forecast and gives it what
+// the set holds of the salon: Synthèse then says the salon's turnover of 2027 as the set's forecast
+// does. The second, on the set with its forecast, follows a price of the butter from Articles to
+// the salon's basket and Synthèse, undoes it, chooses "Prudent" and exports the workbook and the
+// dossier into the folder the shell gives (`exports` in its data folder). Every figure and sentence
+// the journeys read is the core's.
+
+/** A sub-entry of Prévisionnel in the sidebar, by its name, which keeps the scenario chosen. */
+const forecastEntry = (page: Page, name: string) =>
+  subEntriesOf(page).filter({ has: page.getByText(name, { exact: true }) });
+
+/** Leaves a field and waits for the core to answer the write it sends, when it sends one. */
+async function leaveAndWaitFor(page: Page, command: string, field: () => Promise<void>) {
+  const answered = page.waitForResponse((response) =>
+    response.url().endsWith(`/invoke/${command}`),
+  );
+  await field();
+  await answered;
+}
+
+/** The first line of Synthèse with this label, the statement's, its value. */
+const statementLine = (page: Page, label: string) =>
+  page
+    .getByRole("main")
+    .locator(".ui-line")
+    .filter({ has: page.locator(".ui-line-label", { hasText: label }) })
+    .locator(".ui-line-value")
+    .first();
+
+/** The line of the average basket in the salon's inspector on Ventes. */
+const averageBasket = (page: Page) =>
+  page
+    .getByRole("region", { name: "Salon de thé" })
+    .locator(".ui-line")
+    .filter({ hasText: "Panier moyen" });
+
+/** Checks that each screenshot of the journey is written, at the width of the window. */
+async function theScreenshotsAreWritten(files: readonly string[]): Promise<void> {
+  for (const file of files) {
+    const screenshot = await readFile(join(SCREENSHOTS_FOLDER, `${file}-light-1280.png`));
+    expect(widthOfPng(screenshot), `${file}-light-1280.png`).toBe(1280);
+  }
+}
+
+/**
+ * The days open and the season of each month of the set, January closed (`calendar()` of
+ * `src-tauri/crates/example-data/src/forecast.rs`).
+ */
+const CALENDAR_OF_THE_SET = [
+  ["janvier", "0", "–"],
+  ["février", "20", "Hiver"],
+  ["mars", "22", "Hiver"],
+  ["avril", "21", "Hiver"],
+  ["mai", "24", "Été"],
+  ["juin", "25", "Été"],
+  ["juillet", "26", "Été"],
+  ["août", "26", "Été"],
+  ["septembre", "24", "Été"],
+  ["octobre", "22", "Hiver"],
+  ["novembre", "20", "Hiver"],
+  ["décembre", "21", "Hiver"],
+] as const;
+
+test.describe("the journey of a forecast started, its venue not subject to VAT", () => {
+  test.use({ exampleForecast: false, exampleVat: false });
+
+  test("CPT-27.31 AC1 AC4: the forecast started, 13 % and 1 800 € given on Charges, Salon de thé added on Ventes with 12 and 18 visitors and a basket of a tea and half a tart, the days and the seasons of the set typed on L'année, Synthèse says 29 908 € of turnover for 2027; every screen accessible and kept", async ({
+    page,
+    exampleStation,
+  }) => {
+    test.slow();
+    const main = page.getByRole("main");
+    await page.goto(exampleStation.address(FORECAST_PATH));
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText("Pas encore de prévisionnel");
+    await main.getByRole("button", { name: "Commencer le prévisionnel 2027" }).click();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Synthèse 2027");
+    await checkAndKeepScreen(page, { screen: "forecast-summary", state: "journey-new" });
+
+    // Charges: the contribution rate and the pay, in the inspector of "Toi".
+    await forecastEntry(page, "Charges").click();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Charges");
+    const youRow = (title: string) =>
+      main
+        .getByRole("table", { name: "Toi" })
+        .getByRole("row")
+        .filter({ has: page.locator(".ui-row-text b", { hasText: title }) });
+    await youRow("Cotisations").click();
+    const you = page.getByRole("region", { name: "Toi" });
+    const rate = you.getByRole("textbox", { name: "Taux" });
+    await rate.fill("13");
+    await leaveAndWaitFor(page, "change_forecast", () => rate.blur());
+    await expect(youRow("Cotisations")).toContainText(`13${NBSP}%`);
+    const pay = you.getByRole("textbox", { name: "Net par mois" });
+    await pay.fill("1800");
+    await leaveAndWaitFor(page, "change_forecast", () => pay.blur());
+    await expect(youRow("Rémunération visée")).toContainText(`1${NNBSP}800${NBSP}€`);
+    await checkAndKeepScreen(page, { screen: "forecast-charges", state: "journey" });
+
+    // Ventes: the salon by its visitors, then its basket.
+    await forecastEntry(page, "Ventes").click();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Ventes");
+    const rows = main.getByRole("list", { name: "Ce que tu penses vendre" }).getByRole("listitem");
+    await rows.last().getByRole("button", { name: "Ajouter une vente" }).click();
+    const creation = page.getByRole("dialog", { name: "Ajouter une vente" });
+    await creation.getByRole("textbox", { name: "Nom" }).fill("Salon de thé");
+    await creation.getByRole("button", { name: /^Canal/u }).click();
+    await page.getByRole("menu").getByRole("menuitemradio", { name: "Salon de thé" }).click();
+    await expect(
+      creation.getByRole("button", { name: `Canal${NNBSP}: Salon de thé` }),
+    ).toBeVisible();
+    await creation
+      .getByRole("radiogroup", { name: "Comment elle se prévoit" })
+      .getByRole("radio", { name: /^Fréquentation × panier/u })
+      .click();
+    await creation.getByRole("textbox", { name: "Clients par jour l'hiver" }).fill("12");
+    await creation.getByRole("textbox", { name: "Clients par jour l'été" }).fill("18");
+    await checkAndKeepScreen(page, { screen: "forecast-sales", state: "journey-new" });
+    await creation.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(creation).toBeHidden();
+    const salon = page.getByRole("region", { name: "Salon de thé" });
+    await expect(salon.getByRole("textbox", { name: "Hiver" })).toHaveValue("12");
+    await expect(salon.getByRole("textbox", { name: "Été" })).toHaveValue("18");
+
+    await salon.getByRole("button", { name: "Changer le panier" }).click();
+    const basket = page.getByRole("dialog", { name: "Le panier type de Salon de thé" });
+    await basket.getByRole("textbox", { name: "Quantité de Thé vert sencha" }).fill("1");
+    await basket
+      .getByRole("textbox", { name: "Quantité de Tartelette citron meringuée" })
+      .fill("0,5");
+    await checkAndKeepScreen(page, { screen: "forecast-sales", state: "journey-basket" });
+    await basket.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(basket).toBeHidden();
+    await expect(salon.locator(".ui-line-label")).toHaveText([
+      `0,5 Tartelette citron meringuéecoût 0,42${NBSP}€`,
+      `1 Thé vert senchacoût 0,18${NBSP}€`,
+      `Panier moyencoût 0,60${NBSP}€, 4 min de travail`,
+    ]);
+    await expect(averageBasket(page).locator(".ui-line-value")).toHaveText(`7,95${NBSP}€`);
+    await checkAndKeepScreen(page, { screen: "forecast-sales", state: "journey" });
+
+    // L'année: the days open and the seasons of the set, each written once left.
+    await forecastEntry(page, "L'année").click();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("L'année 2027");
+    const table = main.getByRole("table", { name: "Mois par mois" });
+    for (const [month, days, season] of CALENDAR_OF_THE_SET) {
+      const field = table.getByRole("textbox", { name: `Jours ouverts en ${month}` });
+      if ((await field.inputValue()) !== days) {
+        await field.fill(days);
+        await leaveAndWaitFor(page, "change_calendar_month", () => field.blur());
+      }
+      const seasonOf = table.getByRole("button", { name: new RegExp(`^Saison en ${month}`, "u") });
+      // The forecast proposes winter from October to April and summer from May to September: the
+      // set closes January.
+      if (month === "janvier") {
+        await seasonOf.click();
+        await leaveAndWaitFor(page, "change_calendar_month", () =>
+          page.getByRole("menu").getByRole("menuitemradio", { name: season }).click(),
+        );
+      }
+      await expect(field).toHaveValue(days);
+      await expect(seasonOf).toHaveText(season);
+    }
+    await expect(
+      table
+        .getByRole("row")
+        .filter({ has: page.locator(".forecast-year-label b", { hasText: "Jours ouverts" }) }),
+    ).toContainText("janvier fermé");
+    await checkAndKeepScreen(page, { screen: "forecast-year", state: "journey" });
+
+    // Synthèse: the salon's turnover of 2027, as the set's forecast says it.
+    await forecastEntry(page, "Synthèse").click();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Synthèse 2027");
+    await expect(statementLine(page, "Chiffre d'affaires")).toHaveText(`29${NNBSP}908${NBSP}€`);
+    await checkAndKeepScreen(page, { screen: "forecast-summary", state: "journey-started" });
+
+    await theScreenshotsAreWritten([
+      "forecast-summary-journey-new",
+      "forecast-charges-journey",
+      "forecast-sales-journey-new",
+      "forecast-sales-journey-basket",
+      "forecast-sales-journey",
+      "forecast-year-journey",
+      "forecast-summary-journey-started",
+    ]);
+  });
 });
