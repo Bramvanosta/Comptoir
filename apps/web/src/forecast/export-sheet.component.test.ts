@@ -75,7 +75,7 @@ test("CPT-27.15 AC1 AC5: Exporter opens Exporter le prévisionnel, the workbook 
   for (const at of [0, 1, 2]) {
     await expect(checksOf(page, "Les scénarios").nth(at)).toBeChecked();
   }
-  await expect(sheet.getByRole("button")).toHaveText(["Annuler", "Exporter…"]);
+  await expect(sheet.getByRole("button")).toHaveText(["Annuler", "Exporter"]);
   await keepScreen(page);
 
   const sent = answerCommand(page, {
@@ -83,7 +83,7 @@ test("CPT-27.15 AC1 AC5: Exporter opens Exporter le prévisionnel, the workbook 
     arguments: [CHOSEN_AS_IT_OPENS],
     answer: WRITTEN,
   });
-  await sheet.getByRole("button", { name: "Exporter…" }).click();
+  await sheet.getByRole("button", { name: "Exporter" }).click();
   await expect(sheetOf(page)).toBeHidden();
   expect(sent).toHaveLength(1);
   await checkScreen(page);
@@ -118,16 +118,16 @@ test("CPT-27.15 AC1 AC5: the parts and the scenarios checked are those sent; the
     ],
     answer: { outcome: "cancelled" },
   });
-  await sheet.getByRole("button", { name: "Exporter…" }).click();
+  await sheet.getByRole("button", { name: "Exporter" }).click();
   await expect.poll(() => sent.length).toBe(1);
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Exporter…" })).toBeEnabled();
+  await expect(sheet.getByRole("button", { name: "Exporter" })).toBeEnabled();
   await checkScreen(page);
 
   for (const part of await checksOf(page, "Les parties").all()) {
     await part.uncheck();
   }
-  await expect(sheet.getByRole("button", { name: "Exporter…" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Exporter" })).toBeDisabled();
   await sheet.getByRole("button", { name: "Annuler" }).click();
   await expect(sheetOf(page)).toBeHidden();
   await expect(mainOf(page).getByRole("button", { name: "Exporter", exact: true })).toBeFocused();
@@ -184,7 +184,7 @@ test("CPT-27.16 AC2 AC5: Dossier PDF shows the head of the venue, Ta présentati
   await expect(head.getByRole("img", { name: THE_VENUE.mark.said })).toBeVisible();
   await expect(head).toContainText("Pâtisserie exemple");
   await expect(head).toContainText("Le logo et la couleur de ta fiche Établissement");
-  await expect(head.getByRole("button", { name: "Changer…" })).toBeVisible();
+  await expect(head.getByRole("button", { name: "Changer" })).toBeVisible();
   const presentation = sheet.getByRole("group", { name: "Ta présentation" });
   await expect(presentation.getByRole("textbox", { name: "Ta présentation" })).toHaveAttribute(
     "placeholder",
@@ -215,7 +215,7 @@ test("CPT-27.16 AC2 AC5: Dossier PDF shows the head of the venue, Ta présentati
     await expect(checksOf(page, "Les pages").nth(at)).toBeChecked();
   }
   await expect(sheet.getByRole("group", { name: "Les scénarios" })).toHaveCount(0);
-  await expect(sheet.getByRole("button")).toHaveText(["Changer…", "Annuler", "Exporter…"]);
+  await expect(sheet.getByRole("button")).toHaveText(["Changer", "Annuler", "Exporter"]);
   await keepScreen(page);
 
   const sent = answerCommand(page, {
@@ -223,7 +223,7 @@ test("CPT-27.16 AC2 AC5: Dossier PDF shows the head of the venue, Ta présentati
     arguments: [DOSSIER_AS_IT_OPENS],
     answer: DOSSIER_WRITTEN,
   });
-  await sheet.getByRole("button", { name: "Exporter…" }).click();
+  await sheet.getByRole("button", { name: "Exporter" }).click();
   await expect(sheetOf(page)).toBeHidden();
   expect(sent).toHaveLength(1);
   await checkScreen(page);
@@ -280,7 +280,7 @@ test("CPT-27.16 AC2 AC5: the presentation and each fact typed are kept once left
     ],
     answer: { outcome: "cancelled" },
   });
-  await sheet.getByRole("button", { name: "Exporter…" }).click();
+  await sheet.getByRole("button", { name: "Exporter" }).click();
   await expect.poll(() => sent.length).toBe(1);
   await expect(sheet).toBeVisible();
   await checkScreen(page);
@@ -288,7 +288,7 @@ test("CPT-27.16 AC2 AC5: the presentation and each fact typed are kept once left
   for (const check of await checksOf(page, "Les pages").all()) {
     await check.uncheck();
   }
-  await expect(sheet.getByRole("button", { name: "Exporter…" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Exporter" })).toBeDisabled();
   await checkScreen(page);
 });
 
