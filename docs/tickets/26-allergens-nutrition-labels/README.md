@@ -6,37 +6,36 @@ Milestone: AL, allergens, nutrition values and labels.
 
 ## Notes
 
-The mockups were validated by Bram on 2026-12-04: the page "Jalons suivants" of the Prune A canvas, milestone AL, built from [`../../design/prune-a/build/screens-al.mjs`](../../design/prune-a/build/screens-al.mjs). The printed poster and labels are those of the page "Impression" ([`../../design/prune-a/build/print.mjs`](../../design/prune-a/build/print.mjs)). The screens are those of Prune A, so the epic comes after milestone UI.
+The mockups were validated by Bram on 2026-12-04: the page "Jalons suivants" of the Prune A canvas, milestone AL, built from [`../../design/prune-a/build/screens-al.mjs`](../../design/prune-a/build/screens-al.mjs). The printed poster, labels, sheet and dossier are those of the page "Impression" ([`../../design/prune-a/build/print.mjs`](../../design/prune-a/build/print.mjs), its PDFs in [`../../design/prune-a/print/`](../../design/prune-a/print/)), validated on 2026-12-03 ("The technical sheet on paper, and the allergens"). The screens are those of Prune A.
 
-The tickets are only titled until AL approaches (Q-603). Then they are written in full, one file each:
+The tickets are written in full, one file each, on 2026-12-23 for the Rust core and the Prune A mockups, once Bram decided that AL, IA and S are prepared before AL starts ([`../../decisions.md`](../../decisions.md), "After M4, AL, IA and S prepared first, then built in a row"). Each mockup is a capture of the reference taken with `docs/design/prune-a/build/shot.mjs` into the folder assets/26.N, and each printed page the first page of its PDF. Their criteria use the figures of the core's example data, whose articles gain their allergens, their traces, their values and their names on the label, and whose recipes gain the weight of a piece after baking, every figure redone by hand in the fifth part of `reference-cases.md` ([CPT-26.15](26.15-example-data-and-reference-cases-of-al.md)). Where a mockup draws other figures, or something no mockup draws is built, the gap is in [`gaps.md`](gaps.md).
 
-- **CPT-26.1 An article's allergens and traces.** The fourteen allergens of the regulation, and the traces, held by Purchasing, stored and read through the commands. An article with no allergens typed is not the same as an article with none.
-- **CPT-26.2 An article's nutrition values per 100 g.** Energy, fat and saturates, carbohydrates and sugars, protein, salt, held by Purchasing beside the allergens. An article with no values typed is to complete.
-- **CPT-26.3 The articles with their allergens and values.** The table of the articles gains the allergens and the energy per 100 g. The inspector shows both, and where they come from. Mockup `AL-article`.
-- **CPT-26.4 Typing an article's allergens and values.** The sheet "Modifier…": the fourteen allergens and the traces, and the values per 100 g. Mockup `AL-article-modifier`.
-- **CPT-26.5 A recipe's allergens, drawn from its components.** Computed by the core through the bases, at any depth. Each allergen gives the component that brings it. A component with no allergens typed leaves the recipe incomplete, and says so.
-- **CPT-26.6 A recipe's nutrition values, drawn from its components.** Per 100 g of what comes out of the oven and per piece, from the weight of the yield. Each component gives its share of a batch. A component with no values typed counts as zero and is named.
-- **CPT-26.7 The allergens and the values on the technical sheet.** They sit in the narrow column, under "À peser", and each has its "Détail…" sheet. Mockups `AL-fiche`, `AL-detail-allergenes`, `AL-detail-valeurs`.
-- **CPT-26.8 The list of ingredients of a recipe.** It is built by the core, by weight decreasing, a base given with its own ingredients in brackets and the allergens in bold.
-- **CPT-26.9 The tab Étiquette.** The third tab of a recipe:
-  - in the content, the allergens with what brings each, and the values for 100 g and for a piece;
-  - in the inspector, the product label as it prints, what is incomplete, and what the recipe does not contain.
+What the decisions and the mockups leave open is asked in [`questions-for-bram.md`](questions-for-bram.md), each question with Claude's recommendation first, with the screens and states no mockup draws. The tickets are written on those recommendations and name the question each leans on; an answer that differs rewrites the tickets it names before they start.
 
-  Mockup `AL-etiquette`.
-- **CPT-26.10 Printing the poster of the allergens.** "Imprimer…" from the tab, format "Affiche", one recipe per A4 page, in colour or in black and white. Mockup `AL-imprimer-affiche`.
-- **CPT-26.11 Printing the window labels.** 8 to an A4 sheet. The tab's recipe comes first, then other recipes are added, each with its number of labels; the preview fills as they are chosen. Mockup `AL-imprimer-vitrine`.
-- **CPT-26.12 Printing the product labels.** 21 to an A4 sheet, recipes grouped the same way, with the date made. What a recipe misses is said before printing. Mockup `AL-imprimer-produit`.
-- **CPT-26.13 The allergens in the printed dossier and on the printed sheet.** What CPT-07.7 prints gains the allergens, as the page "Impression" draws them.
-- **CPT-26.14 The allergens and the values for the assistant and in the export.** The tools of the local MCP server read an article's and a recipe's allergens and values, and write an article's. The export and the import carry them.
+The allergens, the traces, the values and the name on the label of an article are held by Purchasing, beside the article, journaled as any change of it. A recipe's are computed by a bounded context of its own, `comptoir-labelling` ("Étiquetage"), pure, which reads the composition of a recipe at any depth and the facts of its articles through ports the app crate fulfils from Recipes and Purchasing, as Forecast reads Profitability (CPT-27.20); it computes and writes every figure, sentence and list the screens and the papers show, and stores nothing. The weight of a piece after baking is a field of the recipe, held by Recipes. The poster and the labels are PDFs written by the Typst engine of the core (`comptoir-typeset`, CPT-27.26), placed to the tenth of a millimetre, printed by the application on the printer chosen or saved.
 
-The order: the article first (CPT-26.1 to CPT-26.4), then the recipe in the core (CPT-26.5, CPT-26.6, CPT-26.8), its screens (CPT-26.7, CPT-26.9), the printing (CPT-26.10 to CPT-26.13), and the assistant and the export last (CPT-26.14).
+The order inside the epic:
+
+1. The example data and the reference cases of AL: [CPT-26.15](26.15-example-data-and-reference-cases-of-al.md).
+2. The article in the core on in-memory adapters: its allergens and traces, [CPT-26.1](26.1-an-articles-allergens-and-traces.md); its values and its name on the label, [CPT-26.2](26.2-an-articles-nutrition-values-per-100-g.md).
+3. SQLite and the commands of the article: [CPT-26.16](26.16-the-allergens-and-values-of-an-article-on-sqlite.md), [CPT-26.17](26.17-the-allergens-and-values-of-an-article-on-the-commands.md).
+4. The screens of the article: the table and the inspector, [CPT-26.3](26.3-the-articles-with-their-allergens-and-values.md); the sheet "Modifier", [CPT-26.4](26.4-typing-an-articles-allergens-and-values.md).
+5. The weight of a piece after baking, in Recipes, on SQLite, on the commands and in the yield's form: [CPT-26.18](26.18-the-weight-of-a-piece-after-baking.md).
+6. The recipe in the core: its allergens, [CPT-26.5](26.5-a-recipes-allergens-drawn-from-its-components.md); its values, [CPT-26.6](26.6-a-recipes-nutrition-values-drawn-from-its-components.md); its list of ingredients, [CPT-26.8](26.8-the-list-of-ingredients-of-a-recipe.md).
+7. The recipe on the commands: [CPT-26.19](26.19-a-recipes-allergens-values-and-list-on-the-commands.md).
+8. The screens of the recipe: the technical sheet and its two details, [CPT-26.7](26.7-the-allergens-and-the-values-on-the-technical-sheet.md); the tab Étiquette, [CPT-26.9](26.9-the-tab-etiquette.md).
+9. Printing: a PDF of the core printed or saved, [CPT-26.20](26.20-printing-a-pdf-of-the-core.md); the poster, [CPT-26.10](26.10-printing-the-poster-of-the-allergens.md); the window labels, [CPT-26.11](26.11-printing-the-window-labels.md); the product labels, [CPT-26.12](26.12-printing-the-product-labels.md); the printed sheet, [CPT-26.13](26.13-the-allergens-on-the-printed-sheet.md); the printed dossier, [CPT-26.21](26.21-the-printed-dossier-of-a-recipe.md).
+10. The assistant and the export of the data: [CPT-26.14](26.14-the-allergens-and-the-values-for-the-assistant-and-in-the-export.md).
+11. The journeys: [CPT-26.22](26.22-journeys-of-the-allergens-and-the-labels.md).
+
+The titled list of 2026-12-04 was split by layer, as M2 to M5 were: CPT-26.1 and CPT-26.2 keep the article in the core on in-memory adapters, and give SQLite to CPT-26.16 and the commands to CPT-26.17; CPT-26.5, CPT-26.6 and CPT-26.8 keep the recipe in the core and give the commands to CPT-26.19; CPT-26.10 keeps the poster and gives the printing of a PDF, which every format uses, to CPT-26.20; CPT-26.13 keeps the printed sheet, now a PDF of the core as decided on 2026-12-04, and gives the printed dossier, which "The technical sheet on paper, and the allergens" draws and no ticket held, to CPT-26.21. CPT-26.15 is new for the example data, as CPT-27.19 was in M4, CPT-26.18 for the weight after baking the values need, and CPT-26.22 for the journeys. No ticket was canceled.
 
 Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5"):
 
 - **The name on a label.** An optional name for the label on the article, a variant of its name, its name by default.
 - **The weight after baking.** The weight of one baked piece, or of the whole cake, typed on the recipe after weighing it once; until then the values per 100 g are incomplete.
-- **The rules.** The frame is in the decision: the name and the allergens shown on or next to each product sold, the poster as the notice of the tea room, the nutrition values voluntary for a craftsman selling his own products, the product label for direct sale, text at least 1.2 mm high. The articles are checked on EUR-Lex and Légifrance before CPT-26.8 and CPT-26.12 are written.
-- **The printing.** The poster and the labels are PDFs made by the Typst engine of the core (CPT-07.7), placed to the tenth of a millimetre.
+- **The rules.** The frame is in the decision: the name and the allergens shown on or next to each product sold, the poster as the notice of the tea room, the nutrition values voluntary for a craftsman selling his own products, the product label for direct sale, text at least 1.2 mm high. The articles are checked on EUR-Lex and Légifrance before CPT-26.8 and CPT-26.12 start: on 2026-12-23 EUR-Lex answered empty and Légifrance refused the reading from this station, so that check is still to do (question 29).
+- **The printing.** The poster and the labels are PDFs made by the Typst engine of the core, placed to the tenth of a millimetre.
 
 Left out of AL:
 
