@@ -290,11 +290,7 @@ fn then(one: Matrix, other: Matrix) -> Matrix {
 }
 
 fn number(object: &Object) -> f64 {
-    match object {
-        Object::Integer(value) => *value as f64,
-        Object::Real(value) => f64::from(*value),
-        _ => panic!("a number: {object:?}"),
-    }
+    f64::from(object.as_float().expect("a number"))
 }
 
 fn matrix(operands: &[Object]) -> Matrix {
@@ -725,6 +721,238 @@ async fn ac2_forty_charges_break_between_two_rows_the_head_repeated_the_total_la
     assert_eq!(seen, names, "each row once, in its order");
 
     nothing_runs_past_a_page(&dossier);
+}
+
+// ---------- AC3 ----------
+
+/// AC3: four scenarios beside the base, the page of the scenarios gives a column each, and the
+/// account of each month in a row a line under the curve, none on the lines; no text of the three
+/// dossiers runs past the margins and every size of type is one of the mockups'.
+#[tokio::test]
+async fn ac3_four_scenarios_their_rows_under_the_curve_and_nothing_past_the_margins() {
+    let (station, scenarios) = twelve_sales_forty_charges_four_scenarios().await;
+    let dossier = read_back(&the_dossier(&station, &scenarios).await);
+
+    let lines = [
+        "Base",
+        "Prudent",
+        "Ambitieux",
+        "\u{C9}t\u{E9} pluvieux",
+        "Bouche \u{E0} oreille",
+    ];
+    let (number, page) = titled(&dossier, "Sc\u{E9}narios et sensibilit\u{E9}");
+    assert!(
+        page.text.contains("La base et les sc\u{E9}narios Base Prudent Ambitieux \u{C9}t\u{E9} pluvieux Bouche \u{E0} oreille"),
+        "a column each: {}",
+        page.text
+    );
+    for (name, level) in MORE_SCENARIOS {
+        let said = format!("{name} : toutes les ventes \u{E0} {level} %.");
+        assert!(page.text.contains(&said), "{said}");
+    }
+
+    // The curve goes on to the next page, under the title and "(suite)".
+    let curve = &dossier[number];
+    assert!(curve.text.contains(&format!(
+        "{:02} Sc\u{E9}narios et sensibilit\u{E9} (suite)",
+        number + 1
+    )));
+    let heading = curve.the_run("Le compte en fin de mois, sc\u{E9}nario par sc\u{E9}nario");
+    let months = curve.the_run("janv.");
+    let mut above = months.baseline;
+    for (at, name) in lines.iter().enumerate() {
+        let row = curve.the_run(name);
+        assert!(row.baseline > above, "{name} under the line before it");
+        if at > 0 {
+            assert!(
+                (row.baseline - above - 19.0 * U).abs() < 0.5,
+                "a row of 19 points"
+            );
+        }
+        above = row.baseline;
+        let figures: Vec<&Run> = (curve.runs.iter())
+            .filter(|run| (run.baseline - row.baseline).abs() < 0.5 && run.left > row.right)
+            .collect();
+        assert_eq!(figures.len(), 12, "{name}: {figures:?}");
+        assert!(
+            figures.iter().all(|run| is_a_figure(&run.text)),
+            "{figures:?}"
+        );
+    }
+    let on_the_lines: Vec<&Run> = (curve.runs.iter())
+        .filter(|run| run.baseline > heading.baseline && run.baseline < months.baseline - 1.0)
+        .collect();
+    assert!(
+        on_the_lines.iter().all(|run| run.text == "0"),
+        "no figure on the lines: {on_the_lines:?}"
+    );
+
+    nothing_runs_past_a_page(&dossier);
+    let example = ForecastStation::loaded(WITHOUT_VAT).await;
+    nothing_runs_past_a_page(&read_back(&the_dossier(&example, &[]).await));
+}
+
+// ---------- AC4 ----------
+
+/// The columns of figures of a table, found by its head row: each column's right edge, its width
+/// from the edge of the column before it, and the widest of its cells and of the words of its head.
+struct Column {
+    head: String,
+    width: f64,
+    widest: f64,
+    longest: usize,
+}
+
+/// The columns of the tables of a page whose head row says `heads`, right-aligned, in their order,
+/// the first after the column of the labels: each table runs from its head row to the next one.
+fn columns_of(page: &Page, heads: &[&str]) -> Vec<Vec<Column>> {
+    let rows: Vec<f64> = (page.runs_of(heads[0]))
+        .map(|run| run.baseline)
+        .filter(|baseline| {
+            (heads.iter())
+                .all(|head| (page.runs_of(head)).any(|run| (run.baseline - baseline).abs() < 0.5))
+        })
+        .collect();
+    assert!(!rows.is_empty(), "a table headed {heads:?}");
+    let mut tables = Vec::new();
+    for (at, row) in rows.iter().enumerate() {
+        let end = rows.get(at + 1).copied().unwrap_or(BOTTOM);
+        // A head ending with a full stop hangs past the edge of its column, as Typst sets a
+        // punctuation at the end of a line: the edge is that of the figures under it.
+        let in_the_table = |run: &&Run| run.baseline > row - 12.0 && run.baseline < end - 12.0;
+        let cells_of: Vec<Vec<&Run>> = (heads.iter())
+            .map(|head| {
+                let edge = (page.runs_of(head))
+                    .find(|run| (run.baseline - row).abs() < 0.5)
+                    .expect("the head")
+                    .right;
+                (page.runs.iter())
+                    .filter(in_the_table)
+                    .filter(|run| (run.right - edge).abs() < 3.0)
+                    .collect()
+            })
+            .collect();
+        let edges: Vec<f64> = (cells_of.iter())
+            .map(|cells| {
+                (cells.iter())
+                    .filter(|run| !run.text.ends_with('.'))
+                    .map(|run| run.right)
+                    .fold(f64::MIN, f64::max)
+            })
+            .collect();
+        let mut columns = Vec::new();
+        for j in 1..heads.len() {
+            let cells: Vec<&Run> = (page.runs.iter())
+                .filter(in_the_table)
+                .filter(|run| {
+                    (run.right - edges[j]).abs() < 0.6
+                        || (run.text.ends_with('.') && (run.right - edges[j]).abs() < 3.0)
+                })
+                .collect();
+            columns.push(Column {
+                head: heads[j].to_string(),
+                width: edges[j] - edges[j - 1],
+                widest: cells
+                    .iter()
+                    .map(|run| run.right - run.left)
+                    .fold(0.0, f64::max),
+                longest: (cells.iter())
+                    .filter(|run| (run.baseline - row).abs() > 0.5)
+                    .map(|run| run.text.chars().count())
+                    .max()
+                    .unwrap_or(0),
+            });
+        }
+        tables.push(columns);
+    }
+    tables
+}
+
+/// The months of a table of the dossier, then its total.
+const MONTHS: [&str; 13] = [
+    "janv.",
+    "f\u{E9}vr.",
+    "mars",
+    "avr.",
+    "mai",
+    "juin",
+    "juil.",
+    "ao\u{FB}t",
+    "sept.",
+    "oct.",
+    "nov.",
+    "d\u{E9}c.",
+    "Total",
+];
+
+/// AC4: in every table of figures of the dossier of twelve sales, the months or the years side by
+/// side share one width, and a column of figures is as wide as its longest figure: never narrower
+/// than it measures with its insets, never wider than the mockups count it (7.6 points a
+/// character, 22 of insets) unless the words of its head need more.
+#[tokio::test]
+async fn ac4_the_months_or_the_years_share_one_width_a_column_as_wide_as_its_figures() {
+    let station = twelve_sales().await;
+    let dossier = read_back(&the_dossier(&station, &[]).await);
+
+    let years: [&str; 3] = ["2027", "2028", "2029"];
+    let tables = [
+        (1, years.to_vec()),
+        (3, vec!["Part", "Marge"]),
+        (5, MONTHS.to_vec()),
+        (9, years.to_vec()),
+        (10, MONTHS.to_vec()),
+        (12, MONTHS.to_vec()),
+        (13, years.to_vec()),
+    ];
+    let mut measured = 0;
+    for (number, heads) in tables {
+        let page = &dossier[number - 1];
+        for columns in columns_of(page, &heads) {
+            let is_series =
+                |column: &Column| !["Total", "Part", "Marge"].contains(&column.head.as_str());
+            // What the mockups count for a column: its longest figure, or the word of its head.
+            let counted = |column: &Column| {
+                let figures = (column.longest as f64 * 7.6 + 22.0).ceil();
+                let head = (column.head.chars().count() as f64 * 7.8 + 22.0).ceil();
+                (figures.max(head) * U).max(column.widest + 20.0 * U)
+            };
+            let series_counted = (columns.iter())
+                .filter(|column| is_series(column))
+                .map(counted)
+                .fold(0.0, f64::max);
+            for column in &columns {
+                measured += 1;
+                assert!(
+                    column.width >= column.widest + 20.0 * U - 0.3,
+                    "page {number}, {}: {} wide for {} of text",
+                    column.head,
+                    column.width,
+                    column.widest
+                );
+                let bound = if is_series(column) {
+                    series_counted
+                } else {
+                    counted(column)
+                };
+                assert!(
+                    column.width <= bound + 0.6,
+                    "page {number}, {}: {} wide, counted {bound}",
+                    column.head,
+                    column.width
+                );
+            }
+            let series: Vec<f64> = (columns.iter())
+                .filter(|column| is_series(column))
+                .map(|column| column.width)
+                .collect();
+            let low = series.iter().copied().fold(f64::MAX, f64::min);
+            let high = series.iter().copied().fold(0.0, f64::max);
+            if !series.is_empty() {
+                assert!(high - low < 0.3, "page {number}: one width, {series:?}");
+            }
+        }
+    }
+    assert_eq!(measured, 55, "the columns of the seven tables measured");
 }
 
 // ---------- AC5 ----------

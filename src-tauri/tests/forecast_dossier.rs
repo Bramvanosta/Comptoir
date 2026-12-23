@@ -653,7 +653,8 @@ async fn ac4_the_pages_left_out_and_the_others_renumbered() {
 }
 
 /// AC4: with "Commandes de fêtes" added, the sheet says "Un coût manque" for the dossier, and the
-/// cover and each page its sale reaches carry the note, the charges not.
+/// cover and each page its sale reaches carry the note, the charges not. With its note, the page of
+/// the scenarios no longer fits: its curve goes on to page 14 with the note (CPT-27.30).
 #[tokio::test]
 async fn ac4_a_cost_missing_is_said_on_the_cover_and_on_each_page_it_reaches() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
@@ -676,7 +677,13 @@ async fn ac4_a_cost_missing_is_said_on_the_cover_and_on_each_page_it_reaches() {
     let (bytes, _) = the_dossier(&on_sqlite, &EVERY_PAGE).await;
     let dossier = read_back(&bytes);
     let note = "Un co\u{FB}t manque : le co\u{FB}t de \u{AB} Commandes de f\u{EA}tes \u{BB} est compt\u{E9} sans";
-    for number in [1, 3, 4, 5, 8, 9, 10, 11, 12, 13] {
+    assert_eq!(dossier.texts.len(), 14);
+    assert!(
+        (dossier.page(14)).contains("14 Sc\u{E9}narios et sensibilit\u{E9} (suite)"),
+        "{}",
+        dossier.page(14)
+    );
+    for number in [1, 3, 4, 5, 8, 9, 10, 11, 12, 14] {
         let page = dossier.page(number);
         assert!(page.contains(note), "page {number}: {page}");
         assert!(page.contains("au plus"), "page {number}: {page}");

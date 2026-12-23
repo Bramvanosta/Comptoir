@@ -9,7 +9,8 @@
 // not fit what is left of its page goes whole to a new page titled as its page with "(suite)", and
 // a table longer than what is left breaks between two rows, its head repeated and its total on its
 // last part, as the mockups' `paginate` does (`Previsionnel-pdf-debord`). The pages are numbered
-// once all are laid out.
+// once all are laid out. In every table a column of figures is as wide as its longest figure, the
+// months or the years side by side share one width, and the labels or the long text take the rest.
 
 #let data = sys.inputs
 #let u = 0.7571pt
@@ -54,9 +55,75 @@
   text(fill: if it.bad { bad } else { ink }, it.text)
 } else if it == none { [] } else { it }
 
+// ---------- the widths of the columns ----------
+
+// The months and the years, whose columns side by side share one width.
+#let months = ("janv.", "f\u{E9}vr.", "mars", "avr.", "mai", "juin", "juil.", "ao\u{FB}t", "sept.", "oct.", "nov.", "d\u{E9}c.")
+#let in-series(head) = type(head) == str and (head in months or head.match(regex("^\d{4}$")) != none)
+
+// The text of a cell, to measure it.
+#let text-of(c) = if type(c) == dictionary { c.text } else if type(c) == str { c } else { "" }
+
+// The widths of the columns of a table `room` wide, its rows given as (cells, bold), as the
+// mockups' `ptab` sets them: a column of figures (on the right) or of a short text is as wide as
+// its longest cell or the longest word of its head, counted as the mockups count them (7.6 points
+// a character of a figure, 7 of a text, 7.8 of a word of the head, and its insets); the months or
+// the years share the widest of theirs; a column of long text (more than 24 characters), or the
+// first when there is none, takes the rest. A column is never narrower than its longest cell and
+// the longest word of its head measure, and what the count adds to that gives way, in proportion,
+// so that the labels keep their room; when even that leaves them too little, the insets of the
+// cells narrow, down to 3 points a side, the type keeping its size. Answers the widths and the
+// inset of a side. Measured, so called in a context.
+#let widths-of(aligns, head, rows, room) = {
+  let n = head.len()
+  let figures = range(n).map(j => j > 0 and aligns.at(j) == right)
+  let count(t) = t.clusters().len()
+  let long(j) = calc.max(0, ..rows.map(((cells, bold)) => count(text-of(cells.at(j)))))
+  let word(j) = calc.max(0, ..text-of(head.at(j)).split(" ").map(count))
+  let cells(j) = calc.max(0pt, ..rows.map(((cells, bold)) => measure(text(
+    size: 12.5 * u,
+    weight: if bold { "bold" } else { "regular" },
+    text-of(cells.at(j)),
+  )).width))
+  let words(j) = calc.max(0pt, ..text-of(head.at(j)).split(" ").map(w => measure(text(
+    size: 12.5 * u,
+    weight: "semibold",
+    w,
+  )).width))
+  let flex = range(n).map(j => not figures.at(j) and long(j) > 24)
+  if not flex.contains(true) { flex.at(0) = true }
+  let fixed = range(n).filter(j => not flex.at(j))
+  let series = range(n).filter(j => in-series(head.at(j)))
+  // The labels keep their longest, up to 200 points for a long text, which wraps.
+  let labels = range(n).filter(j => flex.at(j)).map(j => calc.min(cells(j), 200 * u))
+  let content(j) = calc.max(cells(j), words(j))
+  let even = calc.max(0pt, ..series.map(content))
+  let needed = labels.sum(default: 0pt) + fixed.map(j => if in-series(head.at(j)) { even } else { content(j) }).sum(default: 0pt)
+  let pad = calc.max(3 * u, calc.min(10 * u, (room - needed - 0.5pt * n) / (2 * n)))
+  let inset = 2 * pad + 0.5pt
+  let least(j) = content(j) + inset
+  let counted(j) = calc.max(least(j), (calc.max(long(j) * if figures.at(j) { 7.6 } else { 7 }, word(j) * 7.8) + 22) * u)
+  let low = calc.max(0pt, ..series.map(least))
+  let high = calc.max(0pt, ..series.map(counted))
+  let bare(j) = if in-series(head.at(j)) { low } else { least(j) }
+  let full(j) = if in-series(head.at(j)) { high } else { counted(j) }
+  let spare = room - labels.map(l => l + inset).sum(default: 0pt) - fixed.map(bare).sum(default: 0pt)
+  let more = fixed.map(j => full(j) - bare(j)).sum(default: 0pt)
+  let ratio = if more <= 0pt { 0 } else { calc.clamp(spare / more, 0, 1) }
+  (
+    columns: range(n).map(j => if flex.at(j) { 1fr } else { bare(j) + (full(j) - bare(j)) * ratio }),
+    pad: pad,
+  )
+}
+
 // A table as the mockups draw it: its head on the tint under a rule of the colour, a hairline
-// under each row, a total under a rule of ink.
-#let ruled(columns, aligns, head, rows, total: none) = {
+// under each row, a total under a rule of ink. Its widths are those of the whole table, when it is
+// broken in parts.
+#let ruled(aligns, head, rows, total: none, all: auto) = layout(size => {
+  let measured = if all == auto {
+    rows.map(r => (r, false)) + (if total != none { ((total, true),) } else { () })
+  } else { all }
+  let (columns, pad) = widths-of(aligns, head, measured, size.width)
   let cells = ()
   for row in rows {
     cells += row.map(c => text(size: 12.5 * u, figure-of(c)))
@@ -70,13 +137,13 @@
     columns: columns,
     align: (x, y) => aligns.at(x) + horizon,
     stroke: none,
-    inset: (x: 10 * u, y: 10 * u),
+    inset: (x: pad, y: 10 * u),
     fill: (x, y) => if y == 0 { tint } else { none },
     table.header(..head.map(h => text(size: 12.5 * u, weight: "semibold", h))),
     table.hline(stroke: 1.5 * u + acc.lighten(35%)),
     ..cells,
   )
-}
+})
 
 // The chip of a source: filled when it is firm (measured, a contract, a quote), outlined otherwise.
 #let chip(it) = box(
@@ -94,7 +161,9 @@
   text(fill: if c.bad { bad } else if kind == "sub" { soft } else { ink }, c.text)
 } else { c }
 
-#let lined(columns, aligns, head, rows) = {
+#let lined(aligns, head, rows, all: auto) = layout(size => {
+  let measured = if all == auto { rows.map(r => (r.cells, r.kind == "total")) } else { all }
+  let (columns, pad) = widths-of(aligns, head, measured, size.width)
   let cells = ()
   for (at, r) in rows.enumerate() {
     if r.kind == "total" {
@@ -113,13 +182,13 @@
     columns: columns,
     align: (x, y) => aligns.at(x) + horizon,
     stroke: none,
-    inset: (x: 10 * u, y: 10 * u),
+    inset: (x: pad, y: 10 * u),
     fill: (x, y) => if y == 0 { tint } else { none },
     table.header(..head.map(h => text(size: 12.5 * u, weight: "semibold", h))),
     table.hline(stroke: 1.5 * u + acc.lighten(35%)),
     ..cells,
   )
-}
+})
 
 // A figure in a box under a rule of the colour: its label, its value in the face of the titles,
 // red with its minus sign when it is of trouble, and what it says.
@@ -224,14 +293,15 @@
 
 // ---------- the parts of a page ----------
 
-// A part laid out whole, `gap` under the part before it.
-#let whole(body, gap: 18 * u) = (kind: "whole", gap: gap, body: body)
+// A part laid out whole, `gap` under the part before it; one that keeps with it goes on to the
+// next page with that part rather than alone.
+#let whole(body, gap: 18 * u, keep: false) = (kind: "whole", gap: gap, body: body, keep: keep)
 
-// A note of a page: what a cost missing leaves out.
+// A note of a page: what a cost missing leaves out, kept with the part before it.
 #let note-of(p) = {
   let note = p.at("note", default: none)
   if note == none { () } else {
-    (whole(gap: 14 * u, text(size: 11.5 * u, style: "italic", fill: soft, note)),)
+    (whole(gap: 14 * u, keep: true, text(size: 11.5 * u, style: "italic", fill: soft, note)),)
   }
 }
 
@@ -349,7 +419,12 @@
       let here = pages.at(-1)
       let one = (gap: part.gap, body: part.body)
       if here.parts.len() > 0 and not fits(here.title, here.lead, here.parts + (one,)) {
-        pages.push((title: more, lead: none, parts: ()))
+        if part.keep and here.parts.len() > 1 {
+          let before = pages.at(-1).parts.pop()
+          pages.push((title: more, lead: none, parts: (before,)))
+        } else {
+          pages.push((title: more, lead: none, parts: ()))
+        }
       }
       pages.at(-1).parts.push(one)
     } else if part.kind == "table" {
@@ -470,7 +545,6 @@
     heading-of("Sur trois ans", size: 17 * u)
     v(10 * u)
     ruled(
-      (1fr,) + p.columns.map(_ => 67 * u),
       (left,) + p.columns.map(_ => right),
       ([],) + p.columns,
       p.three.map(r => (r.label,) + r.cells),
@@ -535,9 +609,9 @@
   let head = ("Vente", "Comment", "Hypoth\u{E8}se", "Chiffre d'affaires", "Part", "Marge", "Source")
   let rows = p.rows.map(r => (r.name, r.way, r.assumption, r.turnover, r.share, r.margin, r.source))
   let total = ("Total", [], [], p.total.turnover, p.total.share, p.total.margin, [])
-  let columns = (153 * u, 175 * u, 1fr, 86 * u, 60 * u, 60 * u, 70 * u)
+  let all = (rows.map(r => (r, false)) + ((total, true),))
   (
-    breakable(rows, (rows, total) => ruled(columns, aligns, head, rows, total: total), total: total),
+    breakable(rows, (rows, total) => ruled(aligns, head, rows, total: total, all: all), total: total),
     ..note-of(p),
   )
 }
@@ -578,12 +652,12 @@
   let rows = p.rows.filter(r => not r.total).map(r => (r.label,) + r.cells + (r.year,))
   let totals = p.rows.filter(r => r.total)
   let total = if totals.len() > 0 { (totals.at(0).label,) + totals.at(0).cells + (totals.at(0).year,) } else { none }
-  let columns = (1fr,) + p.columns.map(_ => 60 * u) + (66 * u,)
+  let all = (rows.map(r => (r, false)) + (if total != none { ((total, true),) } else { () }))
   (
     whole(bars),
     breakable(
       rows,
-      (rows, total) => ruled(columns, aligns, head, rows, total: total),
+      (rows, total) => ruled(aligns, head, rows, total: total, all: all),
       total: total,
       heading: "Mois par mois",
       size: 15 * u,
@@ -633,30 +707,30 @@
   let head = ([], "Fourchette", "Mois", "An", "Source")
   let rows = p.rows.map(r => (r.name, r.range, r.month, r.year, r.source))
   let total = ("Total", [], p.total.month, p.total.year, [])
-  let columns = (1fr, 95 * u, 62 * u, 70 * u, 84 * u)
+  let all = (rows.map(r => (r, false)) + ((total, true),))
   let beside = {
     if p.staff.len() > 0 {
       heading-of("Le personnel")
       v(8 * u)
-      ruled((1fr, 135 * u, 60 * u), (left, left, right), ([], "Co\u{FB}t", "Par an"), p.staff.map(r => (r.name, r.cost, r.year)))
+      ruled((left, left, right), ([], "Co\u{FB}t", "Par an"), p.staff.map(r => (r.name, r.cost, r.year)))
       v(18 * u)
     }
     if p.shares.len() > 0 {
       heading-of("En part des ventes")
       v(8 * u)
-      ruled((1fr, 75 * u, 195 * u), (left, right, left), ([], "Taux", "Sur"), p.shares.map(r => (r.name, r.rate, r.on)))
+      ruled((left, right, left), ([], "Taux", "Sur"), p.shares.map(r => (r.name, r.rate, r.on)))
       v(18 * u)
     }
     if p.start.len() > 0 {
       heading-of("Au d\u{E9}marrage")
       v(8 * u)
-      ruled((1fr, 100 * u), (left, right), ([], "Montant"), p.start.map(r => (r.name, r.amount)))
+      ruled((left, right), ([], "Montant"), p.start.map(r => (r.name, r.amount)))
     }
   }
   (
     breakable(
       rows,
-      (rows, total) => ruled(columns, aligns, head, rows, total: total),
+      (rows, total) => ruled(aligns, head, rows, total: total, all: all),
       total: total,
       heading: "Chaque mois et chaque ann\u{E9}e",
       after: if p.changes != "" { v(10 * u); text(size: 11.5 * u, fill: soft, p.changes) },
@@ -675,17 +749,18 @@
   whole(grid(
     columns: (1fr, 300 * u),
     column-gutter: 32 * u,
-    lined((1fr,) + p.columns.map(_ => 75 * u), (left,) + p.columns.map(_ => right), ([],) + p.columns, p.rows),
+    lined((left,) + p.columns.map(_ => right), ([],) + p.columns, p.rows),
     stack(spacing: 14 * u, ..p.boxes.map(boxed)),
   )),
   ..note-of(p),
 )
 
-// A table of lines that may break between two rows.
-#let lined-part(columns, aligns, head, rows, heading: none, size: 16 * u, under: 6 * u, gap: 18 * u) = {
+// A table of lines that may break between two rows, its widths those of the whole table.
+#let lined-part(aligns, head, rows, heading: none, size: 16 * u, under: 6 * u, gap: 18 * u) = {
+  let all = (rows.map(r => (r.cells, r.kind == "total")))
   breakable(
     rows,
-    (rows, total) => lined(columns, aligns, head, rows),
+    (rows, total) => lined(aligns, head, rows, all: all),
     heading: heading,
     size: size,
     under: under,
@@ -695,12 +770,7 @@
 
 // The cash plan of the first year: each flow month by month and over the year, then the account.
 #let cash(p) = (
-  lined-part(
-    (1fr,) + p.columns.slice(0, -1).map(_ => 64 * u) + (70 * u,),
-    (left,) + p.columns.map(_ => right),
-    ([],) + p.columns,
-    p.rows,
-  ),
+  lined-part((left,) + p.columns.map(_ => right), ([],) + p.columns, p.rows),
   ..note-of(p),
 )
 
@@ -714,7 +784,6 @@
 // The years after the first, each in brief: what comes in, what goes out, the account.
 #let cash-years(p) = (
   ..p.years.map(y => lined-part(
-    (1fr,) + y.columns.slice(0, -1).map(_ => 64 * u) + (70 * u,),
     (left,) + y.columns.map(_ => right),
     ([],) + y.columns,
     y.rows,
@@ -732,7 +801,7 @@
     {
       heading-of("Plan de financement")
       v(6 * u)
-      lined((1fr,) + p.columns.map(_ => 67 * u), (left,) + p.columns.map(_ => right), ([],) + p.columns, p.rows)
+      lined((left,) + p.columns.map(_ => right), ([],) + p.columns, p.rows)
       if p.terms.len() > 0 {
         v(8 * u)
         set par(leading: 0.6em, spacing: 0.6em)
@@ -742,7 +811,7 @@
     {
       heading-of("Investissements")
       v(6 * u)
-      lined((1fr, 80 * u, 70 * u), (left, right, right), ([], "Retenu", "Amorti"), p.investments)
+      lined((left, right, right), ([], "Retenu", "Amorti"), p.investments)
     },
   )),
   ..note-of(p),
@@ -757,7 +826,6 @@
       heading-of(p.compared.heading)
       v(6 * u)
       lined(
-        (1fr,) + p.compared.columns.map(_ => auto),
         (left,) + p.compared.columns.map(_ => right),
         ([],) + p.compared.columns,
         p.compared.rows,
@@ -771,7 +839,7 @@
     {
       heading-of(p.varied.heading)
       v(6 * u)
-      lined((1fr, 100 * u, 105 * u, 100 * u), (left, right, right, right), p.varied.head, p.varied.rows)
+      lined((left, right, right, right), p.varied.head, p.varied.rows)
       v(8 * u)
       text(size: 11.5 * u, fill: soft, p.varied.text)
     },
