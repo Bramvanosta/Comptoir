@@ -2039,6 +2039,10 @@ Decided by Bram on 2026-12-18, once M3 was done ("Ok go M5 maintenant !"): M5, i
 - Why: M5 builds on what is there, the offers, the dated prices, the undo of a whole write and the supplier report of M3, and the AI port, the key in the Keychain and the file dropped on the window of IA1. It feeds the prices that were typed by hand, which the acceptance of 0.2.0 found the weakest step, so the margins of M2 and M3 and the spending per supplier rest on real invoices; M4 then forecasts on real costs.
 - The mockups of M5 (validated on 2026-12-04) and the choices of "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5" stand. The tickets of epic 29, titled until now, are written in full before M5 starts (Q-603).
 
+### After M4, AL, IA and S prepared first, then built in a row
+
+Decided by Bram on 2026-12-23: after M4 come AL, then IA, then S. The three are prepared first, their tickets written in full and their mockups drawn and validated, then built one after the other without a pause between them. The order after M1 stays R1, IA1, UI, M2, M3, M5, M4, AL, IA, S, Mobile; what changes is that AL, IA and S are written before AL starts, rather than each when it approaches (Q-603).
+
 ### The choices of the tickets of M5
 
 Decided by Bram on 2026-12-18 ("ok"), on the recommendations given with the tickets of M5 (epic 29), once an independent agent had read them:
