@@ -924,7 +924,7 @@ fn cpt_27_15_the_bindings_carry_the_export_of_the_workbook() {
     }
 }
 
-/// CPT-27.16: the bindings carry the export of the dossier and the pages it offers.
+/// CPT-27.16, CPT-27.33: the bindings carry the export of the dossier and the pages it offers.
 #[test]
 fn cpt_27_16_the_bindings_carry_the_export_of_the_dossier() {
     let folder = tempfile::TempDir::new().expect("a temporary folder");
@@ -934,7 +934,7 @@ fn cpt_27_16_the_bindings_carry_the_export_of_the_dossier() {
 
     for carried in [
         "exportForecastDossier: (choice: ForecastDossierChoice, options?: InvokeOptions) => typedError<ForecastExported, ErrorDto>(__TAURI_INVOKE(\"export_forecast_dossier\", { choice }, options))",
-        "export type ForecastPageKey = \"cover\" | \"project\" | \"sales\" | \"assumptions\" | \"charges\";",
+        "export type ForecastPageKey = \"cover\" | \"project\" | \"sales\" | \"assumptions\" | \"charges\" | \"income_statement\" | \"cash_plan\";",
     ] {
         assert!(
             bindings.contains(carried),

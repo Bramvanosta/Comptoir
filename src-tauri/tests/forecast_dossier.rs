@@ -6,7 +6,8 @@
 //! written, then read back with a reader of PDF: its pages, A4 landscape, their head, sentence and
 //! footer (AC1); their text, in the third person, every figure the screens' (AC2); their colours
 //! (AC3); the pages left out and a cost missing (AC4); the file written where the save dialog says,
-//! the same bytes for the same day (AC5).
+//! the same bytes for the same day (AC5). CPT-27.33: the six last pages, from the income
+//! statement to the scenarios, read back the same way.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod forecast_support;
@@ -21,8 +22,9 @@ use comptoir_journal::testing::contract::time;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::commands::{
     add_forecast_sale_inner, change_forecast_inner, export_forecast_dossier_inner,
-    forecast_dossier_inner, list_shown_changes_inner, read_forecast_export_inner,
-    read_forecast_summary_inner, read_forecast_year_inner, undo_write_inner,
+    forecast_dossier_inner, list_shown_changes_inner, read_forecast_cash_inner,
+    read_forecast_export_inner, read_forecast_summary_inner, read_forecast_year_inner,
+    undo_write_inner,
 };
 use comptoir_lib::contract::{
     ForecastDossierChoice, ForecastExported, ForecastPageKey, JournalAction, JournalSaid,
@@ -213,13 +215,18 @@ async fn step_1_activite_says_the_facts_typed_and_their_undo_takes_them_away() {
 // ---------- the dossier read back ----------
 
 /// Every page of the sheet, as it opens.
-const EVERY_PAGE: [ForecastPageKey; 5] = [
+const EVERY_PAGE: [ForecastPageKey; 7] = [
     ForecastPageKey::Cover,
     ForecastPageKey::Project,
     ForecastPageKey::Sales,
     ForecastPageKey::Assumptions,
     ForecastPageKey::Charges,
+    ForecastPageKey::IncomeStatement,
+    ForecastPageKey::CashPlan,
 ];
+
+/// The pages of the dossier with every page checked.
+const PAGES: usize = 10;
 
 /// The footer of every page but the cover, on the set's today.
 const FOOTER: &str = "\u{C9}tabli le 30 nov. 2026, sc\u{E9}nario de base, sans TVA";
@@ -361,16 +368,16 @@ fn commandes_de_fetes() -> Value {
 
 // ---------- AC1 ----------
 
-/// AC1: every page chosen, the dossier holds the seven pages of this ticket in A4 landscape, each
-/// but the cover with the head, its title and the footer with its number out of seven; the cover
-/// says the venue, the years and the figures of the example as the screens write them.
+/// AC1: every page chosen, the dossier holds its pages in A4 landscape, each but the cover with the
+/// head, its title and the footer with its number out of all; the cover says the venue, the years
+/// and the figures of the example as the screens write them, and names every part.
 #[tokio::test]
-async fn ac1_the_seven_pages_their_frame_and_the_figures_of_the_cover() {
+async fn ac1_the_pages_their_frame_and_the_figures_of_the_cover() {
     let station = ForecastStation::loaded(WITHOUT_VAT).await;
     let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
     let dossier = read_back(&bytes);
 
-    assert_eq!(dossier.sizes, vec![(297.0, 210.0); 7]);
+    assert_eq!(dossier.sizes, vec![(297.0, 210.0); PAGES]);
     let titles = [
         "02 Le projet",
         "03 Les ventes",
@@ -378,6 +385,9 @@ async fn ac1_the_seven_pages_their_frame_and_the_figures_of_the_cover() {
         "05 Les hypoth\u{E8}ses, les ventes",
         "06 Les hypoth\u{E8}ses, le calendrier et les charges",
         "07 Les charges",
+        "08 Compte de r\u{E9}sultat et seuil",
+        "09 Plan de tr\u{E9}sorerie 2027",
+        "10 Le compte en fin de mois",
     ];
     for (at, title) in titles.iter().enumerate() {
         let number = at + 2;
@@ -387,7 +397,7 @@ async fn ac1_the_seven_pages_their_frame_and_the_figures_of_the_cover() {
             "Dossier pr\u{E9}visionnel 2027 \u{E0} 2029",
             title,
             FOOTER,
-            &format!("{number} sur 7"),
+            &format!("{number} sur {PAGES}"),
         ] {
             assert!(page.contains(said), "page {number} says {said}: {page}");
         }
@@ -429,7 +439,7 @@ async fn ac1_the_seven_pages_their_frame_and_the_figures_of_the_cover() {
         "81 % des d\u{E9}penses sur devis ou contrat",
         "28 459 \u{20AC} de seuil de rentabilit\u{E9}, 59 493 \u{20AC} avec la r\u{E9}mun\u{E9}ration vis\u{E9}e",
         "Chiffre d'affaires 54 614 58 983 61 932",
-        "Sommaire : le projet, les ventes, les hypoth\u{E8}ses, les charges.",
+        "Sommaire : le projet, les ventes, les hypoth\u{E8}ses, les charges, le compte de r\u{E9}sultat, la tr\u{E9}sorerie.",
     ] {
         assert!(cover.contains(said), "the cover says {said}: {cover}");
     }
@@ -569,8 +579,8 @@ async fn ac3_the_plum_of_the_venue_nothing_green_and_the_first_letter_without_a_
     assert_eq!(the_dossier_in_memory(&in_memory).await, bytes);
 
     let without = read_back(&the_dossier_in_memory(&in_memory.without_a_logo()).await);
-    assert_eq!(without.texts.len(), 7);
-    for number in 2..=7 {
+    assert_eq!(without.texts.len(), PAGES);
+    for number in 2..=PAGES {
         let page = without.page(number);
         assert!(
             page.contains("P P\u{E2}tisserie exemple") || page.starts_with("P "),
@@ -653,7 +663,7 @@ async fn ac4_a_cost_missing_is_said_on_the_cover_and_on_each_page_it_reaches() {
     let (bytes, _) = the_dossier(&on_sqlite, &EVERY_PAGE).await;
     let dossier = read_back(&bytes);
     let note = "Un co\u{FB}t manque : le co\u{FB}t de \u{AB} Commandes de f\u{EA}tes \u{BB} est compt\u{E9} sans";
-    for number in [1, 3, 4, 5] {
+    for number in [1, 3, 4, 5, 8, 9, 10] {
         let page = dossier.page(number);
         assert!(page.contains(note), "page {number}: {page}");
         assert!(page.contains("au plus"), "page {number}: {page}");
@@ -758,4 +768,87 @@ async fn ac5_the_dossier_is_written_where_the_save_dialog_says_the_same_bytes_ea
     .expect("the export run");
     assert_eq!(outcome, ForecastExported::Cancelled);
     assert!(cancelled.said.lock().expect("said").is_empty());
+}
+
+// ---------- CPT-27.33 ----------
+
+/// The cells of a row of a screen's table as the dossier writes them, one after the other.
+fn written_row(row: &comptoir_lib::contract::FigureRow) -> String {
+    (row.cells.iter())
+        .map(|cell| normalized(cell.text.trim_end_matches('\u{20AC}')))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// CPT-27.33 AC1: page 8 gives the income statement over the three years, its result and its
+/// self-financing capacity, then the break-even without pay and with the pay aimed for.
+#[tokio::test]
+async fn cpt_27_33_ac1_the_income_statement_and_the_break_even() {
+    let station = ForecastStation::loaded(WITHOUT_VAT).await;
+    let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
+    let page = read_back(&bytes).page(8).to_string();
+
+    for said in [
+        "08 Compte de r\u{E9}sultat et seuil",
+        "1 517 \u{20AC} de r\u{E9}mun\u{E9}ration par mois la premi\u{E8}re ann\u{E9}e, 1 922 \u{20AC} la troisi\u{E8}me ; sans r\u{E9}mun\u{E9}ration, le seuil est atteint fin juillet.",
+        "2027 2028 2029 Chiffre d'affaires 54 614 58 983 61 932",
+        "Achats consomm\u{E9}s \u{2212} 6 198",
+        "Cotisations de l'exploitant \u{2212} 7 100",
+        "Exc\u{E9}dent brut d'exploitation 21 096",
+        "R\u{E9}sultat de l'exercice 18 204 21 536 23 066",
+        "Par mois 1 517 1 795 1 922",
+        "Capacit\u{E9} d'autofinancement 20 757 24 089 25 620",
+        "Seuil sans r\u{E9}mun\u{E9}ration 28 459 \u{20AC} atteint fin juillet 2027",
+        "Seuil avec 1 800 \u{20AC} par mois 59 493 \u{20AC} il manque 4 880 \u{20AC}",
+        "Taux de marge 69,6 % cotisations d\u{E9}duites",
+    ] {
+        assert!(page.contains(said), "page 8 says {said}: {page}");
+    }
+}
+
+/// CPT-27.33 AC2: page 9 ends the months as Trésorerie writes them, from 6 770 to 8 453; page 10
+/// says the lowest point, the highest and the year end of the curve.
+#[tokio::test]
+async fn cpt_27_33_ac2_the_cash_plan_and_the_curve_of_the_account() {
+    let station = ForecastStation::loaded(WITHOUT_VAT).await;
+    let cash = comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| read_forecast_cash_inner(&ports, None).await
+    )
+    .expect("Tr\u{E9}sorerie read");
+    let ends = (cash.table.rows.iter())
+        .find(|row| row.label == "Fin du mois")
+        .map(written_row)
+        .expect("the end of each month");
+    let (bytes, _) = the_dossier(&station, &EVERY_PAGE).await;
+    let dossier = read_back(&bytes);
+
+    assert!(
+        ends.starts_with("6 770 ") && ends.ends_with(" 8 453"),
+        "{ends}"
+    );
+    let plan = dossier.page(9);
+    for said in [
+        "Le compte ne passe jamais sous z\u{E9}ro ; au plus bas, 5 754 \u{20AC} fin mars.",
+        "janv. f\u{E9}vr. mars avr. mai juin juil. ao\u{FB}t sept. oct. nov. d\u{E9}c. Total",
+        "D\u{E9}marrage 7 850",
+        "Pr\u{E9}l\u{E8}vements \u{2013} \u{2212} 1 800",
+        &format!("Fin du mois {ends}"),
+    ] {
+        assert!(plan.contains(said), "page 9 says {said}: {plan}");
+    }
+    let curve = dossier.page(10);
+    for said in [
+        "10 Le compte en fin de mois",
+        "De 5 754 \u{20AC} au plus bas \u{E0} 10 281 \u{20AC} au plus haut",
+        &format!("0 {ends} janv."),
+        "Au plus bas 5 754 \u{20AC} fin mars 2027",
+        "Au plus haut 10 281 \u{20AC} fin septembre 2027",
+        "En fin d'ann\u{E9}e 8 453 \u{20AC} apr\u{E8}s 19 800 \u{20AC} de pr\u{E9}l\u{E8}vements",
+    ] {
+        assert!(curve.contains(said), "page 10 says {said}: {curve}");
+    }
 }

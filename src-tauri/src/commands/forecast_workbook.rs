@@ -1941,10 +1941,9 @@ pub(super) fn project_shown(read: &FiguresRead) -> ForecastProjectShown {
     }
 }
 
-/// The pages of the dossier offered on the tab "Dossier PDF", in its order, each checked: those this
-/// dossier writes, the pages from the income statement on coming with them (CPT-27.33, gap
-/// G-27.16-3).
-fn pages_offered() -> Vec<ForecastPageShown> {
+/// The pages of the dossier offered on the tab "Dossier PDF", in its order, each checked; the cash
+/// plan says the months of the first year.
+fn pages_offered(cash_detail: &str) -> Vec<ForecastPageShown> {
     [
         (
             ForecastPageKey::Cover,
@@ -1970,6 +1969,16 @@ fn pages_offered() -> Vec<ForecastPageShown> {
             ForecastPageKey::Charges,
             "Les charges",
             "fourchettes et sources",
+        ),
+        (
+            ForecastPageKey::IncomeStatement,
+            "Compte de r\u{E9}sultat et seuil",
+            "3 ans",
+        ),
+        (
+            ForecastPageKey::CashPlan,
+            "Plan de tr\u{E9}sorerie",
+            cash_detail,
         ),
     ]
     .into_iter()
@@ -2054,7 +2063,7 @@ where
         ),
         project: project_shown(&read),
         parts,
-        pages: pages_offered(),
+        pages: pages_offered(&cash_detail),
         scenarios,
     })
 }

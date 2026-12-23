@@ -264,7 +264,12 @@ test("CPT-27.16 AC2 AC5: the presentation and each fact typed are kept once left
   await sheet.getByRole("checkbox", { name: /^Les charges/u }).uncheck();
   const sent = answerCommand(page, {
     command: "exportForecastDossier",
-    arguments: [{ ...DOSSIER_AS_IT_OPENS, pages: ["cover", "sales", "assumptions"] }],
+    arguments: [
+      {
+        ...DOSSIER_AS_IT_OPENS,
+        pages: ["cover", "sales", "assumptions", "income_statement", "cash_plan"],
+      },
+    ],
     answer: { outcome: "cancelled" },
   });
   await sheet.getByRole("button", { name: "Exporter…" }).click();
