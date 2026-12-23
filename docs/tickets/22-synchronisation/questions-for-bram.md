@@ -104,7 +104,9 @@ Why A: S is already the largest epic after M4, and elicitation depends on client
 
 # Second round, the tickets of S
 
-The points the decisions of 2026-12-23 and the redrawn mockups leave open, written with the tickets the same day and rewritten after an independent review of them. Each gives its options with Claude's recommendation first; the tickets follow the recommendation until Bram answers, and the answers go to `decisions.md` with their date. Questions 3, 12 and 14 would amend a decision taken today (choices 3, 5 and 8): each says so.
+**Answered by Bram on 2026-12-23**: "Oui, tes recos". Every recommendation, option A of each question, is decided and written in [`../../decisions.md`](../../decisions.md), "The second round of the synchronisation (S)"; questions 3, 12 and 14 amend choices 3, 5 and 8. The 21 mockups are validated the same day.
+
+The points the decisions of 2026-12-23 and the redrawn mockups leave open, written with the tickets the same day and rewritten after an independent review of them. Each gives its options with Claude's recommendation first; the answers go to `decisions.md` with their date. Questions 3, 12 and 14 would amend a decision taken today (choices 3, 5 and 8): each says so.
 
 ## 1. Where do the server and its backups live?
 
@@ -170,7 +172,7 @@ The proposal of 2026-12-03, kept in `S-assistant-web`, draws a switch "Écriture
 - **A. No switch: a line says that deletions and bulk writes wait in Activité, "À valider", as Q-209 holds for every assistant (recommended).**
 - B. Keep the switch, off meaning the assistant on the web deletes and writes in bulk without asking. A change of Q-209 for this assistant alone.
 
-Why A: one rule for every assistant. The mockup keeps the switch until you answer.
+Why A: one rule for every assistant.
 
 ## 8. How long does an access of the assistant on the web last?
 
@@ -227,7 +229,7 @@ Why A: the simplest rule to hold, and the one where no write ever crosses two ve
 - **A. No switch: a linked Mac always synchronises, "Synchroniser maintenant" staying for the impatient (recommended).**
 - B. Keep it, off meaning the Mac exchanges only on "Synchroniser maintenant".
 
-Why A: a Mac that forgets to synchronise is the source of the conflicts S is built to avoid. The mockup keeps the switch until you answer.
+Why A: a Mac that forgets to synchronise is the source of the conflicts S is built to avoid.
 
 ## 14. Which assistants may sign in (amends choice 8)
 

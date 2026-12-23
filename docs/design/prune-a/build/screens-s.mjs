@@ -69,7 +69,7 @@ const stations = (other = true) => [
     srow("Ajouter un poste", "Un autre Mac, ou plus tard un téléphone", B("Clé pour un autre poste", { size: "small", icon: "plus" }))),
 ];
 const paneLinked = [
-  sgroup(serverRow(), srow("Synchroniser automatiquement", "À chaque changement, et toutes les 5 minutes", toggle(true))),
+  sgroup(serverRow("Relié, synchronisé aujourd'hui à 14:20. À chaque changement, et toutes les 5 minutes")),
   ...stations(),
   T("div", { style: { display: "flex", justifyContent: "space-between" } }, B("Se délier"), B("Synchroniser maintenant")),
 ];
@@ -236,7 +236,7 @@ const paneWeb = (code) => [
   local,
   head(`Sur le web, par ${SERVER}`),
   sgroup(srow("Adresse à donner à l'assistant", null, mono(`https://${SERVER}/mcp`), B("Copier", { size: "small" })),
-    srow("Écritures à valider", "Suppressions et changements en lot attendent dans Activité, « À valider »", toggle(true))),
+    srow("Écritures à valider", "Les suppressions et les changements en lot de l'assistant attendent dans Activité, « À valider », comme pour tout assistant")),
   head("Accès donnés", hint("1")),
   sgroup([badge("blue", "bot"), ...srow("ChatGPT", "Donné le 2 déc. sur ce poste, dernière demande aujourd'hui à 10:05", B("Révoquer", { size: "small" }))],
     code ? [badge("blue", "key-round"), codeBox] : srow("Donner un accès", "L'assistant te demandera un code de ce poste", B("Donner un code", { size: "small", icon: "plus" }))),
@@ -265,11 +265,11 @@ const scrConsent = () => browser(...consentHead("ChatGPT demande l'accès aux do
 const scrConsentDone = () => browser(...consentHead("Accès donné à ChatGPT", "Tu peux revenir à ChatGPT. L'accès apparaît dans Réglages, Assistant, sur chaque poste relié, et s'y révoque."),
   X("Callout", { tone: "info", compact: true, icon: "check", title: "Ce que ChatGPT écrit" }, T("p", {}, "Chaque écriture est dans Activité, au nom de ChatGPT, et s'annule comme les autres.")));
 
-// ---------- the block of the canvas page "En cours" ----------
+// ---------- the screens of S, validated by Bram on 2026-12-23 ----------
 const settingsScreen = (tab, pane, state = "sync") => () => recS(state, settingsS(tab, pane));
-export const SYNCHRONISATION = {
+const SYNCHRONISATION = {
   id: "synchronisation",
-  title: "S. La synchronisation : les écrans à valider",
+  title: "S. La synchronisation",
   intro: "Redessinés le 23 déc. sur tes réponses (« Oui, tes recos ») : la dernière écriture gagne par champ ; une écriture qui casse une règle est ajustée quand elle peut, sinon refusée et dite ; un poste se relie par une clé faite sur un poste relié ; un poste qui rejoint prend les données du serveur, une copie gardée ; une seule version des données ; ChatGPT entre par OAuth avec un code de six chiffres. Les postes ont un nom tapé (« Mac du comptoir », « Mac de l'atelier », exemples) au lieu de « Autre poste 00b2 ». Les huit écrans gardés de l'étude le sont, noms à part ; les autres sont nouveaux ou redessinés. Une fois validés, ils deviennent la référence du jalon S et les tickets de l'épopée 22 s'y appuient.",
   rows: [
     ["S-reglages-seul", "Réglages, Synchronisation : ce poste seul", settingsScreen("Synchronisation", paneAlone(false)), "Gardé, avec un champ de plus : le nom de ce poste, le nom du Mac par défaut, que les autres postes et Activité diront. L'adresse est à taper, la clé à coller."],
@@ -279,7 +279,7 @@ export const SYNCHRONISATION = {
     ["S-rejoindre", "Rejoindre : remplacer les données de ce poste", () => recS("sync", [settingsS("Synchronisation", paneAlone(true)),
       nalert({ top: 230, width: 300, title: "Remplacer les données de ce poste par celles du serveur ?", text: `Le serveur a 15 articles et 17 recettes, venus de ${OTHER}. Les 2 articles de ce poste seront remplacés. Une copie de ce poste est gardée.`, buttons: [["Remplacer", "danger"], ["Annuler", "default"]] })]),
       "Gardé, le poste nommé. Comme un import : la confirmation compte ce qui est remplacé, une copie du poste est gardée, l'établissement et le prévisionnel du serveur restent."],
-    ["S-reglages-relie", "Réglages, Synchronisation : relié, deux postes", settingsScreen("Synchronisation", paneLinked), "Gardé, les postes par leur nom ; « Renommer » sur ce poste, « Retirer » sur un autre (il ne peut plus échanger, ses données restent sur lui). Nouvelle ligne « Ajouter un poste » qui fait la clé du suivant. « Synchroniser automatiquement » reste dessiné en attendant ta réponse (question 13 du second tour) ; la recommandation est de l'enlever."],
+    ["S-reglages-relie", "Réglages, Synchronisation : relié, deux postes", settingsScreen("Synchronisation", paneLinked), "Gardé, les postes par leur nom ; « Renommer » sur ce poste, « Retirer » sur un autre (il ne peut plus échanger, ses données restent sur lui). Nouvelle ligne « Ajouter un poste » qui fait la clé du suivant. Plus d'interrupteur « Synchroniser automatiquement » (question 13 du second tour) : un poste relié synchronise toujours, à chaque changement et toutes les 5 minutes ; « Synchroniser maintenant » reste."],
     ["S-cle-poste", "Une clé pour un autre poste", () => recS("sync", [settingsS("Synchronisation", paneLinked), overSettings(keySheet)]), "Nouveau. Une feuille sur Réglages : la clé en texte et en QR code pour le téléphone de Mobile, valable dix minutes et une fois, montrée une seule fois. « Annuler la clé » la rend inutilisable tout de suite."],
     ["S-delier", "Se délier du serveur", () => recS("sync", [settingsS("Synchronisation", paneLinked),
       nalert({ top: 230, width: 300, title: `Se délier de ${SERVER} ?`, text: `Ce poste garde ses données, mais ne reçoit plus celles de ${OTHER}. Ses changements en attente restent sur lui.`, buttons: [["Se délier", "danger"], ["Annuler", "default"]] })]),
@@ -293,13 +293,13 @@ export const SYNCHRONISATION = {
     ["S-activite-distinct", "Activité : un article rendu distinct", () => scrActDistinct(), "Nouveau. Deux « Beurre doux » créés hors ligne sur deux Macs : le second arrivé est gardé sous « Beurre doux (2) », rien n'est perdu. L'inspecteur dit pourquoi et offre « Renommer » et « Fusionner »."],
     ["S-activite-fusion", "Fusionner l'article rendu distinct", () => scrActMerge(), "Nouveau, sur la fusion de M3 : la feuille part avec l'article à garder déjà choisi. La fusion est un changement comme un autre, sur tous les postes."],
     ["S-activite-annuler-autre", "Annuler un changement d'un autre poste", () => scrActUndoOther(), "Nouveau, la feuille d'aujourd'hui avec une phrase de plus : l'annulation part vers les autres postes, et n'est pas gardée si ce prix y a changé entre-temps (Activité le dirait comme une écriture pas gardée)."],
-    ["S-assistant-web", "Réglages, Assistant : sur le web, par le serveur", settingsScreen("Assistant", paneWeb(false)), "Redessiné. Plus de clé à coller : ChatGPT entre par OAuth. On lui donne l'adresse ; il ouvre une page du serveur qui demande un code de ce poste. Les accès donnés sont listés et se révoquent ici, sur n'importe quel poste relié. L'interrupteur « Écritures à valider » reste dessiné en attendant ta réponse (question 7 du second tour) ; la recommandation est une ligne de texte, Q-209 valant pour tout assistant."],
+    ["S-assistant-web", "Réglages, Assistant : sur le web, par le serveur", settingsScreen("Assistant", paneWeb(false)), "Redessiné. Plus de clé à coller : ChatGPT entre par OAuth. On lui donne l'adresse ; il ouvre une page du serveur qui demande un code de ce poste. Les accès donnés sont listés et se révoquent ici, sur n'importe quel poste relié. Plus d'interrupteur « Écritures à valider » (question 7 du second tour) : une ligne de texte dit que les suppressions et les changements en lot attendent dans Activité, Q-209 valant pour tout assistant."],
     ["S-assistant-web-code", "Réglages, Assistant : un code donné", settingsScreen("Assistant", paneWeb(true)), "Redessiné. Six chiffres, dix minutes, une fois. Il ne sert qu'à la page du serveur, jamais ailleurs."],
     ["S-consentement", "La page du serveur qui demande le code", scrConsent, "Nouveau. Servie par le serveur, en français, dans le navigateur que l'assistant ouvre. Elle dit qui demande (le nom de son document d'identité), l'hôte où le navigateur revient après l'accord (ici chatgpt.com ; un hôte de la machine seule est signalé), ce que l'assistant pourra faire, demande le code ; « Autoriser » s'active aux six chiffres, « Refuser » renvoie un refus à l'assistant. Un mauvais code le dit sous les cases ; après cinq essais, la page attend un quart d'heure."],
     ["S-consentement-fait", "L'accès donné", scrConsentDone, "Nouveau. La page renvoie ensuite d'elle-même à ChatGPT."],
   ],
 };
 
-// the reference rows, once Bram validates the block; until then the screens of S live on the page "En cours" only, so
-// that no artboard of the canvas is written twice
-export const SCREENS_S = [];
+// the reference rows of milestone S, validated by Bram on 2026-12-23 ("Oui, tes recos"); the page "En cours" no longer
+// holds them, so that no artboard of the canvas is written twice
+export const SCREENS_S = SYNCHRONISATION.rows.map(([key, title, build]) => [key, "Synchronisation", title, build, "S"]);
