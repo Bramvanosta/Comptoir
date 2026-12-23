@@ -1709,6 +1709,16 @@ export const catalog = {
       namePlaceholder: "Le nom de ton établissement",
       nameMissing: "Écris le nom de l'établissement.",
       nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+      // The logo and the colour of the venue (CPT-27.25), and the popover "Changer…" opens.
+      logo: "Logo et couleur",
+      logoSaid:
+        "En tête du dossier PDF : sa couverture, un filet sur chaque page et ses graphiques",
+      changeLogo: "Changer…",
+      colour: "Couleur",
+      colourSaid:
+        "Foncée, pour le blanc du logo ; imprimée en noir et blanc, elle reste un gris foncé.",
+      logoRefused: "Choisis une icône du catalogue.",
+      colourRefused: "Choisis une des couleurs proposées.",
       timeZone: "Fuseau horaire",
       timeZoneHint: "Il dit quel jour on est : un prix daté de demain attend minuit pour compter.",
       timeZoneRefused: "Choisis un fuseau horaire de la liste.",

@@ -15,6 +15,7 @@ import { type Sent, sent } from "../api/sent.ts";
 import { type Listing, ListingStatus, useListing } from "../listing/listing.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { SettingsGroup, SettingsRow } from "./settings-parts.tsx";
+import { VenueLogo } from "./venue-logo.tsx";
 
 type NotDone = Exclude<Sent<ShownVenue, ErrorDto>, { data: ShownVenue }>;
 
@@ -32,6 +33,12 @@ function refusalOf(t: TFunction, failed: NotDone): string {
   }
   if (failure.data.field === "timeZone") {
     return t("settings.venue.timeZoneRefused");
+  }
+  if (failure.data.field === "logo") {
+    return t("settings.venue.logoRefused");
+  }
+  if (failure.data.field === "colour") {
+    return t("settings.venue.colourRefused");
   }
   return t(
     failure.data.reason === "empty" ? "settings.venue.nameMissing" : "settings.venue.nameRefused",
@@ -135,14 +142,18 @@ export function VenueFields({
   const zones = useListing(listTheZones);
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
 
-  async function change(sentChange: VenueChange): Promise<void> {
+  /** Sends a change: the venue the core answers is shown, or what to say of its refusal is given. */
+  async function sendChange(sentChange: VenueChange): Promise<string | undefined> {
     const changed = await sent(() => answerOrError(desktopApi.changeVenue(sentChange)));
     if ("data" in changed) {
-      setRefusal(undefined);
       onChanged(changed.data);
-      return;
+      return undefined;
     }
-    setRefusal(refusalOf(t, changed));
+    return refusalOf(t, changed);
+  }
+
+  async function change(sentChange: VenueChange): Promise<void> {
+    setRefusal(await sendChange(sentChange));
   }
 
   return (
@@ -151,6 +162,9 @@ export function VenueFields({
         <div className="venue-name">
           <VenueName venue={venue} onChanged={onChanged} />
         </div>
+      </SettingsRow>
+      <SettingsRow name={t("settings.venue.logo")} said={t("settings.venue.logoSaid")}>
+        <VenueLogo venue={venue} onChange={sendChange} />
       </SettingsRow>
       <SettingsRow name={t("settings.venue.timeZone")} said={t("settings.venue.timeZoneHint")}>
         <Select

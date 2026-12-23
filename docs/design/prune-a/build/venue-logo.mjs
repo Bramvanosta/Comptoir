@@ -1,5 +1,5 @@
-// The logo and the colour of the venue (CPT-27.25), drawn to be validated by Bram before they are built
-// (decisions.md, "The choices of the tickets of M4", choice 20): the row "Logo et couleur" of Réglages, tab
+// The logo and the colour of the venue (CPT-27.25), validated by Bram on 2026-12-23 with the eight colours as
+// they are (decisions.md, "The choices of the tickets of M4", choice 20, and "The logo and the colour of the venue"): the row "Logo et couleur" of Réglages, tab
 // Établissement, under the name, as the export sheet (`Previsionnel-export-pdf`) calls it "ta fiche
 // Établissement"; its "Changer…" opens a popover with the grid of the catalogue, searched, as a recipe's
 // icon is chosen (CPT-25.24, the grid by the groups of the catalogue of 0.1.0-rc.6), and the eight colours
