@@ -37,7 +37,7 @@ use crate::domain::invoice_line_price::{
 };
 use crate::domain::offer::{Offer, OfferDescription, OfferId, OfferVariant, VariantsOutcome};
 use crate::domain::offer_details::{MAXIMUM_DETAIL_LENGTH, OfferDetails};
-use crate::domain::offer_price::PackDoesNotConvert;
+use crate::domain::offer_price::{PackDoesNotConvert, pack_in_the_unit_of};
 use crate::domain::pack::Pack;
 use crate::domain::purchase_price::{PurchasePrice, PurchasePriceDescription, current_price_among};
 use crate::domain::supplier::SupplierId;
@@ -70,6 +70,12 @@ pub enum RecordInvoiceOutcome {
         line: InvoiceLineId,
         missing: PackDoesNotConvert,
     },
+    /// `pack_does_not_convert`: the pack of the offer the line gains does not convert to the unit
+    /// of its article, which changed its dose since the line was linked (CPT-6, 2026-12-23).
+    PackNotInTheUnitOfItsArticle {
+        line: InvoiceLineId,
+        missing: PackDoesNotConvert,
+    },
     /// `offer_given_twice`: these lines give one offer, or gain one article the same offer.
     OfferGivenTwice { lines: Vec<InvoiceLineId> },
     /// `date_priced_by_an_invoice`: the offer of the line has a price of the invoice's day that
@@ -99,7 +105,9 @@ impl RecordInvoiceOutcome {
             Self::LinesToLink { .. } => "lines_to_link",
             Self::LinePriceMissing { .. } => "line_price_missing",
             Self::VatRateMissing { .. } => "vat_rate_missing",
-            Self::PackDoesNotConvert { .. } => "pack_does_not_convert",
+            Self::PackDoesNotConvert { .. } | Self::PackNotInTheUnitOfItsArticle { .. } => {
+                "pack_does_not_convert"
+            }
             Self::OfferGivenTwice { .. } => "offer_given_twice",
             Self::DatePricedByAnInvoice { .. } => "date_priced_by_an_invoice",
             Self::Article(CreateArticleOutcome::NameAlreadyUsed { .. }) => "name_already_used",
@@ -438,6 +446,13 @@ fn said_of_the_line(outcome: &RecordInvoiceOutcome, line: &InvoiceLine) -> Strin
             "the pack of the line \"{label}\" does not convert to the pack of its offer: from \
              {from} to {to}"
         ),
+        RecordInvoiceOutcome::PackNotInTheUnitOfItsArticle {
+            missing: PackDoesNotConvert { from, to },
+            ..
+        } => format!(
+            "the pack of the line \"{label}\" does not convert to the unit of its article: from \
+             {from} to {to}"
+        ),
         _ => format!("the line \"{label}\" is refused"),
     }
 }
@@ -556,6 +571,13 @@ where
                     }
                 }
                 return Ok(Err(NotGiven::ToLink));
+            }
+            // The article may have changed its dose since the line was linked (CPT-6): the pack
+            // the line gains is checked again in the unit it is dosed in now.
+            if let Err(missing) = pack_in_the_unit_of(&article, pack.size()) {
+                return Ok(Err(NotGiven::Refused(
+                    RecordInvoiceOutcome::PackNotInTheUnitOfItsArticle { line: id, missing },
+                )));
             }
             let unit = line.pack_name().and_then(pack_of_a_unit);
             let named = line_pack_named(line.pack_name(), &offers);

@@ -91,8 +91,10 @@ reads one, or records an invoice. Tell the person to drop it on Factures.
 
 - `change_article` keeps the unit of an article. `preview_article_dose` reads what dosing it in
   another unit would change: what still converts stays as typed, a row that would stop converting
-  takes the value given in `values`, and a packaging always takes its quantity per piece in the
-  new unit. An article sold on a channel stays in pieces.
+  takes the value given in `values`, a packaging always takes its quantity per piece in the new
+  unit, and each invoice still to review whose line holds the article is named in `invoices`: it
+  stays to review, and its line is checked again in the new unit when it is recorded. An article
+  sold on a channel stays in pieces.
 - `change_article_dose` does not change the unit: the change rewrites the offers, the recipes and
   the packaging of the article at once, so it waits for a person, as `merge_articles` does. It
   leaves a request to validate in Activité, changes nothing until a person accepts it there, which

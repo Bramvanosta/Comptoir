@@ -12,6 +12,7 @@ import {
   Lines,
   List,
   ListRow,
+  ReceiptIcon,
   RowTone,
   SegmentedSize,
   Sheet,
@@ -28,7 +29,7 @@ import {
 } from "@comptoir/ui";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { generatePath, useNavigate } from "react-router";
 import type {
   ArticleDoseTyped,
   Conversion,
@@ -147,8 +148,9 @@ function DoseRow({
  * article holds them and saved with it; its offers, the lines of the recipes that hold it and, for
  * a packaging, its packaging, each converting as typed or taking a value in the new unit; "Ce que
  * ça change", the price of the preferred offer before and after, and the recipes whose cost would
- * be incomplete; or, for an article sold on a channel, the channels that keep it in pieces, each
- * opened from the sheet. Everything it says is the core's, previewed again as a weight or a value
+ * be incomplete; the invoices still to review that hold the article, each opened from the sheet
+ * (mockup `Dosage-factures`, decided by Bram on 2026-12-23); or, for an article sold on a channel,
+ * the channels that keep it in pieces, each opened from the sheet. Everything it says is the core's, previewed again as a weight or a value
  * is typed, the latest asked winning; a weight typed fills the rows again. The primary button
  * sends the change; a refusal of the core is said in the sheet, which stays open.
  */
@@ -355,6 +357,37 @@ export function ArticleDoseSheet({
           {article.type === "packaging"
             ? part(t("purchasing.article.dose.packaging"), shown.packaging)
             : null}
+          {shown.invoices.length === 0 ? null : (
+            <SheetPart isDivided label={t("purchasing.article.dose.invoices")}>
+              <List>
+                {shown.invoices.map((invoice) => (
+                  <ListRow
+                    key={invoice.invoiceId}
+                    title={invoice.title}
+                    subtitle={invoice.detail}
+                    subtitleTone={invoice.warns ? RowTone.Warn : RowTone.Plain}
+                    badge={{ colour: BadgeColour.Slate, icon: ReceiptIcon }}
+                  >
+                    <Button
+                      size={ButtonSize.Small}
+                      onClick={() =>
+                        void navigate(generatePath(Path.Invoice, { id: invoice.invoiceId }))
+                      }
+                    >
+                      {t("purchasing.article.dose.open")}
+                    </Button>
+                  </ListRow>
+                ))}
+              </List>
+              {shown.invoicesSaid === null ? null : (
+                <div className="article-dose-said">
+                  <Text size={TextSize.Small} tone={TextTone.Muted}>
+                    {shown.invoicesSaid}
+                  </Text>
+                </div>
+              )}
+            </SheetPart>
+          )}
           {shown.changes.length === 0 && shown.incomplete === null ? null : (
             <SheetPart isDivided label={t("purchasing.article.dose.changes")}>
               <Lines>

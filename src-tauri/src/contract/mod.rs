@@ -97,8 +97,8 @@ pub use costs::{
 pub use deletions::{DeletedKind, DeletionNotUndone, DeletionToUndo, UndoReason, WriteNotUndone};
 pub use doses::{
     ArticleDoseTyped, DoseRowFate, DoseRowKind, DoseValueTyped, ShownArticleDose,
-    ShownArticleDosed, ShownDoseBlock, ShownDoseChange, ShownDoseNotice, ShownDoseRow,
-    ShownDoseWeight,
+    ShownArticleDosed, ShownDoseBlock, ShownDoseChange, ShownDoseInvoice, ShownDoseNotice,
+    ShownDoseRow, ShownDoseWeight,
 };
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exact::{

@@ -1346,6 +1346,20 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Mockup: assets/rc3/mockup-dosage-convertit-light-1280.png
 - Built: the CI artifact `component-screenshots`, article-offers-dose-done-light-1280.png
 
+### G-rc3-6-3
+- Ticket: CPT-6 follow-up decided by Bram on 2026-12-23, the invoices still to review in the sheet "Doser … en …"
+- Gap: The sentence under "Factures à relire", "Elles restent à relire : chaque ligne est vérifiée de nouveau à l'enregistrement.", is written small and muted; `Dosage-factures` writes it in the text of the sheet.
+- Followed: The sentence under "Ce que ça change" of the same sheet, which the build writes small and muted, so that the two parts read alike.
+- Mockup: assets/rc3/mockup-dosage-factures-light-1280.png
+- Built: the CI artifact `component-screenshots`, article-offers-dose-invoices-light-1280.png
+
+### G-rc3-6-4
+- Ticket: CPT-6 follow-up decided by Bram on 2026-12-23, the change of a dose asked by the assistant
+- Gap: No mockup draws the inspector of a change of dose asked as a request: the built one shows "Dosage en pièces demandé par …", then "Poids", "Offres", "Recettes", "Emballages", "Factures à relire" and "Ce que ça change", each a section of lines, and "Validée, le changement de dosage s'annule ici.".
+- Followed: The sheet `Dosage-convertit` and `Dosage-factures` said in the sections of the inspector of a request, as the inspector of a merge says its preview.
+- Mockup: assets/rc3/mockup-dosage-convertit-light-1280.png
+- Built: the CI artifact `component-screenshots`, activity-request-dose-light-1280.png
+
 ## Acceptance of 0.3.0-rc.2
 
 Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry compares the screen with the mockup it was built from.

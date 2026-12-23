@@ -1814,6 +1814,26 @@ fn dose_sections(previewed: &ShownArticleDose) -> Vec<RequestSection> {
     sections.extend(rows("Offres", &previewed.offers));
     sections.extend(rows("Recettes", &previewed.recipes));
     sections.extend(rows("Emballages", &previewed.packaging));
+    if !previewed.invoices.is_empty() {
+        let invoices = previewed
+            .invoices
+            .iter()
+            .map(|invoice| {
+                let mut named = line(&invoice.title, String::new());
+                named.value = None;
+                named.detail = Some(invoice.detail.clone());
+                named.warns = invoice.warns;
+                named
+            })
+            .collect();
+        let mut to_review = section(
+            "Factures \u{E0} relire",
+            Some(number(previewed.invoices.len())),
+            invoices,
+        );
+        to_review.note = previewed.invoices_said.clone();
+        sections.push(to_review);
+    }
     let mut changes: Vec<RequestLine> = previewed
         .changes
         .iter()

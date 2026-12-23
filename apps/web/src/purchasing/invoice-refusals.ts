@@ -46,6 +46,29 @@ function inputRefusal(t: TFunction, field: string | undefined, reason: string | 
 }
 
 /**
+ * What a pack that does not convert to the unit of its article lacks, by its dimension and the
+ * article's (CPT-6, 2026-12-23): the weight of a piece between grams and pieces, the weight of a
+ * litre between grams and litres; between pieces and litres no weight helps, a pack in the unit.
+ */
+function packRefusalOf(
+  from: unknown,
+  to: unknown,
+):
+  | "purchasing.invoice.refused.packMissesPieceWeight"
+  | "purchasing.invoice.refused.packMissesLitreWeight"
+  | "purchasing.invoice.refused.packDoesNotConvert" {
+  const between = (one: string, other: string) =>
+    (from === one && to === other) || (from === other && to === one);
+  if (between("mass", "piece")) {
+    return "purchasing.invoice.refused.packMissesPieceWeight";
+  }
+  if (between("mass", "volume")) {
+    return "purchasing.invoice.refused.packMissesLitreWeight";
+  }
+  return "purchasing.invoice.refused.packDoesNotConvert";
+}
+
+/**
  * What the screen of an invoice says of a refusal of the core, in the interface's words, never
  * the core's message, which is written for a developer: on the field the refusal names, by its
  * kind and, for a value not read, its reason (decisions.md, "The screen of an invoice read").
@@ -60,7 +83,7 @@ export function invoiceRefusalOf(t: TFunction, failure: ErrorDto): InvoiceRefusa
     case "pack_size_missing":
       return { field: "packSize", said: t("purchasing.article.sizeMissing") };
     case "pack_does_not_convert":
-      return { field, said: t("purchasing.invoice.refused.packDoesNotConvert") };
+      return { field, said: t(packRefusalOf(failure.data.from, failure.data.to)) };
     case "invalid_date":
       return { field: "date", said: t("purchasing.invoice.refused.date") };
     case "supplier_missing":

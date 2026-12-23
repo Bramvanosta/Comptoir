@@ -587,6 +587,10 @@ fn recording_refused(refusal: Refusal<RecordInvoiceOutcome>, read: &InvoiceRead)
         RecordInvoiceOutcome::PackDoesNotConvert {
             line,
             missing: PackDoesNotConvert { from, to },
+        }
+        | RecordInvoiceOutcome::PackNotInTheUnitOfItsArticle {
+            line,
+            missing: PackDoesNotConvert { from, to },
         } => {
             let (field, offer_id) = pack_field_of(read, line);
             ErrorDto::PackDoesNotConvert {

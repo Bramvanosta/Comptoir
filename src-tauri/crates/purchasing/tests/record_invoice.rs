@@ -1117,3 +1117,107 @@ fn cpt_20_a_second_line_of_the_same_variant_and_pack_is_refused_name_already_use
 
     assert_eq!(refused.outcome, LinkInvoiceLineOutcome::NameAlreadyUsed);
 }
+
+// CPT-6 (decided by Bram on 2026-12-23): an invoice still to review whose line gains an offer of
+// an article dosed again since the line was linked.
+
+/// Lait entier dosed again by the person, in the dose asked, its brique of 1 l given the value
+/// typed in the new unit when it would stop converting.
+fn milk_dosed_again(given: &Given, asked: comptoir_purchasing::DoseAsked) {
+    use comptoir_purchasing::testing::{InMemoryArticleSales, InMemoryDoseFollowers};
+    use comptoir_purchasing::{
+        ChangeArticleDosePorts, ChangeArticleDoseRequest, change_article_dose,
+    };
+    let ports = ChangeArticleDosePorts {
+        writes: &given.unit,
+        follows: &InMemoryDoseFollowers,
+        sales: &InMemoryArticleSales::default(),
+    };
+    let request = ChangeArticleDoseRequest {
+        article_id: article_id::LAIT_ENTIER.into(),
+        asked,
+        actor: Actor::Person,
+    };
+    at_once(change_article_dose(ports, request))
+        .unwrap_or_else(|e| panic!("the change: {e}"))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+}
+
+fn dosed_in(unit: Unit) -> comptoir_purchasing::DoseAsked {
+    comptoir_purchasing::DoseAsked {
+        unit,
+        piece_weight: None,
+        litre_weight: None,
+        given: comptoir_purchasing::ValuesGiven::default(),
+    }
+}
+
+/// CPT-6: the milk of GR-9001 linked to Lait entier in its brique of 1 l, then Lait entier dosed
+/// in pieces, its brique of Laiterie exemple counted as 1 piece: the brique the line gains counts
+/// no piece, and the recording is refused on that line, saying it lacks the conversion from the
+/// litre to the piece, nothing written.
+#[test]
+fn cpt_6_a_line_gaining_a_pack_its_article_no_longer_counts_after_its_dose_is_refused_naming_what_lacks()
+ {
+    use comptoir_kernel::{Dimension, Ratio};
+    use comptoir_purchasing::{DoseRow, ValuesGiven};
+    let given = Given::the_example_data();
+    let invoice = milk_of_grossiste_exemple(&given, "GR-9001", "27/11/2026", "0,95");
+    let mut in_pieces = dosed_in(Unit::Piece);
+    in_pieces.given = ValuesGiven {
+        values: vec![(DoseRow::Offer(brique_of_milk()), Ratio::of(1, 1))],
+    };
+    milk_dosed_again(&given, in_pieces);
+    let before = given.entries().len();
+
+    let refused = given
+        .desk()
+        .record(invoice.id())
+        .unwrap_or_else(|e| panic!("the unit: {e}"))
+        .expect_err("refused");
+
+    assert_eq!(
+        refused.outcome,
+        RecordInvoiceOutcome::PackNotInTheUnitOfItsArticle {
+            line: invoice.lines()[0].id(),
+            missing: comptoir_purchasing::PackDoesNotConvert {
+                from: Dimension::Volume,
+                to: Dimension::Piece,
+            },
+        }
+    );
+    assert_eq!(refused.outcome.word(), "pack_does_not_convert");
+    assert!(
+        refused
+            .message
+            .ends_with("does not convert to the unit of its article: from volume to piece"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(given.entries().len(), before, "nothing written");
+}
+
+/// CPT-6: the same line, Lait entier dosed in grams with a litre of 1,03 kg: the brique of 1 l
+/// converts with the weight of the article, and the invoice is recorded, the brique gained kept
+/// as the line gave it.
+#[test]
+fn cpt_6_a_line_gaining_a_pack_that_converts_with_the_weights_of_its_article_after_its_dose_is_recorded()
+ {
+    use comptoir_kernel::Ratio;
+    let given = Given::the_example_data();
+    let invoice = milk_of_grossiste_exemple(&given, "GR-9001", "27/11/2026", "0,95");
+    let mut in_grams = dosed_in(Unit::Gram);
+    in_grams.litre_weight = Some(Quantity::of(Ratio::of(103, 100), Unit::Kilogram));
+    milk_dosed_again(&given, in_grams);
+
+    given.recorded(invoice.id());
+
+    let grossiste: comptoir_purchasing::SupplierId = supplier_id::GROSSISTE.into();
+    let gained: Vec<Quantity> = given
+        .offers_of(article_id::LAIT_ENTIER.into())
+        .into_iter()
+        .filter(|offer| offer.supplier_id() == grossiste)
+        .map(|offer| offer.pack().size().clone())
+        .collect();
+    assert_eq!(gained, [Quantity::of(1, Unit::Litre)]);
+}

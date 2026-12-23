@@ -17,7 +17,7 @@ use comptoir_kernel::{
     Amount, CalendarDay, Name, Quantity, QuantityWireForm, Ratio, RatioWireForm, Unit,
 };
 use comptoir_purchasing::{
-    Article, ArticleToCreate, ArticleType, Invoice, InvoiceDescription, InvoiceFile,
+    Article, ArticleId, ArticleToCreate, ArticleType, Invoice, InvoiceDescription, InvoiceFile,
     InvoiceFileKind, InvoiceId, InvoiceLineDescription, InvoiceLineLink, InvoiceLineMatching,
     InvoiceLineProposal, InvoiceListing, InvoiceReadingFailure, InvoiceRepository, InvoiceState,
     LabelConfirmed, LabelConfirmedId, LabelLink, LeftBy, LinkedBy, ListedInvoice, Pack,
@@ -95,6 +95,13 @@ const RECORDED_OF_A_SUPPLIER_AND_A_NUMBER: [&str; 3] =
     invoices_where!("i.state = 'recorded' AND i.supplier_id = ? AND i.number = ?");
 const RECORDED_BETWEEN: [&str; 3] =
     invoices_where!("i.state = 'recorded' AND i.date >= ? AND i.date <= ?");
+/// The invoices to review with a line linked to an offer of the article, or to the article to gain
+/// an offer of it (CPT-6).
+const TO_REVIEW_HOLDING: [&str; 3] = invoices_where!(
+    "i.state = 'to_review' AND EXISTS (SELECT 1 FROM invoice_line AS k \
+     LEFT JOIN offer AS o ON o.id = k.offer_id WHERE k.invoice_id = i.id \
+     AND ((k.link = 'offer' AND o.article_id = ?) OR (k.link = 'article' AND k.article_id = ?)))"
+);
 
 /// The list of the invoices: one statement, each invoice with the name of its supplier, the count
 /// of its lines and of those still to link (linked to nothing, or to an offer or an article no
@@ -622,6 +629,14 @@ impl InvoiceListing for SqliteWriteUnit {
     ) -> Result<Vec<Invoice>, sqlx::Error> {
         let values = [from.to_string(), to.to_string()];
         invoices_outside_a_unit(self, RECORDED_BETWEEN, &values).await
+    }
+
+    async fn invoices_to_review_holding(
+        &self,
+        article_id: ArticleId,
+    ) -> Result<Vec<Invoice>, sqlx::Error> {
+        let values = [article_id.to_string(), article_id.to_string()];
+        invoices_outside_a_unit(self, TO_REVIEW_HOLDING, &values).await
     }
 }
 

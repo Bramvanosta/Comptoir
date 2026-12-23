@@ -718,6 +718,13 @@ impl<T: InvoiceListing> InvoiceListing for Counted<'_, T> {
     ) -> Result<Vec<Invoice>, T::Error> {
         self.read().recorded_invoices_between(from, to).await
     }
+
+    async fn invoices_to_review_holding(
+        &self,
+        article_id: comptoir_purchasing::ArticleId,
+    ) -> Result<Vec<Invoice>, T::Error> {
+        self.read().invoices_to_review_holding(article_id).await
+    }
 }
 
 impl<T: ArticleReading> ArticleReading for Counted<'_, T> {

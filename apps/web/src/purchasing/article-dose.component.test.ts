@@ -3,6 +3,7 @@ import type { ShownArticleDose, ShownDoseRow } from "../api/bindings.ts";
 import { anArticle } from "../testing/article-builder.ts";
 import { type ArticleHeld, answerTheArticle } from "../testing/article-page-answered.ts";
 import { answerCommand, commandsCalledBy } from "../testing/command-answers.ts";
+import { answerTheInvoiceScreen, EX_2041 } from "../testing/invoice-of-the-example.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on fictional articles (mockups `Dosage-conversions`, `Dosage-convertit`,
@@ -32,6 +33,7 @@ const LINE = "00000000-0000-4000-8000-0000000000c1";
 const OTHER_LINE = "00000000-0000-4000-8000-0000000000c2";
 const PACKAGING = "00000000-0000-4000-8000-0000000000e1";
 const MARCHE = "00000000-0000-4000-8000-0000000000a1";
+const OTHER_INVOICE = "00000000-0000-4000-8000-0000000000b9";
 
 const chip = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).and(page.locator("[aria-haspopup]"));
@@ -87,6 +89,8 @@ const CONVERTING: ShownArticleDose = {
     }),
   ],
   packaging: [],
+  invoices: [],
+  invoicesSaid: null,
   changes: [{ label: "Prix de l'offre retenue", before: "5,60 € / kg", value: "0,34 € / pièce" }],
   changesSaid: "Aucun coût ne change : chaque quantité garde son poids.",
   incomplete: null,
@@ -137,6 +141,30 @@ const WITHOUT_A_WEIGHT: ShownArticleDose = {
     title: "1 recette aura un coût incomplet",
     text: "Flan exemple, sans quantité en pièces.",
   },
+};
+
+/**
+ * The eggs dosed in pieces with two invoices still to review that hold them (CPT-6, 2026-12-23):
+ * EX-2041, whose line is counted in pieces, and one without a number whose line is in litres.
+ */
+const WITH_INVOICES: ShownArticleDose = {
+  ...CONVERTING,
+  invoices: [
+    {
+      invoiceId: EX_2041,
+      title: "Facture EX-2041",
+      detail: "Laiterie exemple, 28 nov. 2026. Sa ligne se compte en pièces.",
+      warns: false,
+    },
+    {
+      invoiceId: OTHER_INVOICE,
+      title: "Facture sans numéro",
+      detail: "Ferme exemple, 20 déc. 2026. Il lui faut un format en pièces.",
+      warns: true,
+    },
+  ],
+  invoicesSaid:
+    "Elles restent à relire\u202f: chaque ligne est vérifiée de nouveau à l'enregistrement.",
 };
 
 /** The lemonade, sold on Marché: the sheet says why, nothing to dose. */
@@ -338,6 +366,40 @@ test("CPT-26: a sheet higher than the window stops at its foot, its title kept a
   await expect(primaryOf(page, "Doser en pièces")).toBeInViewport();
   expect(await title.boundingBox()).toEqual(before);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("CPT-6 (2026-12-23): the invoices still to review that hold the article are named under Factures à relire, each opened from the sheet", async ({
+  page,
+}) => {
+  await openTheArticle(page, "dose-invoices", { article: WEIGHED_EGGS });
+  answerCommand(page, {
+    command: "previewArticleDose",
+    arguments: [WEIGHED_EGGS.id, { unit: "piece", values: [] }],
+    answer: WITH_INVOICES,
+  });
+
+  await doseIn(page, "En grammes", "Pièces");
+
+  const invoices = sheetOf(page).getByRole("group", { name: "Factures à relire" });
+  await expect(invoices).toContainText("Facture EX-2041");
+  await expect(invoices).toContainText(
+    "Laiterie exemple, 28 nov. 2026. Sa ligne se compte en pièces.",
+  );
+  await expect(invoices).toContainText(
+    "Ferme exemple, 20 déc. 2026. Il lui faut un format en pièces.",
+  );
+  await expect(invoices).toContainText(
+    "Elles restent à relire\u202f: chaque ligne est vérifiée de nouveau à l'enregistrement.",
+  );
+  await expect(invoices.getByRole("button", { name: "Ouvrir" })).toHaveCount(2);
+  await expect(primaryOf(page, "Doser en pièces")).toBeEnabled();
+  await keepScreen(page);
+
+  answerTheInvoiceScreen(page);
+  await invoices.getByRole("button", { name: "Ouvrir" }).first().click();
+
+  await expect(page).toHaveURL(new RegExp(`/achats/factures/${EX_2041}$`, "u"));
+  await expect(page.getByRole("heading", { name: "Facture EX-2041" })).toBeVisible();
 });
 
 test("CPT-6: an article sold on a channel is blocked: the sheet names the channel with its button, and the action is disabled", async ({

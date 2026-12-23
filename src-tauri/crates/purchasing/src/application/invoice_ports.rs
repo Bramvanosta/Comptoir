@@ -4,6 +4,7 @@ use std::future::Future;
 use chrono::{DateTime, Utc};
 use comptoir_kernel::{Amount, CalendarDay, Name, compare_texts};
 
+use crate::domain::article::ArticleId;
 use crate::domain::invoice::{Invoice, InvoiceId, InvoiceState};
 use crate::domain::invoice_file::{InvoiceFile, InvoiceFileKind};
 use crate::domain::supplier::SupplierId;
@@ -124,6 +125,15 @@ pub trait InvoiceListing {
         &self,
         from: &CalendarDay,
         to: &CalendarDay,
+    ) -> impl Future<Output = Result<Vec<Invoice>, Self::Error>>;
+
+    /// The invoices still to review that hold the article, a line linked to one of its offers or
+    /// to the article itself to gain an offer of it, each with its lines and without its file's
+    /// bytes, in no order that is promised: what the sheet of a change of its dose names, each
+    /// line checked again in the new unit at its recording (CPT-6, decided on 2026-12-23).
+    fn invoices_to_review_holding(
+        &self,
+        article_id: ArticleId,
     ) -> impl Future<Output = Result<Vec<Invoice>, Self::Error>>;
 }
 

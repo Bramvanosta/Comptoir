@@ -10,8 +10,8 @@
 use std::fmt::Display;
 
 use comptoir_kernel::{
-    BEFORE_A_COLON, Quantity, Refusal, Unit, joined_in_french, shown_amount, shown_quantity,
-    shown_quantity_value, shown_unit,
+    BEFORE_A_COLON, Quantity, Refusal, Unit, joined_in_french, shown_amount, shown_day,
+    shown_quantity, shown_quantity_value, shown_unit,
 };
 use comptoir_profitability::{
     ApplianceReading, ComponentAtAnotherQuantity, OfferAtAnotherUnitPrice, PricesToChange, Product,
@@ -20,9 +20,9 @@ use comptoir_profitability::{
 use comptoir_purchasing::{
     self as purchasing, ArticleDose, ArticleDoseOutcome, ArticleDoseReading, ArticleReading,
     ArticleSales, ChangeArticleDoseOutcome, ChangeArticleDosePorts, ChangeArticleDoseRequest,
-    DoseAsked, DoseRow, Fate, ListedOffer, OfferReading, PreviewArticleDoseRequest, ValuesGiven,
-    WeightField, WhatFollowsADose, as_the_variant_of, change_article_dose, preview_article_dose,
-    unit_price_of,
+    DoseAsked, DoseRow, Fate, InvoiceLineDosed, ListedOffer, OfferReading,
+    PreviewArticleDoseRequest, ValuesGiven, WeightField, WhatFollowsADose, as_the_variant_of,
+    change_article_dose, invoice_lines_after_the_dose, preview_article_dose, unit_price_of,
 };
 use comptoir_recipes::{IngredientReading, RecipeReading};
 use uuid::Uuid;
@@ -35,8 +35,8 @@ use super::offers::{offers_and_variants_of_article, shown_pack, starting_a_sente
 use super::supplier_report::pack_priced;
 use crate::contract::{
     ArticleDoseTyped, ChannelsNamed, Conversion, CountedParts, DoseRowFate, DoseRowKind, ErrorDto,
-    Named, ShownArticleDose, ShownArticleDosed, ShownDoseBlock, ShownDoseChange, ShownDoseNotice,
-    ShownDoseRow, ShownDoseWeight, ShownWeight,
+    Named, ShownArticleDose, ShownArticleDosed, ShownDoseBlock, ShownDoseChange, ShownDoseInvoice,
+    ShownDoseNotice, ShownDoseRow, ShownDoseWeight, ShownWeight,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings, price_to_cost};
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
@@ -246,13 +246,13 @@ where
     let recipes = costs_at_another_price(costs, prices, counted_parts)
         .await?
         .recipes;
-    Ok(dose_shown(
-        &dose,
-        &asked,
-        &listed.offers,
-        &after_prices,
-        &recipes,
-    ))
+    let (invoices, invoices_said) =
+        invoices_shown(ports.unit, &dose, units_said(asked.unit)).await?;
+    Ok(ShownArticleDose {
+        invoices,
+        invoices_said,
+        ..dose_shown(&dose, &asked, &listed.offers, &after_prices, &recipes)
+    })
 }
 
 /// The unit price each offer of the article gives once dosed again, in the order of the offers
@@ -374,11 +374,98 @@ fn dose_shown(
         offers,
         recipes: component_rows,
         packaging,
+        invoices: Vec::new(),
+        invoices_said: None,
         changes,
         changes_said,
         incomplete,
         blocked: None,
         can_dose: !packaging_left,
+    }
+}
+
+/// The invoices still to review that hold the article, as the sheet names them once the dose is
+/// changed (CPT-6, decided by Bram on 2026-12-23), the earliest first, and the sentence under
+/// them, `None` for none: each stays to review, its line checked again at its recording.
+async fn invoices_shown<U, E>(
+    unit: &U,
+    dose: &ArticleDose,
+    units: &str,
+) -> Result<(Vec<ShownDoseInvoice>, Option<String>), ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
+    let invoices = unit
+        .invoices_to_review_holding(dose.before.id())
+        .await
+        .map_err(ErrorDto::database)?;
+    let lines = invoice_lines_after_the_dose(dose, &invoices);
+    let mut held: Vec<&purchasing::Invoice> = invoices
+        .iter()
+        .filter(|invoice| lines.iter().any(|line| line.invoice_id == invoice.id()))
+        .collect();
+    held.sort_by_key(|invoice| {
+        (
+            invoice.date().map(ToString::to_string),
+            invoice.id().to_string(),
+        )
+    });
+    let mut shown = Vec::new();
+    for invoice in held {
+        let supplier = match invoice.supplier_id() {
+            Some(id) => unit.find_supplier(id).await.map_err(ErrorDto::database)?,
+            None => None,
+        };
+        let mut said = vec![supplier.map_or_else(
+            || "Fournisseur \u{E0} choisir".to_string(),
+            |supplier| supplier.name().value().to_string(),
+        )];
+        said.extend(invoice.date().map(shown_day));
+        let of_the_invoice: Vec<&InvoiceLineDosed> = lines
+            .iter()
+            .filter(|line| line.invoice_id == invoice.id())
+            .collect();
+        let missing = of_the_invoice.iter().find_map(|line| line.missing.as_ref());
+        let becomes = match missing {
+            None if of_the_invoice.len() == 1 => format!("Sa ligne se compte en {units}."),
+            None => format!(
+                "Ses {} lignes se comptent en {units}.",
+                of_the_invoice.len()
+            ),
+            Some(missing) => format!("Il lui faut {}.", what_a_pack_lacks(missing, units)),
+        };
+        shown.push(ShownDoseInvoice {
+            invoice_id: invoice.id().to_string(),
+            title: invoice.number().map_or_else(
+                || "Facture sans num\u{E9}ro".to_string(),
+                |number| format!("Facture {number}"),
+            ),
+            detail: format!("{}. {becomes}", said.join(", ")),
+            warns: missing.is_some(),
+        });
+    }
+    let said = match shown.len() {
+        0 => None,
+        1 => Some(format!(
+            "Elle reste \u{E0} relire{BEFORE_A_COLON} sa ligne est v\u{E9}rifi\u{E9}e de nouveau \u{E0} l'enregistrement."
+        )),
+        _ => Some(format!(
+            "Elles restent \u{E0} relire{BEFORE_A_COLON} chaque ligne est v\u{E9}rifi\u{E9}e de nouveau \u{E0} l'enregistrement."
+        )),
+    };
+    Ok((shown, said))
+}
+
+/// What a pack of a line lacks to be counted in the unit of its article: the weight of a piece
+/// between a mass and pieces, of a litre between a mass and a volume; between pieces and a volume
+/// no weight converts, a pack in the new unit does.
+fn what_a_pack_lacks(missing: &purchasing::PackDoesNotConvert, units: &str) -> String {
+    use comptoir_kernel::Dimension::{Mass, Piece, Volume};
+    match (missing.from, missing.to) {
+        (Mass, Piece) | (Piece, Mass) => "le poids d'une pi\u{E8}ce".to_string(),
+        (Mass, Volume) | (Volume, Mass) => "le poids d'un litre".to_string(),
+        _ => format!("un format en {units}"),
     }
 }
 
@@ -644,6 +731,8 @@ where
         offers: Vec::new(),
         recipes: Vec::new(),
         packaging: Vec::new(),
+        invoices: Vec::new(),
+        invoices_said: None,
         changes: Vec::new(),
         changes_said: None,
         incomplete: None,

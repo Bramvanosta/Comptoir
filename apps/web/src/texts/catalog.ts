@@ -959,6 +959,11 @@ export const catalog = {
         vatRate: "Écris un taux de 0 à moins de 100\u00a0%, comme 5,5.",
         packDoesNotConvert:
           "Ce format ne se compte pas dans l'unité de l'article. Choisis une autre unité.",
+        // What a pack lacks to convert, by the unit of its article (CPT-6, 2026-12-23).
+        packMissesPieceWeight:
+          "Ce format ne se compte pas dans l'unité de l'article\u202f: il lui manque le poids d'une pièce. Donne-le sur sa fiche, ou choisis un format dans son unité.",
+        packMissesLitreWeight:
+          "Ce format ne se compte pas dans l'unité de l'article\u202f: il lui manque le poids d'un litre. Donne-le sur sa fiche, ou choisis un format dans son unité.",
         supplierMissing: "Choisis d'abord le fournisseur de la facture.",
         offerOfAnotherSupplier: "Cette offre est celle d'un autre fournisseur.",
         unknownInvoice: "Cette facture n'existe plus.",
@@ -1325,6 +1330,9 @@ export const catalog = {
         offers: "Offres",
         recipes: "Recettes",
         packaging: "Emballages",
+        // The invoices still to review that hold the article (CPT-6, 2026-12-23).
+        invoices: "Factures à relire",
+        open: "Ouvrir",
         changes: "Ce que ça change",
         so: "soit",
         valueOf: "Valeur en {{unit}}, {{title}}",

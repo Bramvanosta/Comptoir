@@ -124,10 +124,25 @@ pub struct ShownDoseBlock {
     pub opens_shown: Vec<String>,
 }
 
+/// An invoice still to review with a line that holds the article, named in the sheet (CPT-6,
+/// decided by Bram on 2026-12-23): its identifier, its title (`Facture GR-55140`, `Facture sans
+/// numéro`), what is said under it, its supplier, its day and what its line becomes at its
+/// recording (`Grossiste exemple, 18 déc. 2026. Sa ligne se compte en pièces.`), and whether that
+/// says the recording would be refused until something is given.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownDoseInvoice {
+    pub invoice_id: String,
+    pub title: String,
+    pub detail: String,
+    pub warns: bool,
+}
+
 /// What dosing an article in another unit would change, as the sheet shows it, written nowhere:
 /// its title (`Doser Œufs exemple en pièces`), its text, the words of its button (`Doser en
 /// pièces`), the weights it needs, the offers, the lines of the recipes and the packaging touched,
-/// "Ce que ça change" with what is said under it (`Aucun coût ne change : chaque quantité garde son
+/// the invoices still to review that hold the article with what is said under them (`null` for
+/// none), "Ce que ça change" with what is said under it (`Aucun coût ne change : chaque quantité garde son
 /// poids.`, `null` for nothing), the recipes whose cost would be incomplete (`null` for none), what
 /// blocks the change (`null` for nothing), and whether it can be made as typed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -142,6 +157,8 @@ pub struct ShownArticleDose {
     pub offers: Vec<ShownDoseRow>,
     pub recipes: Vec<ShownDoseRow>,
     pub packaging: Vec<ShownDoseRow>,
+    pub invoices: Vec<ShownDoseInvoice>,
+    pub invoices_said: Option<String>,
     pub changes: Vec<ShownDoseChange>,
     pub changes_said: Option<String>,
     pub incomplete: Option<ShownDoseNotice>,
