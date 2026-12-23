@@ -427,7 +427,7 @@ test("CPT-27.25 AC4, AC5: the row Logo et couleur shows the cupcake on the plum 
   await expect(logoOf(page, "Logo : Cupcake, sur Prune")).toBeVisible();
   await keepScreen(page);
 
-  await mainOf(page).getByRole("button", { name: "Changer…" }).click();
+  await mainOf(page).getByRole("button", { name: "Changer", exact: true }).click();
   const popover = logoPopover(page);
   await expect(popover.getByRole("combobox", { name: "Chercher une icône" })).toBeFocused();
   await expect(popover.getByRole("listbox", { name: "Icônes" })).toBeVisible();
@@ -481,7 +481,7 @@ test("CPT-27.25 AC4, AC5: the row Logo et couleur shows the cupcake on the plum 
 
   await page.keyboard.press("Escape");
   await expect(popover).toBeHidden();
-  await expect(mainOf(page).getByRole("button", { name: "Changer…" })).toBeFocused();
+  await expect(mainOf(page).getByRole("button", { name: "Changer", exact: true })).toBeFocused();
 });
 
 test("CPT-27.25 AC4, AC5: a colour the core refuses is said in the popover, the row unchanged", async ({
@@ -498,7 +498,7 @@ test("CPT-27.25 AC4, AC5: a colour the core refuses is said in the popover, the 
     },
   });
 
-  await mainOf(page).getByRole("button", { name: "Changer…" }).click();
+  await mainOf(page).getByRole("button", { name: "Changer", exact: true }).click();
   await colourChoice(page, "Marine").click();
 
   await expect(logoPopover(page).getByRole("alert")).toHaveText(
@@ -528,7 +528,7 @@ test("CPT-27.25 AC5: a venue with neither logo nor colour shows the first letter
   });
 
   await expect(logoOf(page, "Logo : P, sur Prune")).toHaveText("P");
-  await mainOf(page).getByRole("button", { name: "Changer…" }).click();
+  await mainOf(page).getByRole("button", { name: "Changer", exact: true }).click();
   await expect(
     logoPopover(page).getByRole("listbox", { name: "Icônes" }).locator('[aria-selected="true"]'),
   ).toHaveCount(1);

@@ -1709,11 +1709,11 @@ export const catalog = {
       namePlaceholder: "Le nom de ton établissement",
       nameMissing: "Écris le nom de l'établissement.",
       nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
-      // The logo and the colour of the venue (CPT-27.25), and the popover "Changer…" opens.
+      // The logo and the colour of the venue (CPT-27.25), and the popover "Changer" opens.
       logo: "Logo et couleur",
       logoSaid:
         "En tête du dossier PDF : sa couverture, un filet sur chaque page et ses graphiques",
-      changeLogo: "Changer…",
+      changeLogo: "Changer",
       colour: "Couleur",
       colourSaid:
         "Foncée, pour le blanc du logo ; imprimée en noir et blanc, elle reste un gris foncé.",
@@ -1944,7 +1944,7 @@ export const catalog = {
       parts: "Les parties",
       scenarios: "Les scénarios",
       cancel: "Annuler",
-      export: "Exporter…",
+      export: "Exporter",
       exporting: "Export en cours",
       loadFailed: "Ce qu'il y a à exporter n'a pas pu être lu.",
       failed: "Le classeur n'a pas pu être exporté. Réessaie dans un instant.",
@@ -2098,14 +2098,14 @@ export const catalog = {
         amount: "Sur l'année",
         cancel: "Annuler",
         add: "Ajouter",
-        adding: "Ajout…",
+        adding: "Ajout en cours",
       },
       menu: {
         actions: "Actions de {{name}}",
         rename: "Renommer",
         delete: "Supprimer",
         renamingTitle: "Renommer {{name}}",
-        renaming: "Enregistrement…",
+        renaming: "Enregistrement en cours",
         save: "Enregistrer",
         deleted: "Vente supprimée\u202f: {{name}}.",
         notDeleted: "La vente «\u202f{{name}}\u202f» n'a pas été supprimée. {{why}}",

@@ -127,7 +127,7 @@ function VenueName({
 
 /**
  * The venue as the tab Établissement of Réglages shows it (`Reglages-etablissement`), a row each:
- * its name in a text field, its logo and its colour with "Changer…" (`VenueLogo`), its time zone
+ * its name in a text field, its logo and its colour with "Changer" (`VenueLogo`), its time zone
  * in a pop-up button as wide as its value, and its VAT in a segmented control, each with what it
  * changes said under its name, each sent when it changes, the venue the core answers shown from
  * then on.

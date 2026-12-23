@@ -28,14 +28,14 @@ function VenueMark({ mark }: { readonly mark: ShownVenue["mark"] }): ReactElemen
 
 /**
  * The row "Logo et couleur" of the tab Établissement (`Reglages-etablissement-logo`): the logo,
- * its colour, and "Changer…", which opens the grid of the catalogue searched by the core, by its
+ * its colour, and "Changer", which opens the grid of the catalogue searched by the core, by its
  * groups with their bar, then the colours the core offers (`Reglages-etablissement-logo-choix`),
  * on the left of the logo rather than under the button (G-27.25-2).
  * A choice, of an icon or of a colour, is sent at once and shows on the row; the popover stays
  * open, Escape or a press outside closing it. Nothing takes the logo away: none is offered.
  * Given `named`, it is the row "L'en-tête" of the export's tab "Dossier PDF"
  * (`Previsionnel-export-pdf`, CPT-27.16): the logo at 36 points, then the name of the venue and
- * where its logo and its colour come from, the colour and "Changer…" at the end of the row.
+ * where its logo and its colour come from, the colour and "Changer" at the end of the row.
  */
 export function VenueLogo({
   venue,
@@ -53,7 +53,7 @@ export function VenueLogo({
   const colourLabel = `${useId()}colour`;
   const chosen = venue.colours.find(({ key }) => key === venue.mark.colour);
 
-  // The logo, its colour and "Changer…": the popover opens on their left, so that a choice shows
+  // The logo, its colour and "Changer": the popover opens on their left, so that a choice shows
   // on the logo beside it, the window of Réglages being too short to hold it under the button.
   const tools = useRef<HTMLSpanElement>(null);
 

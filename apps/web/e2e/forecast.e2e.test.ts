@@ -724,16 +724,16 @@ test.describe("the journey of a price to the forecast and its exports, its venue
     const exportSheet = page.getByRole("dialog", { name: "Exporter le prévisionnel" });
     await main.getByRole("button", { name: "Exporter", exact: true }).click();
     await expect(exportSheet.getByRole("radio", { name: "Classeur Excel" })).toBeChecked();
-    await expect(exportSheet.getByRole("button", { name: "Exporter…" })).toBeEnabled();
+    await expect(exportSheet.getByRole("button", { name: "Exporter" })).toBeEnabled();
     await checkAndKeepScreen(page, { screen: "forecast-export", state: "journey" });
-    await exportSheet.getByRole("button", { name: "Exporter…" }).click();
+    await exportSheet.getByRole("button", { name: "Exporter" }).click();
     await expect(exportSheet).toBeHidden({ timeout: EXPORTED_WITHIN });
 
     await main.getByRole("button", { name: "Exporter", exact: true }).click();
     await exportSheet.getByRole("radio", { name: "Dossier PDF" }).click();
     await expect(exportSheet).toContainText("Les pages");
     await checkAndKeepScreen(page, { screen: "forecast-export-pdf", state: "journey" });
-    await exportSheet.getByRole("button", { name: "Exporter…" }).click();
+    await exportSheet.getByRole("button", { name: "Exporter" }).click();
     await expect(exportSheet).toBeHidden({ timeout: EXPORTED_WITHIN });
 
     const exports = join(exampleStation.dataFolder, "exports");

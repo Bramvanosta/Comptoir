@@ -1,6 +1,6 @@
 /* The logo and the colour of the venue (CPT-27.25, `Reglages-etablissement-logo`): the logo round,
    28 points, its icon in white or the first letter of the name in the display face; its colour in
-   a square of 22; then the popover of "Changer…" (`Reglages-etablissement-logo-choix`). A colour is
+   a square of 22; then the popover of "Changer" (`Reglages-etablissement-logo-choix`). A colour is
    named by its key, mapped here to its token, never an inline style. */
 [data-venue-colour="plum"] {
   --venue-colour: var(--venue-plum);
