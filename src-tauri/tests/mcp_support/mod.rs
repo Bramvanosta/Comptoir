@@ -148,6 +148,20 @@ pub const FORECAST_READING_TOOLS: [&str; 18] = [
     "read_sensitivity",
 ];
 
+/// The deletions and the removals of the forecast, each asked as a request and named in the topic
+/// `forecast` (CPT-27.34).
+pub const FORECAST_DELETION_TOOLS: [&str; 9] = [
+    "delete_forecast_sale",
+    "delete_forecast_charge",
+    "remove_charge_change",
+    "delete_staff_member",
+    "delete_investment",
+    "delete_loan",
+    "delete_aid",
+    "delete_scenario",
+    "remove_scenario_change",
+];
+
 /// The writing tools of the forecast, each with whether it changes an existing object
 /// (`destructiveHint`), each named in the topic `forecast` (CPT-27.34).
 pub const FORECAST_WRITING_TOOLS: [(&str, bool); 22] = [

@@ -27,6 +27,7 @@ pub mod calls;
 mod deletions;
 mod doses;
 mod forecast;
+mod forecast_requests;
 mod forecast_writes;
 pub mod guide;
 mod in_one_call;

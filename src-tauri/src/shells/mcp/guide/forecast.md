@@ -88,8 +88,25 @@ changes an object takes its `id` and, under `change`, only the fields that chang
 A sale, a charge, a person, an investment, a loan, an aid or a scenario is identified by the `id`
 the reading tools give; a line of a basket or the pieces of a product by the `id` of its line.
 
-## What the tools do not do yet
+## Deleting and removing
 
-No tool deletes nor removes an object of the forecast, nor exports its workbook or its dossier:
-the person does it on Prévisionnel. No tool writes a presentation text of its own: the person
-writes it, or you write it from what they say and send it with `change_forecast`.
+A deletion or a removal is never applied by a tool: it leaves a request that waits in Activité
+until the person accepts it, which deletes, or refuses it (see `conventions`). The object stays
+as it is until then: do not ask the same request twice while one waits.
+
+- `delete_forecast_sale`, `delete_forecast_charge` (with its dated changes), `delete_staff_member`,
+  `delete_investment`, `delete_loan`, `delete_aid` and `delete_scenario` (with its changes) ask to
+  delete the object of `id`.
+- `remove_charge_change` asks to remove a dated change of a charge, `remove_scenario_change` a
+  change of a scenario, each by the `id` of the change, as `read_forecast_charge` and
+  `read_scenario` give it.
+
+## Exporting
+
+`export_forecast` writes the Excel workbook (`file` `workbook`) or the PDF dossier (`dossier`) in
+the folder Téléchargements of the person, under the name the sheet "Exporter" of Prévisionnel
+offers, and answers the path of the file, which the person opens. Its sheets (`parts`), its pages
+(`pages`) and the scenarios beside the base (`scenarios`) are those the sheet checks unless you
+give them. The dossier says the presentation and the facts of the project `change_forecast` kept;
+write none of your own: the person writes it, or you write what they say and send it with
+`change_forecast` first.

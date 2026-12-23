@@ -636,7 +636,7 @@ fn scenario_refused(refusal: &Refusal<ScenarioOutcome>, typed_name: &str, field:
 }
 
 /// What a read or a write of a scenario did, or its refusal as the typed error.
-fn scenario_done<T, E: Display>(
+pub(super) fn scenario_done<T, E: Display>(
     done: Result<Result<T, Refusal<ScenarioOutcome>>, E>,
     typed_name: &str,
     field: &str,

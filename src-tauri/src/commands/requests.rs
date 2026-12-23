@@ -29,7 +29,10 @@ use super::input::{typed_amount, typed_date};
 use super::journal::actor_of;
 use super::journal_said::{names_shown, others_shown};
 use super::request_reading::{FiguresOfTheLines, figures_of_the_lines};
-use super::requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
+use super::requested::{
+    DELETABLE_KINDS, FORECAST_CHARGE_CHANGE_KIND, FORECAST_SCENARIO_CHANGE_KIND,
+    OperationsOfTheRequests, SqlitePurchasingPorts, owner_of_a_change,
+};
 use super::undo::changed_since_said;
 use crate::contract::{
     ErrorDto, PageOfRequests, RequestAsked, RequestAsks, RequestDecided, RequestDecisionWritten,
@@ -451,11 +454,12 @@ where
         .collect();
     let mut told = Vec::with_capacity(listed.len());
     for request in listed {
-        let Some(asking) = askings.remove(&request.asked_in) else {
+        let Some(mut asking) = askings.remove(&request.asked_in) else {
             return Err(ErrorDto::database(
                 "the write of an asking is not in the journal",
             ));
         };
+        named_with_its_owner(journal, request, &mut asking.object_names).await?;
         let of_the_asking = told_of(&asking);
         told.push((request, asking, of_the_asking));
     }
@@ -520,6 +524,51 @@ pub(super) fn told_of(asking: &ListedChange) -> AskedTold {
             .find(|change| change.name() == field)
             .and_then(|change| change.after().cloned())
     })
+}
+
+/// The names of the asking of the removal of a change of a charge or of a scenario of the forecast,
+/// which has no entry of its own, given the name of the charge or the scenario it belongs to, as
+/// the journal holds it now: the object its operation changed when the request was checked
+/// (CPT-27.34). Any other request keeps its names.
+pub(super) async fn named_with_its_owner<J>(
+    journal: &JournalPorts<'_, J>,
+    request: &Request,
+    names: &mut Vec<ObjectName>,
+) -> Result<(), ErrorDto>
+where
+    J: ChangeJournalReading,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    let Asked::Deletion { object } = &request.asks else {
+        return Ok(());
+    };
+    let Some(kind) = owner_of_a_change(&object.kind) else {
+        return Ok(());
+    };
+    let Some(owner) = request.objects.iter().find(|other| other.kind == kind) else {
+        return Ok(());
+    };
+    let asked = [ValueAsked {
+        object_kind: owner.kind.clone(),
+        object_id: owner.id.clone(),
+        field: "name".to_string(),
+        at_or_before: i64::MAX,
+    }];
+    let read = journal
+        .journal
+        .entry_values_at(&asked)
+        .await
+        .map_err(ErrorDto::database)?;
+    let name = match read.into_iter().next().flatten() {
+        Some(Value::String(name)) => Some(name),
+        _ => None,
+    };
+    names.push(ObjectName {
+        kind: owner.kind.clone(),
+        id: owner.id.clone(),
+        name,
+    });
+    Ok(())
 }
 
 /// A request as its line says it, its names read from the entry of its asking as they were then,
@@ -733,8 +782,39 @@ fn deletion_said(kind: &str, names: &[ObjectName]) -> (&'static str, Option<&'st
             None,
             on(&shown.product, &shown.channel),
         ),
+        "forecast-sale" => ("supprimer", Some("la vente"), shown.name),
+        "forecast-charge" => ("supprimer", Some("la charge"), shown.name),
+        "forecast-staff-member" => ("retirer", Some("du personnel"), shown.name),
+        "forecast-investment" => ("supprimer", Some("l'investissement"), shown.name),
+        "forecast-financing" => ("supprimer", Some("le financement"), shown.name),
+        "forecast-scenario" => ("supprimer", Some("le sc\u{E9}nario"), shown.name),
+        FORECAST_CHARGE_CHANGE_KIND => match owner_named(names, "forecast-charge") {
+            Some(charge) => ("retirer une \u{E9}volution de", None, charge),
+            None => (
+                "retirer une \u{E9}volution d'une",
+                None,
+                "charge".to_string(),
+            ),
+        },
+        FORECAST_SCENARIO_CHANGE_KIND => match owner_named(names, "forecast-scenario") {
+            Some(scenario) => ("retirer un changement de", None, scenario),
+            None => (
+                "retirer un changement d'un",
+                None,
+                "sc\u{E9}nario".to_string(),
+            ),
+        },
         _ => ("supprimer", None, "un objet".to_string()),
     }
+}
+
+/// The name of the owner of a change removed, among the names of its asking, when the journal
+/// held one.
+fn owner_named(names: &[ObjectName], kind: &str) -> Option<String> {
+    names
+        .iter()
+        .find(|named| named.kind == kind)
+        .and_then(|named| named.name.clone())
 }
 
 /// What a request holds, said before the time it was asked: what a deletion deletes with its
@@ -755,7 +835,9 @@ fn held_said(
     match &request.asks {
         Asked::Deletion { object } => {
             let mut others: Vec<(String, u64)> = Vec::new();
-            for other in request.objects.iter().filter(|other| *other != object) {
+            // A change removed takes nothing with it: its charge or its scenario stays.
+            let taken = owner_of_a_change(&object.kind).is_none();
+            for other in (request.objects.iter()).filter(|other| taken && *other != object) {
                 match others.iter_mut().find(|(kind, _)| *kind == other.kind) {
                     Some((_, count)) => *count += 1,
                     None => others.push((other.kind.clone(), 1)),

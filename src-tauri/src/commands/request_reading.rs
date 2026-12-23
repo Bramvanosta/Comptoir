@@ -61,10 +61,13 @@ use super::recipe_draft::{
     DraftCreationPorts, DraftRead, draft_read, key_of_a_new_article, with_its_first_letter,
 };
 use super::recipes::batch_shown;
-use super::requested::{OperationsOfTheRequests, SqlitePurchasingPorts, whole_recipe_read};
+use super::requested::{
+    FORECAST_CHARGE_CHANGE_KIND, FORECAST_SCENARIO_CHANGE_KIND, OperationsOfTheRequests,
+    SqlitePurchasingPorts, owner_of_a_change, whole_recipe_read,
+};
 use super::requests::{
-    ONLY_REFUSED, Refused, decisions_of, not_decided, operation_refused_said, request_said,
-    told_of, when_said,
+    ONLY_REFUSED, Refused, decisions_of, named_with_its_owner, not_decided, operation_refused_said,
+    request_said, told_of, when_said,
 };
 use super::steps::step_totals_said;
 use super::supplier_report::type_said;
@@ -85,6 +88,14 @@ use crate::recipes::{IngredientsOfPurchasing, as_a_step_reads_it};
 const COMPONENT: &str = comptoir_recipes::COMPONENT_OBJECT_KIND;
 const STEP: &str = comptoir_recipes::STEP_OBJECT_KIND;
 const RECIPE: &str = comptoir_recipes::RECIPE_OBJECT_KIND;
+
+/// The kinds of the objects of the forecast a request deletes (CPT-27.34).
+const FORECAST_SALE: &str = comptoir_forecast::SALE_OBJECT_KIND;
+const FORECAST_CHARGE: &str = comptoir_forecast::CHARGE_OBJECT_KIND;
+const FORECAST_STAFF_MEMBER: &str = comptoir_forecast::STAFF_MEMBER_OBJECT_KIND;
+const FORECAST_INVESTMENT: &str = comptoir_forecast::INVESTMENT_OBJECT_KIND;
+const FORECAST_FINANCING: &str = comptoir_forecast::FINANCING_OBJECT_KIND;
+const FORECAST_SCENARIO: &str = comptoir_forecast::SCENARIO_OBJECT_KIND;
 
 /// What a count of nothing says on a line of a deletion.
 const NONE: &str = "aucun";
@@ -217,12 +228,13 @@ where
         namings: OBJECT_NAMINGS,
         station_time: journal.station_time,
     };
-    let asking = read_listed_writes(ports, &[request.asked_in])
+    let mut asking = read_listed_writes(ports, &[request.asked_in])
         .await
         .map_err(ErrorDto::database)?
         .into_iter()
         .next()
         .ok_or_else(|| ErrorDto::database("the write of an asking is not in the journal"))?;
+    named_with_its_owner(journal, &request, &mut asking.object_names).await?;
     // Only a request waiting would change anything: a decided one is read without its figures,
     // never against today, and without the dry run of its acceptance.
     let waiting = request.state.kind() == RequestStateKind::Waiting;
@@ -433,8 +445,9 @@ where
 /// object names its owner (a component or a step its recipe, a variant its article; an offer its
 /// article and a price its offer, these two read from the stores), or the screen of Rentabilité
 /// that lists it (a channel, a sale and its packaging on Canaux; an appliance and the price of the
-/// kWh on Appareils; a fixed charge, its amounts and the settings of the work on Établissement).
-/// Every kind a deletion may be asked of has one.
+/// kWh on Appareils; a fixed charge, its amounts and the settings of the work on Établissement;
+/// an object of the forecast, or a change of a charge or of a scenario, on the screen of
+/// Prévisionnel that lists it). Every kind a deletion may be asked of has one.
 fn opened_for(
     kind: &str,
 ) -> Option<(&'static [(&'static str, &'static str)], RequestObjectOpened)> {
@@ -461,6 +474,16 @@ fn opened_for(
         | FIXED_CHARGE_AMOUNT_OBJECT_KIND
         | TARGET_HOURLY_RATE_OBJECT_KIND
         | PRODUCTION_HOURS_OBJECT_KIND => (NO_OWNER, RequestObjectOpened::Venue),
+        // The screens of Prévisionnel that show each object of the forecast (CPT-27.34).
+        FORECAST_SALE => (NO_OWNER, RequestObjectOpened::ForecastSales),
+        FORECAST_CHARGE | FORECAST_CHARGE_CHANGE_KIND | FORECAST_STAFF_MEMBER => {
+            (NO_OWNER, RequestObjectOpened::ForecastCharges)
+        }
+        FORECAST_INVESTMENT => (NO_OWNER, RequestObjectOpened::ForecastInvestments),
+        FORECAST_FINANCING => (NO_OWNER, RequestObjectOpened::ForecastFinancing),
+        FORECAST_SCENARIO | FORECAST_SCENARIO_CHANGE_KIND => {
+            (NO_OWNER, RequestObjectOpened::ForecastScenarios)
+        }
         _ => return None,
     })
 }
@@ -474,6 +497,11 @@ fn opens_said(kind: RequestObjectOpened) -> &'static str {
         RequestObjectOpened::Channels => "Ouvrir les canaux",
         RequestObjectOpened::Appliances => "Ouvrir les appareils",
         RequestObjectOpened::Venue => "Ouvrir l'\u{E9}tablissement",
+        RequestObjectOpened::ForecastSales => "Ouvrir les ventes",
+        RequestObjectOpened::ForecastCharges => "Ouvrir les charges",
+        RequestObjectOpened::ForecastInvestments => "Ouvrir les investissements",
+        RequestObjectOpened::ForecastFinancing => "Ouvrir le financement",
+        RequestObjectOpened::ForecastScenarios => "Ouvrir les sc\u{E9}narios",
     }
 }
 
@@ -676,7 +704,12 @@ async fn page_opens(
         }
         RequestObjectOpened::Channels
         | RequestObjectOpened::Appliances
-        | RequestObjectOpened::Venue => {
+        | RequestObjectOpened::Venue
+        | RequestObjectOpened::ForecastSales
+        | RequestObjectOpened::ForecastCharges
+        | RequestObjectOpened::ForecastInvestments
+        | RequestObjectOpened::ForecastFinancing
+        | RequestObjectOpened::ForecastScenarios => {
             return Ok(Some(RequestOpens {
                 label: opens_said(kind).to_string(),
                 kind,
@@ -886,6 +919,10 @@ pub(super) fn taken_with(request: &Request) -> Vec<(String, usize)> {
     let Asked::Deletion { object } = &request.asks else {
         return others;
     };
+    // A change removed takes nothing with it: its charge or its scenario stays.
+    if owner_of_a_change(&object.kind).is_some() {
+        return others;
+    }
     for other in request.objects.iter().filter(|other| *other != object) {
         match others.iter_mut().find(|(kind, _)| *kind == other.kind) {
             Some((_, count)) => *count += 1,

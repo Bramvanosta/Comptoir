@@ -41,7 +41,7 @@ import { AnsweredFrom, Decision, type Decisions } from "./requests-to-validate.t
 
 /**
  * The page each kind of object a request opens is shown on, its identifier in the path, or the
- * screen of Rentabilité that lists it.
+ * screen of Rentabilité or of Prévisionnel that lists it.
  */
 const PATH_OF: Readonly<Record<RequestObjectOpened, string>> = {
   recipe: Path.Recipe,
@@ -50,6 +50,11 @@ const PATH_OF: Readonly<Record<RequestObjectOpened, string>> = {
   channels: Path.Channels,
   appliances: Path.Appliances,
   venue: Path.Venue,
+  forecastSales: Path.ForecastSales,
+  forecastCharges: Path.ForecastCharges,
+  forecastInvestments: Path.ForecastInvestments,
+  forecastFinancing: Path.ForecastFinancing,
+  forecastScenarios: Path.ForecastScenarios,
 };
 
 /**

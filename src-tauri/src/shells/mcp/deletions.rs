@@ -107,7 +107,7 @@ impl ComptoirMcp {
 
     /// The deletion of the object of the kind asked as a request to validate, the object by the
     /// identifier the arguments give.
-    async fn deletion_asked(
+    pub(super) async fn deletion_asked(
         &self,
         arguments: JsonObject,
         object_kind: &str,

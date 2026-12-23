@@ -4900,6 +4900,33 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to delete an aid of the forecast"
+      },
+      "description": "Asks a person to delete an aid of the forecast (`id`, as `read_financing` gives it); a loan is refused `unknown_financing`, `delete_loan` asks it. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_aid",
+      "title": "Ask to delete an aid of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Ask to delete an appliance"
       },
       "description": "Asks a person to delete an appliance (`id`, as `read_appliances` gives it). An appliance a step uses is refused (`appliance_in_use`), naming the recipes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
@@ -5008,6 +5035,114 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to delete a charge of the forecast"
+      },
+      "description": "Asks a person to delete a charge of the forecast (`id`, as `list_forecast_charges` gives it), with its dated changes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_forecast_charge",
+      "title": "Ask to delete a charge of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a sale of the forecast"
+      },
+      "description": "Asks a person to delete a sale of the forecast (`id`, as `list_forecast_sales` gives it); a scenario that changes one of its values keeps the change, which no longer counts. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_forecast_sale",
+      "title": "Ask to delete a sale of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete an investment of the forecast"
+      },
+      "description": "Asks a person to delete an investment of the forecast (`id`, as `list_investments` gives it). Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_investment",
+      "title": "Ask to delete an investment of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a loan of the forecast"
+      },
+      "description": "Asks a person to delete a loan of the forecast (`id`, as `read_financing` gives it); an aid is refused `unknown_financing`, `delete_aid` asks it. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_loan",
+      "title": "Ask to delete a loan of the forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Ask to delete an offer"
       },
       "description": "Asks a person to delete an offer (`id`, as `read_article` gives it), with its purchase prices. The preferred offer of an article or a variant that has other offers is refused (`offer_is_preferred`), and an offer a recipe is pinned on (`offer_in_use`), naming the recipes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
@@ -5055,6 +5190,60 @@
       },
       "name": "delete_recipe",
       "title": "Ask to delete a recipe"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a scenario"
+      },
+      "description": "Asks a person to delete a scenario of the forecast (`id`, as `list_scenarios` gives it), with its changes; the base stays as it is. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_scenario",
+      "title": "Ask to delete a scenario"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a person of the staff"
+      },
+      "description": "Asks a person to delete a person of the staff of the forecast (`id`, as `list_forecast_charges` gives it). Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_staff_member",
+      "title": "Ask to delete a person of the staff"
     },
     {
       "annotations": {
@@ -5136,6 +5325,93 @@
       },
       "name": "duplicate_recipe",
       "title": "Duplicate a recipe"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Export the forecast"
+      },
+      "description": "Writes the Excel workbook (`file` `workbook`) or the PDF dossier (`dossier`) of the forecast in the folder Téléchargements of the person, as the sheet \"Exporter\" of Prévisionnel writes it: its sheets (`parts`) or its pages (`pages`) and the scenarios beside the base (`scenarios`), each left out as the sheet checks it. The file is named as the sheet offers it (`Dossier prévisionnel 2027, Pâtisserie exemple.pdf`), or followed by ` (2)` when that name is taken: a file there is never replaced. Writes nothing in the data and nothing in the journal. Answers `{\"outcome\": \"written\", \"file\"}`, the path of the file, which the person opens, or `{\"outcome\": \"failed\", \"reason\"}`, a sentence for the person; the dossier gives no presentation of its own: what `change_forecast` kept, or the sentence the dossier writes without one.",
+      "inputSchema": {
+        "$defs": {
+          "ExportedFile": {
+            "description": "Which file of the forecast is written.",
+            "enum": [
+              "workbook",
+              "dossier"
+            ],
+            "type": "string"
+          },
+          "ForecastPageKey": {
+            "description": "A page of the dossier, or the pages that go together under one check: the sales one by one and month by month, the assumptions of the sales and those of the calendar and the charges, the cash plan of the first year, the curve of its account and the years after it.",
+            "enum": [
+              "cover",
+              "project",
+              "sales",
+              "assumptions",
+              "charges",
+              "income_statement",
+              "cash_plan",
+              "financing",
+              "scenarios"
+            ],
+            "type": "string"
+          },
+          "ForecastPartKey": {
+            "description": "A part of the forecast, a sheet of the workbook (the cash plan its three sheets).",
+            "enum": [
+              "summary",
+              "assumptions",
+              "income_statement",
+              "cash_plan",
+              "financing_plan",
+              "break_even",
+              "investments",
+              "loans",
+              "full_costs"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "$ref": "#/$defs/ExportedFile",
+            "description": "`workbook`, the Excel workbook, or `dossier`, the PDF dossier."
+          },
+          "pages": {
+            "description": "The pages of the dossier, in any order; left out, those the sheet checks: every one. Refused for the workbook.",
+            "items": {
+              "$ref": "#/$defs/ForecastPageKey"
+            },
+            "type": "array"
+          },
+          "parts": {
+            "description": "The sheets of the workbook, in any order; left out, those the sheet \"Exporter\" checks: every one but `full_costs`. Refused for the dossier.",
+            "items": {
+              "$ref": "#/$defs/ForecastPartKey"
+            },
+            "type": "array"
+          },
+          "scenarios": {
+            "description": "The scenarios set beside the base, by the identifiers `list_scenarios` gives; left out, every scenario, as the sheet checks them; `[]` for the base alone.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "name": "export_forecast",
+      "title": "Export the forecast"
     },
     {
       "annotations": {
@@ -6799,6 +7075,33 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to remove a dated change of a charge"
+      },
+      "description": "Asks a person to remove a dated change of a charge of each month (`id`, the identifier of the change as `read_forecast_charge` gives it); the charge keeps its other amounts. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_charge_change",
+      "title": "Ask to remove a dated change of a charge"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Ask to remove a component of a recipe"
       },
       "description": "Asks a person to remove a component from its recipe (`id`, as `read_recipe` gives it). Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
@@ -6994,6 +7297,33 @@
       },
       "name": "remove_purchase_price",
       "title": "Ask to remove a purchase price"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to remove a change of a scenario"
+      },
+      "description": "Asks a person to remove a change of a scenario (`id`, the identifier of the change as `read_scenario` gives it); the scenario keeps its other changes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_scenario_change",
+      "title": "Ask to remove a change of a scenario"
     },
     {
       "annotations": {

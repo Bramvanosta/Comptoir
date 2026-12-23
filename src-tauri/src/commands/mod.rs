@@ -136,8 +136,8 @@ pub use forecast_figures::{
 pub use forecast_investments::{
     add_aid_inner, add_investment_inner, add_loan_inner, change_aid_inner, change_investment_inner,
     change_loan_inner, change_own_contribution_inner, delete_aid_inner, delete_investment_inner,
-    delete_loan_inner, list_investments_inner, read_financing_inner, read_investment_inner,
-    read_loan_inner,
+    delete_loan_inner, financing_of_the_kind_inner, list_investments_inner, read_financing_inner,
+    read_investment_inner, read_loan_inner,
 };
 pub use forecast_scenarios::{
     add_scenario_change_inner, create_scenario_inner, delete_scenario_inner,
@@ -231,7 +231,8 @@ pub use recipes::{
 };
 pub use request_reading::read_request_inner;
 pub use requested::{
-    DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts, whole_recipe_read,
+    DELETABLE_KINDS, FORECAST_CHARGE_CHANGE_KIND, FORECAST_SCENARIO_CHANGE_KIND,
+    OperationsOfTheRequests, SqlitePurchasingPorts, owner_of_a_change, whole_recipe_read,
 };
 pub use requests::{
     accept_request_inner, ask_request_inner, list_requests_inner, list_requests_of_a_page_inner,

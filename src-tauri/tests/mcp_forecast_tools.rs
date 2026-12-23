@@ -10,7 +10,7 @@
 mod mcp_example_support;
 mod mcp_support;
 
-use comptoir_example_data::channel_id;
+use comptoir_example_data::{channel_id, forecast_id};
 use comptoir_lib::commands::{
     list_forecast_charges_inner, list_forecast_charges_with_exact_inner, list_forecast_sales_inner,
     list_investments_with_exact_inner, list_shown_changes_inner, read_calendar_inner,
@@ -21,7 +21,8 @@ use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::example_data::LoadOptions;
 use mcp_example_support::{Station, client_on, example_folder_with, rounded, without_exact};
 use mcp_support::{
-    CLIENT_NAME, Client, answered, called, closed, json_of, refusal_of, without_rounded,
+    CLIENT_NAME, Client, answered, called, closed, entries_journaled, json_of, refusal_of,
+    without_rounded,
 };
 use serde_json::{Value, json};
 
@@ -520,5 +521,171 @@ async fn cpt_27_34_ac5_the_assistant_starts_the_forecast_in_january_after_today(
         (json!(CLIENT_NAME), json!("forecast")),
         "{}",
         changes[0]
+    );
+}
+
+/// CPT-27.34 AC3: the assistant adds an aid, gives "Prêt d'honneur" a deferral of 9 months and
+/// renames "Ambitieux" "Ambitieux exemple": each is applied at once and journaled with its name.
+/// Then it asks to delete the scenario and to remove the second change of "Prudent": each answers a
+/// request waiting, which Activité lists with the assistant's name and the scenario named, and the
+/// scenarios stay as they were, the journal unchanged.
+#[tokio::test]
+async fn cpt_27_34_ac3_writes_apply_at_once_and_a_deletion_waits_in_activite() {
+    let folder = example_folder_with(WITHOUT_VAT).await;
+    let client = client_on(folder.path()).await;
+    let ambitieux = forecast_id::scenario(2).to_string();
+    let prudent = forecast_id::scenario(1).to_string();
+
+    let aid = answered(
+        &client,
+        "add_aid",
+        json!({
+            "name": "Bourse exemple",
+            "amount": "2000",
+            "month": "2027-06",
+            "source": "estimated",
+            "note": null,
+        }),
+    )
+    .await;
+    let loan = answered(
+        &client,
+        "change_loan",
+        json!({ "id": forecast_id::loan(2), "change": { "deferral": 9 } }),
+    )
+    .await;
+    let renamed = answered(
+        &client,
+        "rename_scenario",
+        json!({ "id": ambitieux, "name": "Ambitieux exemple" }),
+    )
+    .await;
+    let written = entries_journaled(folder.path()).await;
+    let ambitieux_before = answered(&client, "read_scenario", json!({ "id": ambitieux })).await;
+    let prudent_before = answered(&client, "read_scenario", json!({ "id": prudent })).await;
+
+    let deletion = answered(&client, "delete_scenario", json!({ "id": ambitieux })).await;
+    let removal = answered(
+        &client,
+        "remove_scenario_change",
+        json!({ "id": forecast_id::scenario_change(2) }),
+    )
+    .await;
+    let waiting = answered(&client, "list_requests", json!({})).await;
+    let ambitieux_after = answered(&client, "read_scenario", json!({ "id": ambitieux })).await;
+    let prudent_after = answered(&client, "read_scenario", json!({ "id": prudent })).await;
+    closed(client).await;
+
+    let aids: Vec<&Value> = (aid["aids"].as_array().expect("the aids").iter())
+        .filter(|aid| aid["name"] == json!("Bourse exemple"))
+        .collect();
+    assert_eq!(aids.len(), 1, "{aid}");
+    assert_eq!(
+        (
+            loan["loan"]["name"].clone(),
+            loan["loan"]["deferral"].clone()
+        ),
+        (json!("Pr\u{EA}t d'honneur"), json!(9)),
+        "{loan}"
+    );
+    assert_eq!(renamed["name"], json!("Ambitieux exemple"), "{renamed}");
+    let changes = activite(folder.path()).await;
+    let by_the_assistant: Vec<&Value> = (changes.iter())
+        .filter(|change| change["actor"]["name"] == json!(CLIENT_NAME))
+        .collect();
+    assert!(by_the_assistant.len() >= 3, "{changes:?}");
+
+    for request in [&deletion, &removal] {
+        assert_eq!(request["state"], json!("waiting"), "{request}");
+    }
+    assert_eq!(
+        (
+            deletion["request"]["verbShown"].clone(),
+            deletion["request"]["objectShown"].clone()
+        ),
+        (
+            json!("demande de supprimer le sc\u{E9}nario"),
+            json!("Ambitieux exemple")
+        ),
+        "{deletion}"
+    );
+    assert_eq!(
+        (
+            removal["request"]["verbShown"].clone(),
+            removal["request"]["objectShown"].clone()
+        ),
+        (
+            json!("demande de retirer un changement de"),
+            json!("Prudent")
+        ),
+        "{removal}"
+    );
+    let listed: Vec<String> = (waiting["requests"].as_array().expect("the requests").iter())
+        .map(|request| request["id"].as_str().expect("an id").to_string())
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            deletion["requestId"].as_str().expect("an id"),
+            removal["requestId"].as_str().expect("an id")
+        ],
+        "{waiting}"
+    );
+    assert_eq!(ambitieux_after, ambitieux_before);
+    assert_eq!(prudent_after, prudent_before);
+    let journaled = entries_journaled(folder.path()).await;
+    assert_eq!(
+        journaled.len(),
+        written.len() + 2,
+        "only the two askings are journaled"
+    );
+}
+
+/// CPT-27.34 AC4: `export_forecast` writes the dossier in Téléchargements under "Dossier
+/// prévisionnel 2027, Pâtisserie exemple.pdf" and the workbook under "Prévisionnel 2027,
+/// Pâtisserie exemple.xlsx", each answering its path; a second dossier never replaces the first.
+#[tokio::test]
+async fn cpt_27_34_ac4_the_forecast_is_exported_into_the_downloads_under_the_name_offered() {
+    let folder = example_folder_with(WITHOUT_VAT).await;
+    let client = client_on(folder.path()).await;
+
+    let dossier = answered(&client, "export_forecast", json!({ "file": "dossier" })).await;
+    let workbook = answered(&client, "export_forecast", json!({ "file": "workbook" })).await;
+    let again = answered(&client, "export_forecast", json!({ "file": "dossier" })).await;
+    let mixed = called(
+        &client,
+        "export_forecast",
+        json!({ "file": "dossier", "parts": ["summary"] }),
+    )
+    .await;
+    closed(client).await;
+
+    let downloads = folder.path().join("Downloads");
+    let in_downloads = |name: &str| downloads.join(name).to_string_lossy().into_owned();
+    let dossier_name = "Dossier pr\u{E9}visionnel 2027, P\u{E2}tisserie exemple.pdf";
+    let workbook_name = "Pr\u{E9}visionnel 2027, P\u{E2}tisserie exemple.xlsx";
+    assert_eq!(
+        dossier,
+        json!({ "outcome": "written", "file": in_downloads(dossier_name) })
+    );
+    assert_eq!(
+        workbook,
+        json!({ "outcome": "written", "file": in_downloads(workbook_name) })
+    );
+    assert_eq!(
+        again,
+        json!({
+            "outcome": "written",
+            "file": in_downloads("Dossier pr\u{E9}visionnel 2027, P\u{E2}tisserie exemple (2).pdf")
+        })
+    );
+    let pdf = std::fs::read(downloads.join(dossier_name)).expect("the dossier written");
+    assert!(pdf.starts_with(b"%PDF"), "a PDF");
+    let xlsx = std::fs::read(downloads.join(workbook_name)).expect("the workbook written");
+    assert!(xlsx.starts_with(b"PK"), "a workbook");
+    let (refusal, _) = refusal_of(&mixed);
+    assert_eq!(
+        (refusal["kind"].clone(), refusal["data"]["field"].clone()),
+        (json!("invalid_input"), json!("parts"))
     );
 }

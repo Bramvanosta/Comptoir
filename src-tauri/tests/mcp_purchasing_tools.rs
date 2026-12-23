@@ -25,10 +25,11 @@ use comptoir_lib::contract::{
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_sqlite::Database;
 use mcp_support::{
-    CLIENT_NAME, DELETION_TOOLS, FORECAST_READING_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS,
-    M5_READING_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS, RECIPES_TOOLS,
-    actors_journaled, answered, called, client_on, closed, entries_journaled, json_of, refusal_of,
-    within, without_rounded,
+    CLIENT_NAME, DELETION_TOOLS, FORECAST_DELETION_TOOLS, FORECAST_READING_TOOLS,
+    FORECAST_WRITING_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS, M5_READING_TOOLS,
+    PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS, RECIPES_TOOLS, actors_journaled,
+    answered, called, client_on, closed, entries_journaled, json_of, refusal_of, within,
+    without_rounded,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -217,7 +218,8 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
     // The tools of Recipes are held by tests/mcp_recipes_tools.rs, the reading tools of M2 by
     // tests/mcp_profitability_reading_tools.rs, its writing tools, the guide, the tools of the
     // deletions, those that write in one call, the reading tools of M3 and those of the invoices
-    // and the spending (CPT-29.10) and the reading tools of the forecast (CPT-27.17) by
+    // and the spending (CPT-29.10), the reading tools of the forecast (CPT-27.17), its writing
+    // tools, its deletions and its export (CPT-27.34) by
     // tests/mcp_tool_schemas.rs.
     listed.retain(|(name, _, _)| {
         name != "guide"
@@ -227,6 +229,11 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
             && !M3_READING_TOOLS.iter().any(|(reading, _)| reading == name)
             && !M5_READING_TOOLS.contains(&name.as_str())
             && !FORECAST_READING_TOOLS.contains(&name.as_str())
+            && !FORECAST_WRITING_TOOLS
+                .iter()
+                .any(|(writing, _)| writing == name)
+            && !FORECAST_DELETION_TOOLS.contains(&name.as_str())
+            && name != "export_forecast"
             && !PROFITABILITY_READING_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_WRITING_TOOLS
                 .iter()
@@ -242,7 +249,8 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
     assert!(
         tools
             .iter()
-            .filter(|tool| !DELETION_TOOLS.contains(&tool.name.as_ref()))
+            .filter(|tool| !DELETION_TOOLS.contains(&tool.name.as_ref())
+                && !FORECAST_DELETION_TOOLS.contains(&tool.name.as_ref()))
             .all(|tool| !tool.name.contains("delete")
                 && !tool.name.contains("remove")
                 && !tool

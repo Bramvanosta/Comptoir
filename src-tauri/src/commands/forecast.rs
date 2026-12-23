@@ -1604,7 +1604,7 @@ fn way_of(
 }
 
 /// What a write of a sale did, or its refusal as the typed error.
-fn sale_written<T, E: Display>(
+pub(super) fn sale_written<T, E: Display>(
     done: Result<Result<T, Refusal<SaleOutcome>>, WriteFailure<E>>,
     typed_name: &str,
     products: &str,
