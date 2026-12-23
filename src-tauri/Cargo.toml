@@ -31,6 +31,7 @@ comptoir-assistant = { path = "crates/assistant" }
 comptoir-requests = { path = "crates/requests" }
 comptoir-forecast = { path = "crates/forecast" }
 comptoir-workbook = { path = "crates/workbook" }
+comptoir-typeset = { path = "crates/typeset" }
 claude-api = { path = "crates/claude-api" }
 # The type of a time, `DateTime<Utc>`, without the clock of the machine.
 chrono = { version = "=0.4.45", default-features = false }
@@ -176,6 +177,9 @@ comptoir-forecast = { workspace = true }
 # The workbook of the forecast exported (CPT-27.15): its sheets, cells and layout, written as an
 # .xlsx file, the domain composed here.
 comptoir-workbook = { workspace = true }
+# The dossier of the forecast exported (CPT-27.16): its Typst source and its data compiled into a
+# PDF, the fonts embedded, the domain composed here.
+comptoir-typeset = { workspace = true }
 # The client of Anthropic's API the assistant's adapters call.
 claude-api = { workspace = true }
 # A page of the PDF of an invoice kept alone, which `sips` then draws (the preview's pages, an

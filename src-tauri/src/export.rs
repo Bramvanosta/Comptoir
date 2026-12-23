@@ -62,6 +62,15 @@ pub const THE_FORECAST_WORKBOOK: SavedFile = SavedFile {
     failed_title: "L'export du prévisionnel a échoué.",
 };
 
+/// The dossier of the forecast, "Exporter le prévisionnel" on its tab "Dossier PDF" (CPT-27.16).
+pub const THE_FORECAST_DOSSIER: SavedFile = SavedFile {
+    dialog_title: "Exporter le prévisionnel",
+    kind: "Document PDF",
+    extension: "pdf",
+    done_title: "Le dossier est export\u{E9}.",
+    failed_title: "L'export du dossier a \u{E9}chou\u{E9}.",
+};
+
 /// The version of the application, which the file keeps.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 

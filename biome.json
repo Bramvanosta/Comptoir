@@ -12,6 +12,7 @@
       "!apps/web/src/api/bindings.ts",
       "!packages/icons/src/icons.ts",
       "!packages/icons/src/catalogue.json",
+      "!packages/icons/src/drawings.json",
       "!src-tauri/tests/snapshots"
     ]
   },

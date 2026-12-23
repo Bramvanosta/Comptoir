@@ -213,6 +213,7 @@
     "allow-list-scenario-choices",
     "allow-read-forecast-export",
     "allow-export-forecast-workbook",
+    "allow-export-forecast-dossier",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

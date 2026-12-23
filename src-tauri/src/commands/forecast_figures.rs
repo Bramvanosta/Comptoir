@@ -841,16 +841,16 @@ fn break_even(read: &FiguresRead, first: &ResultFigures) -> BreakEvenShown {
 
 /// A sale over the first year: its turnover, its variable costs with the shares of sales taken on
 /// it, the bound of its cost, its margin and its margin rate in percent, none without turnover.
-struct SaleOfTheFirstYear {
-    turnover: Amount,
-    variable: Amount,
-    bound: Bound,
-    margin: Amount,
-    rate: Option<Ratio>,
+pub(super) struct SaleOfTheFirstYear {
+    pub(super) turnover: Amount,
+    pub(super) variable: Amount,
+    pub(super) bound: Bound,
+    pub(super) margin: Amount,
+    pub(super) rate: Option<Ratio>,
 }
 
 /// Each sale of the forecast over the first year, in their order.
-fn sales_of_the_first_year(read: &FiguresRead) -> Vec<(&Sale, SaleOfTheFirstYear)> {
+pub(super) fn sales_of_the_first_year(read: &FiguresRead) -> Vec<(&Sale, SaleOfTheFirstYear)> {
     (read.sales.iter())
         .filter_map(|sale| {
             let of_the_year = read.year.sale(sale.id())?;

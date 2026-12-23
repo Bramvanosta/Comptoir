@@ -116,7 +116,9 @@ use crate::commands::{
     open_recipe_card_menu_inner, read_assistant_entry_inner, read_data_folder_inner,
     search_everything_inner, search_icons_inner,
 };
-use crate::commands::{export_forecast_workbook_inner, read_forecast_export_inner};
+use crate::commands::{
+    export_forecast_dossier_inner, export_forecast_workbook_inner, read_forecast_export_inner,
+};
 use crate::commands::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
     read_margins_of_product_inner, read_margins_on_channel_inner,
@@ -1071,6 +1073,9 @@ routes! { shell;
     });
     "export_forecast_workbook" (choice) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(export_forecast_workbook_inner(&ports, &NoSaveDialog, &choice).await)
+    });
+    "export_forecast_dossier" (choice) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(export_forecast_dossier_inner(&ports, &NoSaveDialog, &choice).await)
     });
 }
 

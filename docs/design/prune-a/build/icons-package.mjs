@@ -1,6 +1,8 @@
 // Writes the data of the icon package, packages/icons/src, from this reference: the catalogue
 // (catalogue.json, which the core reads, and icons.ts, which the interface reads, with the path data
-// of every icon of icons.json) and the motions (motions.css, from bundle.css and MOVES).
+// of every icon of icons.json), the drawings of the icons of the catalogue (drawings.json, which the
+// core draws the venue's logo of the dossier with, CPT-27.16) and the motions (motions.css, from
+// bundle.css and MOVES).
 // Run from the root of the repository: node docs/design/prune-a/build/icons-package.mjs
 // With --check it writes nothing, and fails with the file that differs from what it would write.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -107,8 +109,15 @@ ${Object.entries(MOVES)
   .join("\n")}
 `;
 
+// The elements of each icon of the catalogue, without the classes of their moves: what the core
+// draws on its grid of 24 points.
+const drawings = Object.fromEntries(
+  catalogue.map(({ key }) => [key, icons[key].map(([tag, { className, ...attributes }]) => [tag, attributes])]),
+);
+
 const files = {
   "catalogue.json": `${JSON.stringify(catalogue, null, 2)}\n`,
+  "drawings.json": `${JSON.stringify(drawings)}\n`,
   "icons.ts": ts,
   "motions.css": css,
 };

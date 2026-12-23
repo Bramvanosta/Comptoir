@@ -940,6 +940,7 @@ dependencies = [
  "comptoir-recipes",
  "comptoir-requests",
  "comptoir-sqlite",
+ "comptoir-typeset",
  "comptoir-workbook",
  "iana-time-zone",
  "libc",

@@ -17,6 +17,20 @@ use serde_json::Value;
 /// The catalogue, as `packages/icons` writes it: one entry per place of an icon.
 const CATALOGUE: &str = include_str!("../../../../packages/icons/src/catalogue.json");
 
+/// The elements of each icon of the catalogue on its grid of 24 points, as `packages/icons` writes
+/// them: an element of SVG and its attributes.
+const DRAWINGS: &str = include_str!("../../../../packages/icons/src/drawings.json");
+
+/// The stroke of every icon on its grid, as the interface draws it (`ICON_STROKE`).
+const STROKE: &str = "1.75";
+
+/// The drawings, read once.
+static DRAWN: LazyLock<serde_json::Map<String, Value>> =
+    LazyLock::new(|| match serde_json::from_str(DRAWINGS) {
+        Ok(Value::Object(drawings)) => drawings,
+        _ => panic!("drawings.json is written by `pnpm icons:write`, an object by key"),
+    });
+
 /// The words of French that tie a name together and tell nothing of what it is.
 const LITTLE_WORDS: [&str; 16] = [
     "a", "au", "aux", "avec", "d", "de", "des", "du", "en", "et", "l", "la", "le", "les", "pour",
@@ -121,6 +135,44 @@ impl IconKey {
     pub fn hue(self) -> &'static str {
         &self.0.hue
     }
+
+    /// The icon as a document of SVG of 24 points, stroked in `colour` (`#5b2350`, `white`) as the
+    /// interface draws it: without fill, the stroke of the interface, its ends and joins round.
+    pub fn svg(self, colour: &str) -> String {
+        let mut elements = String::new();
+        let drawing = DRAWN.get(self.as_str()).and_then(Value::as_array);
+        for element in drawing.into_iter().flatten() {
+            let Some([Value::String(tag), Value::Object(attributes)]) =
+                element.as_array().map(Vec::as_slice)
+            else {
+                continue;
+            };
+            elements.push('<');
+            elements.push_str(tag);
+            for (name, value) in attributes {
+                let value = match value {
+                    Value::String(text) => text.clone(),
+                    other => other.to_string(),
+                };
+                elements.push_str(&format!(" {name}=\"{}\"", escaped(&value)));
+            }
+            elements.push_str("/>");
+        }
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" \
+             fill=\"none\" stroke=\"{}\" stroke-width=\"{STROKE}\" stroke-linecap=\"round\" \
+             stroke-linejoin=\"round\">{elements}</svg>",
+            escaped(colour)
+        )
+    }
+}
+
+/// A value written in an attribute of SVG.
+fn escaped(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
 }
 
 impl std::fmt::Display for IconKey {
