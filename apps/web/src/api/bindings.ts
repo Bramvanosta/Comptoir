@@ -865,7 +865,8 @@ export type ArticleCreation = {
 
 /**
  *  The dose a person asks of an article: the unit, the weight of a piece and of a litre to keep
- *  with it, each left out (or `null`) to keep the article's, and the values typed.
+ *  with it, each left out (or `null`) to keep the article's, and the values typed. Written back as
+ *  it was typed when a tool of the connector asks the change as a request (CPT-6, 2026-12-23).
  */
 export type ArticleDoseTyped = {
 	unit: Unit,
@@ -1620,6 +1621,7 @@ export type DoseRowKind = "offer" | "component" | "packaging";
 /**
  *  A value typed in the new unit for a row that would stop converting: the pack size of an offer,
  *  the quantity of a line, the quantity per piece of a packaging, a decimal text such as `60`.
+ *  Written back as it was typed when a tool of the connector asks the change as a request.
  */
 export type DoseValueTyped = {
 	kind: DoseRowKind,
@@ -4483,7 +4485,7 @@ export type ReportDayChoice = {
 };
 
 /**  What a request asks, by its kind. */
-export type RequestAsks = "deletion" | "supplierPrices" | "wholeRecipe" | "merge";
+export type RequestAsks = "deletion" | "supplierPrices" | "wholeRecipe" | "merge" | "dose";
 
 /**
  *  A request accepted or refused: the write that journaled its decision, whose line of the journal

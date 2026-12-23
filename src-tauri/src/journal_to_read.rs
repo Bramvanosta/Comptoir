@@ -269,6 +269,10 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
                     field: "supplierId",
                     kind: SUPPLIER_OBJECT_KIND,
                 },
+                Reference {
+                    field: "articleId",
+                    kind: ARTICLE_OBJECT_KIND,
+                },
             ],
             ToldReference {
                 field: "objectId",

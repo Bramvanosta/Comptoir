@@ -65,7 +65,7 @@ const TO_GIVE: &str = "\u{E0} donner pour doser";
 const CONVERTS: &str = "se convertit";
 
 /// The unit a person asks, with its words: `pièces` after a number and in a title.
-fn units_said(unit: Unit) -> &'static str {
+pub(super) fn units_said(unit: Unit) -> &'static str {
     match unit {
         Unit::Gram => "grammes",
         Unit::Kilogram => "kilogrammes",
@@ -75,13 +75,23 @@ fn units_said(unit: Unit) -> &'static str {
     }
 }
 
+/// The dose a request keeps as the tool sent it, read again; none when it is not one.
+pub(super) fn dose_of_a_request(dose: &serde_json::Value) -> Option<ArticleDoseTyped> {
+    serde_json::from_value(dose.clone()).ok()
+}
+
+/// The unit a change of dose kept by a request asks; none when it is not one.
+pub(super) fn unit_of_a_dose_asked(dose: &serde_json::Value) -> Option<Unit> {
+    dose_of_a_request(dose).map(|typed| typed.unit.into())
+}
+
 /// The word of a unit after a value typed in it, in the plural: `pièces`, `g`, `l`.
 fn unit_after_a_value(unit: Unit) -> String {
     shown_unit(&Quantity::of(comptoir_kernel::Ratio::of(2, 1), unit)).to_string()
 }
 
 /// What a person asks, read: the dose typed in the domain's words, or its refusal on its field.
-fn dose_asked(typed: &ArticleDoseTyped) -> Result<DoseAsked, ErrorDto> {
+pub(super) fn dose_asked(typed: &ArticleDoseTyped) -> Result<DoseAsked, ErrorDto> {
     let weight = |field: &str, typed: Option<&crate::contract::TypedQuantity>| {
         typed
             .filter(|typed| !typed.value.trim().is_empty())
@@ -122,7 +132,7 @@ fn row_field(row: DoseRow) -> String {
 }
 
 /// The refusal of a change of dose, in French on its field.
-fn dose_refused(refusal: Refusal<ChangeArticleDoseOutcome>) -> ErrorDto {
+pub(super) fn dose_refused(refusal: Refusal<ChangeArticleDoseOutcome>) -> ErrorDto {
     let message = refusal.message;
     match refusal.outcome {
         ChangeArticleDoseOutcome::UnknownArticle => ErrorDto::UnknownArticle {

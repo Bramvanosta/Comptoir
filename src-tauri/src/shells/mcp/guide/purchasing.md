@@ -90,10 +90,14 @@ reads one, or records an invoice. Tell the person to drop it on Factures.
 ## Changing the unit of an article
 
 - `change_article` keeps the unit of an article. `preview_article_dose` reads what dosing it in
-  another unit would change; `change_article_dose` makes it in one change, which Activité undoes
-  whole: what still converts stays as typed, a row that would stop converting takes the value
-  given in `values`, and a packaging always takes its quantity per piece in the new unit. An
-  article sold on a channel stays in pieces.
+  another unit would change: what still converts stays as typed, a row that would stop converting
+  takes the value given in `values`, and a packaging always takes its quantity per piece in the
+  new unit. An article sold on a channel stays in pieces.
+- `change_article_dose` does not change the unit: the change rewrites the offers, the recipes and
+  the packaging of the article at once, so it waits for a person, as `merge_articles` does. It
+  leaves a request to validate in Activité, changes nothing until a person accepts it there, which
+  makes it in one change Activité undoes whole, and answers what the change would do. A change the
+  rules refuse is refused at once and nothing is asked. Tell the person it waits for them.
 
 ## Deleting
 

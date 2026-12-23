@@ -23,7 +23,8 @@ pub enum DoseRowKind {
 
 /// A value typed in the new unit for a row that would stop converting: the pack size of an offer,
 /// the quantity of a line, the quantity per piece of a packaging, a decimal text such as `60`.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
+/// Written back as it was typed when a tool of the connector asks the change as a request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schemars(crate = "rmcp::schemars", rename = "DoseValueInput")]
 pub struct DoseValueTyped {
@@ -33,8 +34,9 @@ pub struct DoseValueTyped {
 }
 
 /// The dose a person asks of an article: the unit, the weight of a piece and of a litre to keep
-/// with it, each left out (or `null`) to keep the article's, and the values typed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type, JsonSchema)]
+/// with it, each left out (or `null`) to keep the article's, and the values typed. Written back as
+/// it was typed when a tool of the connector asks the change as a request (CPT-6, 2026-12-23).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schemars(crate = "rmcp::schemars", rename = "DoseInput")]
 pub struct ArticleDoseTyped {

@@ -38,6 +38,7 @@ const DELETION_ID = "00000000-0000-4000-8000-0000000d0001";
 const PRICES_ID = "00000000-0000-4000-8000-0000000d0002";
 const RECIPE_ID = "00000000-0000-4000-8000-0000000d0003";
 const MERGE_ID = "00000000-0000-4000-8000-0000000d0004";
+const DOSE_ID = "00000000-0000-4000-8000-0000000d0005";
 const COPY_ID = "00000000-0000-4000-8000-0000000a0001";
 
 const aRequest = (
@@ -96,6 +97,15 @@ const MERGE = aRequest(
     "dans Beurre doux 82 %, 1 recette repointée. Demandé à 16:20.",
   ],
   "16:20",
+);
+
+// The change of the dose of a fictional "Œufs exemple" asked by the assistant (decided by Bram on
+// 2026-12-23): a request to validate, which shows what the sheet "Doser … en …" would.
+const DOSE = aRequest(
+  DOSE_ID,
+  "dose",
+  ["propose de doser", "Œufs exemple", "en pièces. Demandé à 16:30."],
+  "16:30",
 );
 
 /** The requests waiting as the core lists them, the earliest asked first, and their counts. */
@@ -273,6 +283,42 @@ const MERGE_READ = toDecide(MERGE_ID, "merge", {
   ],
   footnote: "Validée, la fusion s'annule ici.",
   acceptShown: "Fusionner",
+});
+
+const DOSE_READ = toDecide(DOSE_ID, "dose", {
+  icon: "egg",
+  title: "Œufs exemple",
+  subtitle: "Dosage en pièces demandé par Assistant exemple à 16:30",
+  sections: [
+    section("Poids", [
+      line("Poids d'une pièce", {
+        detail: "Ce que l'article tient déjà. Il convertit ce qui reste en grammes.",
+        value: "60 g",
+      }),
+    ]),
+    section(
+      "Offres",
+      [
+        line("Grossiste exemple", {
+          detail: "Carton de 3 kg à 16,80 €, soit 50 pièces",
+          value: "se convertit",
+        }),
+      ],
+      { meta: "1" },
+    ),
+    section(
+      "Recettes",
+      [line("Flan exemple", { detail: "120 g, soit 2 pièces", value: "se convertit" })],
+      { meta: "1" },
+    ),
+    section(
+      "Ce que ça change",
+      [line("Prix de l'offre retenue", { before: "5,60 € / kg", value: "0,34 € / pièce" })],
+      { note: `Aucun coût ne change${NARROW}: chaque quantité garde son poids.` },
+    ),
+  ],
+  footnote: "Validée, le changement de dosage s'annule ici.",
+  acceptShown: "Doser en pièces",
 });
 
 // The deletion once refused by this station, as `read_request` answers it.
@@ -590,6 +636,46 @@ test("CPT-16.21 AC5: the merge of Beurre doux into Beurre doux 82 % selected, th
   ]);
   await expect(inspector(page)).toContainText("Validée, la fusion s'annule ici.");
   await expect(answers(page)).toHaveText(["Refuser", "Fusionner"]);
+  await keepScreen(page);
+});
+
+test("CPT-6 (2026-12-23): the change of the dose of Œufs exemple asked by the assistant selected, the inspector reads Dosage en pièces demandé par Assistant exemple, the weight, the offers, the recipes and Ce que ça change of the sheet, Validée, le changement de dosage s'annule ici., Refuser and Doser en pièces", async ({
+  page,
+}) => {
+  await openWith(page, "request-dose", waiting([DOSE], "1 demande à valider"), OF_THE_DAY);
+  answerTheRequest(page, DOSE_READ);
+
+  await select(page, "Assistant exemple propose de doser Œufs exemple");
+
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText("Œufs exemple");
+  await expect(inspector(page)).toContainText(
+    "Dosage en pièces demandé par Assistant exemple à 16:30",
+  );
+  expect(await headings(page)).toEqual([
+    ["Poids"],
+    ["Offres", "1"],
+    ["Recettes", "1"],
+    ["Ce que ça change"],
+  ]);
+  expect(await linesOf(sectionTitled(page, "Poids"))).toEqual([
+    [
+      "Poids d'une pièce",
+      "Ce que l'article tient déjà. Il convertit ce qui reste en grammes.",
+      null,
+      "60 g",
+    ],
+  ]);
+  expect(await linesOf(sectionTitled(page, "Offres"))).toEqual([
+    ["Grossiste exemple", "Carton de 3 kg à 16,80 €, soit 50 pièces", null, "se convertit"],
+  ]);
+  expect(await linesOf(sectionTitled(page, "Ce que ça change"))).toEqual([
+    ["Prix de l'offre retenue", null, "5,60 € / kg", "0,34 € / pièce"],
+  ]);
+  await expect(sectionTitled(page, "Ce que ça change")).toContainText(
+    `Aucun coût ne change${NARROW}: chaque quantité garde son poids.`,
+  );
+  await expect(inspector(page)).toContainText("Validée, le changement de dosage s'annule ici.");
+  await expect(answers(page)).toHaveText(["Refuser", "Doser en pièces"]);
   await keepScreen(page);
 });
 

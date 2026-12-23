@@ -259,7 +259,8 @@ async fn ac2_the_table_refuses_a_change_of_what_is_asked_and_a_state_the_domain_
 
 /// AC2: a row the table keeps but the domain refuses makes its read fail, whether by its identifier
 /// or among those waiting, naming the request and why, never its values: what it asks without the
-/// identifier of its object, or with an article of a merge that is no identifier.
+/// identifier of its object, with an article of a merge that is no identifier, or a change of dose
+/// that is no object.
 #[tokio::test]
 async fn ac2_a_row_whose_data_the_domain_refuses_makes_its_read_fail() {
     let id = Uuid::from_u128(REQUEST);
@@ -273,6 +274,11 @@ async fn ac2_a_row_whose_data_the_domain_refuses_makes_its_read_fail() {
             "merge",
             r#"{"mergedArticleId": "Farine exemple", "keptArticleId": "00000000-0000-4000-8000-000000000c02", "preferredOfferId": null}"#,
             "the mergedArticleId of what it asks is not a UUID",
+        ),
+        (
+            "dose",
+            r#"{"articleId": "00000000-0000-4000-8000-000000000c03", "dose": "60"}"#,
+            "the dose it asks is no JSON object",
         ),
     ] {
         let harness = RequestsOnSqlite::new(recorder()).await;
@@ -406,4 +412,180 @@ async fn the_undo_of_a_change_since_is_read_whatever_the_objects_of_its_entries(
         .collect();
     assert_eq!(writes, [Some(changed), Some(undo)]);
     assert_eq!(request.changed_since(&later, &[]), None);
+}
+
+/// The rows of the requests, every column as SQLite keeps it, in the order of their positions.
+async fn request_rows(pool: &sqlx::SqlitePool) -> Vec<Vec<Option<String>>> {
+    use sqlx::Row;
+    let rows = sqlx::query(
+        "SELECT id, CAST(position AS TEXT), asked_by, station_id, asked_at, asked_in, \
+         CAST(asked_after AS TEXT), asks, asked, objects, named, referenced, state, decided_at, \
+         decided_in FROM request ORDER BY position",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("the rows of the requests");
+    rows.iter()
+        .map(|row| (0..15).map(|at| row.get::<Option<String>, _>(at)).collect())
+        .collect()
+}
+
+/// The schema of the requests: the statement of the table but its list of what a request asks,
+/// its columns, and its index and triggers.
+async fn schema_of_the_requests(pool: &sqlx::SqlitePool) -> Vec<(String, String, Option<String>)> {
+    sqlx::query_as(
+        "SELECT type, name, sql FROM sqlite_master WHERE tbl_name = 'request' \
+         AND type IN ('index', 'trigger') ORDER BY type, name",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("the index and triggers of the requests")
+}
+
+/// A request waiting, its row as `request_rows` reads it, inserted as the table keeps it.
+async fn a_request_row(pool: &sqlx::SqlitePool, number: u8, asks: &str, asked: &str) {
+    sqlx::query(
+        "INSERT INTO request (id, position, asked_by, station_id, asked_at, asked_in, \
+         asked_after, asks, asked, objects, named, referenced, state) VALUES (?, ?, \
+         'Assistant exemple', '01930000-0000-7000-8000-000000000001', \
+         '2026-12-04T15:40:00.000000000Z', '00000000-0000-4000-8000-000000000f01', 3, ?, ?, \
+         '[]', '[]', '[]', 'waiting')",
+    )
+    .bind(format!("00000000-0000-4000-8000-0000000000{number:02}"))
+    .bind(i64::from(number))
+    .bind(asks)
+    .bind(asked)
+    .execute(pool)
+    .await
+    .map(|_| ())
+    .unwrap_or_else(|e| panic!("the request {number}: {e}"));
+}
+
+/// CPT-6 (2026-12-23): migration 0044 makes the requests again to take what a change of dose asks.
+/// On a database at migration 0043 holding a request waiting and one accepted, every row is as it
+/// was, the index and the triggers as migration 0032 made them; the table takes `dose` and refuses
+/// a word outside the list, and still refuses a change of a decided request, a removal and a
+/// replacement.
+#[tokio::test]
+async fn cpt_6_the_requests_made_again_for_a_dose_keep_every_row_and_their_guards() {
+    use comptoir_sqlite::{Database, MIGRATIONS};
+    use sqlx::migrate::Migrator;
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let at_0043 = Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|migration| migration.version <= 43)
+            .cloned()
+            .collect(),
+    );
+    let before = Database::open_with(folder.path(), &at_0043)
+        .await
+        .expect("the database at migration 0043");
+    a_request_row(
+        before.pool(),
+        1,
+        "deletion",
+        r#"{"objectKind": "recipe", "objectId": "00000000-0000-4000-8000-0000000000a1"}"#,
+    )
+    .await;
+    a_request_row(
+        before.pool(),
+        2,
+        "merge",
+        r#"{"mergedArticleId": "00000000-0000-4000-8000-000000000c01", "keptArticleId": "00000000-0000-4000-8000-000000000c02", "preferredOfferId": null}"#,
+    )
+    .await;
+    sqlx::query(
+        "UPDATE request SET state = 'accepted', decided_at = '2026-12-04T15:42:00.000000000Z', \
+         decided_in = '00000000-0000-4000-8000-000000000f02' WHERE position = 2",
+    )
+    .execute(before.pool())
+    .await
+    .expect("the merge accepted");
+    let refused_dose = sqlx::query(
+        "INSERT INTO request (id, position, asked_by, station_id, asked_at, asked_in, \
+         asked_after, asks, asked, objects, named, referenced, state) VALUES \
+         ('00000000-0000-4000-8000-000000000005', 5, 'Assistant exemple', \
+         '01930000-0000-7000-8000-000000000001', '2026-12-04T15:40:00.000000000Z', \
+         '00000000-0000-4000-8000-000000000f01', 0, 'dose', '{}', '[]', '[]', '[]', 'waiting')",
+    )
+    .execute(before.pool())
+    .await
+    .expect_err("a dose at migration 0043");
+    assert_eq!(
+        refused_dose
+            .as_database_error()
+            .map(|e| e.message().to_string()),
+        Some("CHECK constraint failed: request_asks_known".to_string())
+    );
+    let rows = request_rows(before.pool()).await;
+    let schema = schema_of_the_requests(before.pool()).await;
+    before.close().await;
+
+    let after = Database::open(folder.path())
+        .await
+        .expect("the database migrated");
+    let pool = after.pool();
+
+    assert_eq!(request_rows(pool).await, rows);
+    assert_eq!(schema_of_the_requests(pool).await, schema);
+    let sql: String = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'request'",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("the statement of the requests");
+    assert!(sql.trim_end().ends_with(") STRICT"), "{sql}");
+    a_request_row(
+        pool,
+        3,
+        "dose",
+        r#"{"articleId": "00000000-0000-4000-8000-000000000c03", "dose": {"unit": "piece"}}"#,
+    )
+    .await;
+    let unknown = sqlx::query(
+        "INSERT INTO request (id, position, asked_by, station_id, asked_at, asked_in, \
+         asked_after, asks, asked, objects, named, referenced, state) VALUES \
+         ('00000000-0000-4000-8000-000000000004', 4, 'Assistant exemple', \
+         '01930000-0000-7000-8000-000000000001', '2026-12-04T15:40:00.000000000Z', \
+         '00000000-0000-4000-8000-000000000f01', 0, 'rename', '{}', '[]', '[]', '[]', 'waiting')",
+    )
+    .execute(pool)
+    .await
+    .expect_err("a word outside the list");
+    assert_eq!(
+        unknown.as_database_error().map(|e| e.message().to_string()),
+        Some("CHECK constraint failed: request_asks_known".to_string())
+    );
+    for (statement, said) in [
+        (
+            "UPDATE request SET state = 'refused' WHERE position = 2",
+            "A request accepted or refused is never changed.",
+        ),
+        (
+            "UPDATE request SET asked = '{}' WHERE position = 3",
+            "What a request asks is never changed.",
+        ),
+        ("DELETE FROM request", "A request is never removed."),
+        (
+            "INSERT INTO request (id, position, asked_by, station_id, asked_at, asked_in, \
+             asked_after, asks, asked, objects, named, referenced, state) VALUES \
+             ('00000000-0000-4000-8000-000000000001', 9, 'Assistant exemple', \
+             '01930000-0000-7000-8000-000000000001', '2026-12-04T15:40:00.000000000Z', \
+             '00000000-0000-4000-8000-000000000f01', 0, 'dose', '{}', '[]', '[]', '[]', \
+             'waiting')",
+            "A request is never replaced.",
+        ),
+    ] {
+        let refused = sqlx::query(statement)
+            .execute(pool)
+            .await
+            .expect_err(statement);
+        assert_eq!(
+            refused.as_database_error().map(|e| e.message().to_string()),
+            Some(said.to_string()),
+            "{statement}"
+        );
+    }
+    after.close().await;
 }

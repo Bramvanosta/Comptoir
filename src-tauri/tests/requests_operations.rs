@@ -1784,3 +1784,121 @@ async fn cpt_27_34_ac3_a_scenario_deleted_or_a_change_removed_waits_until_it_is_
     assert_eq!(number(&set, SCENARIO_CHANGES_OF_THE_ID, &change).await, 0);
     assert_eq!(number(&set, SCENARIO_CHANGES_OF_THE_ID, &other).await, 1);
 }
+
+/// "Œufs exemple", made for the test, dosed in grams, with an offer of Grossiste exemple, a
+/// carton of 3 kg: its identifier.
+async fn eggs_in_grams(set: &UndoOnSqlite) -> Uuid {
+    let ports = set.purchasing.ports().await;
+    let creation = json!({ "name": "\u{152}ufs exemple", "type": "ingredient", "unit": "gram" });
+    let created = create_article_inner(&ports, arguments(creation)).await;
+    let eggs = id_of(&created.expect("the article").id);
+    let carton = json!({
+        "supplierId": supplier_id::GROSSISTE,
+        "packSize": { "value": "3", "unit": "kilogram" },
+        "packName": "carton",
+    });
+    add_offer_inner(&ports, eggs, arguments(carton))
+        .await
+        .expect("the offer");
+    eggs
+}
+
+/// The change of the dose of the eggs in pieces, a piece of 60 g, as the tool asks it.
+fn eggs_in_pieces(eggs: Uuid) -> Value {
+    json!({
+        "asks": "dose",
+        "articleId": eggs,
+        "dose": { "unit": "piece", "pieceWeight": { "value": "60", "unit": "gram" } },
+    })
+}
+
+const UNIT_OF_THE_ARTICLE: &str = "SELECT unit FROM article WHERE id = ?";
+
+async fn unit_of(set: &UndoOnSqlite, article: Uuid) -> String {
+    sqlx::query_scalar(UNIT_OF_THE_ARTICLE)
+        .bind(article.to_string())
+        .fetch_one(set.database.pool())
+        .await
+        .expect("the unit of the article")
+}
+
+/// CPT-6 (decided by Bram on 2026-12-23): the change of the dose of an article asked by the
+/// assistant is a request to validate: asked, nothing changes and its line says it; its inspector
+/// shows what the sheet would; accepted, the article is dosed in pieces in the write of the
+/// acceptance, which one undo undoes whole, the request staying accepted.
+#[tokio::test]
+async fn cpt_6_a_dose_asked_waits_says_what_the_sheet_says_and_accepted_doses_the_article_in_one_undoable_write()
+ {
+    let set = UndoOnSqlite::new().await;
+    let eggs = eggs_in_grams(&set).await;
+    let request = asked(&set, eggs_in_pieces(eggs)).await.expect("asked");
+
+    let line = listed(&set, json!({})).await.requests[0].clone();
+    let shown = read(&set, &request).await;
+    let unit_while_waiting = unit_of(&set, eggs).await;
+    accepted(&set, &request).await.expect("accepted");
+    let unit_accepted = unit_of(&set, eggs).await;
+    let acceptance = set.latest_write().await;
+    set.undone(acceptance).await.expect("the acceptance undone");
+
+    assert_eq!(unit_while_waiting, "gram");
+    assert_eq!(
+        (
+            json_of(line.asks),
+            line.verb_shown.as_str(),
+            line.object_shown.as_str()
+        ),
+        (json!("dose"), "propose de doser", "\u{152}ufs exemple")
+    );
+    assert!(
+        line.detail_shown
+            .starts_with("en pi\u{E8}ces. Demand\u{E9} "),
+        "{}",
+        line.detail_shown
+    );
+    assert_eq!(json_of(&shown)["asks"], "dose");
+    assert_eq!(shown.title, "\u{152}ufs exemple");
+    assert!(
+        shown
+            .subtitle
+            .starts_with("Dosage en pi\u{E8}ces demand\u{E9} par Assistant exemple"),
+        "{}",
+        shown.subtitle
+    );
+    let weight = line_labelled(&section_of(&shown, "Poids"), "Poids d'une pi\u{E8}ce");
+    assert_eq!(weight["value"], "60 g");
+    let offer = line_labelled(&section_of(&shown, "Offres"), "Grossiste exemple");
+    assert_eq!(offer["value"], "se convertit");
+    assert_eq!(offer["detail"], "Carton de 3 kg, soit 50 pi\u{E8}ces");
+    assert_eq!(shown.accept_shown.as_deref(), Some("Doser en pi\u{E8}ces"));
+    assert_eq!(
+        shown.footnote.as_deref(),
+        Some("Valid\u{E9}e, le changement de dosage s'annule ici.")
+    );
+    assert_eq!(unit_accepted, "piece");
+    assert_eq!(unit_of(&set, eggs).await, "gram");
+    let accepted_still = listed(&set, json!({ "states": ["accepted"] })).await;
+    assert_eq!(accepted_still.requests[0].id, request);
+}
+
+/// CPT-6 (2026-12-23): a dose refused leaves the article as it was, and a dose the rules refuse,
+/// the unit it has already, is refused at the asking and nothing is asked.
+#[tokio::test]
+async fn cpt_6_a_dose_refused_changes_nothing_and_one_the_rules_refuse_is_not_asked() {
+    let set = UndoOnSqlite::new().await;
+    let eggs = eggs_in_grams(&set).await;
+    let request = asked(&set, eggs_in_pieces(eggs)).await.expect("asked");
+    let same_unit = json!({ "asks": "dose", "articleId": eggs, "dose": { "unit": "gram" } });
+
+    refused(&set, &request).await.expect("refused");
+    let not_asked = asked(&set, same_unit).await;
+
+    assert_eq!(unit_of(&set, eggs).await, "gram");
+    let refusal = json_of(not_asked.expect_err("the same unit"));
+    assert_eq!(refusal["kind"], "invalid_input");
+    assert_eq!(refusal["data"]["field"], "unit");
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "Aucune demande \u{E0} valider"
+    );
+}

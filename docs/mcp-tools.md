@@ -223,8 +223,8 @@ settings, its channels, the full cost and the margins) in
 - **Writes.** Every write is journaled as the assistant, with the name its client declared. No
   tool deletes (Q-209): a deletion is asked as a request to validate. `destructiveHint` is false
   for a tool that only creates or adds, true for one that changes an existing object, as the
-  specification means it; `merge_articles` and the tools of the deletions say it true though they
-  only create a request, because what they ask deletes.
+  specification means it; `merge_articles`, `change_article_dose` and the tools of the deletions
+  say it true though they only create a request, because what they ask deletes or changes.
 - **Requests to validate.** A write that deletes or changes many objects at once is not applied by
   a tool: the tool asks it (`ask_request_inner`, CPT-16.11), which checks it by its own rules in a
   unit that keeps nothing, refuses it now as its command would, or keeps the request waiting in
@@ -236,7 +236,9 @@ settings, its channels, the full cost and the margins) in
   (`request_line_inner`). `merge_articles` is the first such tool (CPT-15.14); the seventeen tools
   of the deletions and the removals follow (CPT-16.3), each through one path, `deletion_asked`,
   which asks `{"asks": "deletion", "objectKind", "objectId"}`, the kind as the journal names it
-  (`DELETABLE_KINDS`), and the nine of the forecast (CPT-27.34). `create_whole_recipe` and
+  (`DELETABLE_KINDS`), and the nine of the forecast (CPT-27.34). `change_article_dose` asks the
+  change of the unit of an article (`{"asks": "dose", "articleId", "dose"}`, decided by Bram on
+  2026-12-23). `create_whole_recipe` and
   `add_supplier_prices` ask a write of many objects as one request (CPT-16.12), each refused now
   on the path of its field.
 - **Deletions of the window.** A deletion asked on a screen is written at once, its banner
@@ -304,7 +306,7 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 |---|---|---|---|
 | `create_article` | Create an article | false | `create_article_inner`: `name`, `type`, `unit`, and `pieceWeight`, `litreWeight` if known (`{"value": "<decimal>", "unit"}`). |
 | `change_article` | Change an article | true | `change_article_inner` of `id`: the fields given change, `pieceWeight` and `litreWeight` among them (`{"value": "<decimal>", "unit"}`), a weight `null` is removed. The unit stays as it is: another one is refused on `unit`, and changes through `change_article_dose`. |
-| `change_article_dose` | Change the unit an article is dosed in | true | `change_article_dose_inner` of `articleId`, `dose` as `preview_article_dose` takes it: the article, its offers, the lines of its recipes and its packaging in one write, which `undo_write` undoes whole. Written at once, not asked as a request. Answers `{"articleId", "write", "said"}`, `said` the sentence of the banner (`Œufs exemple se dose en pièces. 2 offres et 3 recettes ajustées.`). Refused as the preview refuses it: `article_sold`, a value not asked or not a number, a packaging without its quantity, named on its field. |
+| `change_article_dose` | Ask to change the unit of an article | true | `preview_article_dose_inner`, then `ask_request_inner` of the change (`asks` `dose`, `articleId`, `dose` as `preview_article_dose` takes it, kept as it was typed): writes nothing in Purchasing, Recipes nor Profitability and leaves a request to validate, which `accept_request` runs through `change_article_dose` once a person accepts it in Activité: the article, its offers, the lines of its recipes and its packaging in one write, which `undo_write` undoes whole. Answers `{"requestId", "state", "said", "request", "dose"}`, `dose` the preview as `preview_article_dose` reads it. A change the domain refuses is refused now, and nothing is asked: `article_sold`, a value not asked or not a number, a packaging without its quantity, named on its field. |
 | `create_supplier` | Create a supplier | false | `create_supplier_inner`: `name`, `note` if any. |
 | `change_supplier` | Change a supplier | true | `change_supplier_inner` of `id`: the fields given change, a note `null` is removed. |
 | `add_offer` | Add an offer | false | `add_offer_inner` to `articleId`: `supplierId`, `packSize`, and if any `packName`, `brand`, `range`, `label`, `link`, `note`; `variantId`, one of the variants of the article, required for an article with variants and refused for one without (`invalid_input` on `variantId`); `price`, its `date` and `amount`, adds the offer and its first price in one write, or neither when the price is refused (`invalid_input` on `date` or `amount`). |
