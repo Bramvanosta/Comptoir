@@ -30,7 +30,7 @@ function VenueMark({ mark }: { readonly mark: ShownVenue["mark"] }): ReactElemen
  * The row "Logo et couleur" of the tab Établissement (`Reglages-etablissement-logo`): the logo,
  * its colour, and "Changer…", which opens the grid of the catalogue searched by the core, by its
  * groups with their bar, then the colours the core offers (`Reglages-etablissement-logo-choix`),
- * on the left of the logo rather than under the button (G-27.25-1).
+ * on the left of the logo rather than under the button (G-27.25-2).
  * A choice, of an icon or of a colour, is sent at once and shows on the row; the popover stays
  * open, Escape or a press outside closing it. Nothing takes the logo away: none is offered.
  */
