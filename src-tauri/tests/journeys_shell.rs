@@ -4437,3 +4437,62 @@ async fn cpt_27_14_the_base_and_the_choices_asked_over_the_loopback_answer_as_th
         json!("Toutes les ventes")
     );
 }
+
+/// What the sheet of the export checks as it opens: the keys of `of` (`parts` or `pages`) and the
+/// scenarios, as the interface sends them.
+fn checked_by_default(shown: &Value, of: &str) -> Value {
+    let checked = |list: &str, key: &str| -> Vec<Value> {
+        shown[list]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .filter(|item| item["checked"] == json!(true))
+            .map(|item| item[key].clone())
+            .collect()
+    };
+    json!({ of: checked(of, "key"), "scenarios": checked("scenarios", "id") })
+}
+
+/// CPT-27.31: the shell has no save dialog; the workbook and the dossier asked over the loopback
+/// are written under the names the core offers in the folder of the exports of its data folder,
+/// which a journey reads, each answered `written` with its file.
+#[tokio::test]
+async fn cpt_27_31_the_exports_asked_over_the_loopback_are_written_in_the_folder_of_the_exports() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (_shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+    let shown = invoke(address, "read_forecast_export", &json!({}))
+        .await
+        .json();
+    let exports = folder.path().join(journeys::EXPORTS_FOLDER);
+
+    let workbook = invoke(
+        address,
+        "export_forecast_workbook",
+        &json!({ "choice": checked_by_default(&shown, "parts") }),
+    )
+    .await;
+    let dossier = invoke(
+        address,
+        "export_forecast_dossier",
+        &json!({ "choice": checked_by_default(&shown, "pages") }),
+    )
+    .await;
+
+    for (answer, extension, magic) in [
+        (&workbook, "xlsx", &b"PK"[..]),
+        (&dossier, "pdf", &b"%PDF"[..]),
+    ] {
+        assert_eq!(answer.status, 200, "{}", answer.body);
+        let answered = answer.json();
+        assert_eq!(answered["outcome"], json!("written"));
+        let file = Path::new(answered["file"].as_str().expect("the file written"));
+        assert_eq!(file.parent(), Some(exports.as_path()));
+        assert_eq!(file.extension().and_then(|e| e.to_str()), Some(extension));
+        let bytes = std::fs::read(file).expect("the file is written");
+        assert!(
+            bytes.starts_with(magic),
+            "{} is not a {extension}",
+            file.display()
+        );
+    }
+}

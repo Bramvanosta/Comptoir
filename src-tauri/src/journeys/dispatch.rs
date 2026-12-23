@@ -1072,24 +1072,38 @@ routes! { shell;
         answer(read_forecast_export_inner(&ports).await)
     });
     "export_forecast_workbook" (choice) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(export_forecast_workbook_inner(&ports, &NoSaveDialog, &choice).await)
+        let exports = TheFolderOfTheExports(crate::export::folder_of_the_data(&shell.database));
+        answer(export_forecast_workbook_inner(&ports, &exports, &choice).await)
     });
     "export_forecast_dossier" (choice) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(export_forecast_dossier_inner(&ports, &NoSaveDialog, &choice).await)
+        let exports = TheFolderOfTheExports(crate::export::folder_of_the_data(&shell.database));
+        answer(export_forecast_dossier_inner(&ports, &exports, &choice).await)
     });
 }
 
-/// The journeys' shell has no save dialog: the workbook is built, then the export is cancelled,
-/// as "Exporter les données" is started and does nothing.
-struct NoSaveDialog;
+/// The journeys' shell has no save dialog: an export of the forecast is written under the name the
+/// core offers in the folder of the exports, `exports` in the data folder, which goes with it, so
+/// that a journey reads the file written (CPT-27.31). Nothing says how it ended: the dialog that
+/// says it is the system's.
+struct TheFolderOfTheExports<'a>(&'a std::path::Path);
 
-impl ExportDialogs for NoSaveDialog {
+/// The folder of the exports of the forecast in the data folder of the journeys' shell.
+pub const EXPORTS_FOLDER: &str = "exports";
+
+impl ExportDialogs for TheFolderOfTheExports<'_> {
     async fn ask_destination(
         &self,
         _file: &SavedFile,
-        _suggested: &str,
+        suggested: &str,
     ) -> Option<std::path::PathBuf> {
-        None
+        let folder = self.0.join(EXPORTS_FOLDER);
+        match std::fs::create_dir_all(&folder) {
+            Ok(()) => Some(folder.join(suggested)),
+            Err(e) => {
+                eprintln!("comptoir: {}: {e}", folder.display());
+                None
+            }
+        }
     }
 
     fn say(&self, _file: &SavedFile, _said: &ExportSaid) {}

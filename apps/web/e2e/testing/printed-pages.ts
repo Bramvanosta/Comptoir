@@ -43,7 +43,15 @@ export async function printedPages(
   shown: ScreenState,
   paper: (typeof Paper)[keyof typeof Paper] = Paper.A4,
 ): Promise<string[]> {
-  const pdf = await page.pdf(paper);
+  return pagesOfAPdf(page, await page.pdf(paper), shown);
+}
+
+/**
+ * The pages of a PDF, read with pdf.js in a page of its own beside `page`: the text of each page,
+ * in its order, and the pages drawn one under the other, kept as `<screen>-<state>-light-a4.png`
+ * beside the screenshots of the journeys, as `printedPages` keeps those it prints.
+ */
+export async function pagesOfAPdf(page: Page, pdf: Buffer, shown: ScreenState): Promise<string[]> {
   const [library, worker] = await Promise.all([
     readFile(resolve("pdfjs-dist/build/pdf.min.mjs"), "utf8"),
     readFile(resolve("pdfjs-dist/build/pdf.worker.min.mjs"), "utf8"),
