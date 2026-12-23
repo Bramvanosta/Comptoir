@@ -422,7 +422,7 @@ const EXPORTED_WITHIN = 60_000;
 const forecastEntry = (page: Page, name: string) =>
   subEntriesOf(page).filter({ has: page.getByText(name, { exact: true }) });
 
-/** Leaves a field and waits for the core to answer the write it sends, when it sends one. */
+/** Leaves a field, or makes a choice, and waits for the core to answer the command it leads to. */
 async function leaveAndWaitFor(page: Page, command: string, field: () => Promise<void>) {
   const answered = page.waitForResponse((response) =>
     response.url().endsWith(`/invoke/${command}`),
@@ -578,33 +578,38 @@ test.describe("the journey of a forecast started, its venue not subject to VAT",
     await expect(averageBasket(page).locator(".ui-line-value")).toHaveText(`7,95${NBSP}€`);
     await checkAndKeepScreen(page, { screen: "forecast-sales", state: "journey" });
 
-    // L'année: the days open and the seasons of the set, each written once left.
+    // L'année: the days open and the seasons of the set, each written once left and read again
+    // before the next. A month's season is written with the days the screen holds of it: January's
+    // waits for its 0 days to show, the salon's January then saying nothing.
     await forecastEntry(page, "L'année").click();
     await expect(main.getByRole("heading", { level: 1 })).toHaveText("L'année 2027");
     const table = main.getByRole("table", { name: "Mois par mois" });
+    const rowOfTheYear = (label: string) =>
+      table
+        .getByRole("row")
+        .filter({ has: page.locator(".forecast-year-label b", { hasText: label }) });
     for (const [month, days, season] of CALENDAR_OF_THE_SET) {
       const field = table.getByRole("textbox", { name: `Jours ouverts en ${month}` });
       if ((await field.inputValue()) !== days) {
         await field.fill(days);
-        await leaveAndWaitFor(page, "change_calendar_month", () => field.blur());
+        await leaveAndWaitFor(page, "read_forecast_year", () => field.blur());
       }
       const seasonOf = table.getByRole("button", { name: new RegExp(`^Saison en ${month}`, "u") });
       // The forecast proposes winter from October to April and summer from May to September: the
       // set closes January.
       if (month === "janvier") {
+        await expect(
+          rowOfTheYear("Salon de thé").locator(".forecast-year-figure").first(),
+        ).toHaveText("–");
         await seasonOf.click();
-        await leaveAndWaitFor(page, "change_calendar_month", () =>
+        await leaveAndWaitFor(page, "read_forecast_year", () =>
           page.getByRole("menu").getByRole("menuitemradio", { name: season }).click(),
         );
       }
       await expect(field).toHaveValue(days);
       await expect(seasonOf).toHaveText(season);
     }
-    await expect(
-      table
-        .getByRole("row")
-        .filter({ has: page.locator(".forecast-year-label b", { hasText: "Jours ouverts" }) }),
-    ).toContainText("janvier fermé");
+    await expect(rowOfTheYear("Jours ouverts")).toContainText("janvier fermé");
     await checkAndKeepScreen(page, { screen: "forecast-year", state: "journey" });
 
     // Synthèse: the salon's turnover of 2027, as the set's forecast says it.
