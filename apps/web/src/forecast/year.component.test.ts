@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import { Path } from "../routes/paths.ts";
-import { answerCommand, failCommand } from "../testing/command-answers.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  failCommand,
+} from "../testing/command-answers.ts";
 import { answerTheForecast } from "../testing/forecast-of-the-example.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import {
@@ -215,6 +219,53 @@ test("CPT-27.12 AC3 AC5: 0 days typed in August then its season – leave August
   await expect(mainOf(page)).toContainText(YEAR_MAY_AT_22_5.toolbar.subtitle);
   expect(refused).toHaveLength(1);
   await keepScreen(page);
+});
+
+test("CPT-27.12 AC3: 0 days typed in August then its season – chosen before the days are answered write the 0 days with the season, never the 26 days held before", async ({
+  page,
+}) => {
+  answerTheForecast(page);
+  await openScreen(page, {
+    screen: Screen.Forecast,
+    state: "year-days-then-season",
+    path: Path.ForecastYear,
+  });
+
+  const withoutDays = answerCommandOnceReleased(page, {
+    command: "changeCalendarMonth",
+    arguments: ["2027-08", { days: "0", season: "summer" }],
+    answer: AUGUST_WITHOUT_DAYS,
+  });
+  const daysUndone = answerCommand(page, {
+    command: "changeCalendarMonth",
+    arguments: ["2027-08", { days: "26", season: null }],
+    answer: AUGUST_CLOSED,
+  });
+  const closed = answerCommand(page, {
+    command: "changeCalendarMonth",
+    arguments: ["2027-08", { days: "0", season: null }],
+    answer: AUGUST_CLOSED,
+  });
+  await daysOf(page, "août").fill("0");
+  await daysOf(page, "août").blur();
+  await seasonOf(page, "août").click();
+  await page.getByRole("menu").getByRole("menuitemradio", { name: "–" }).click();
+  await expect(page.getByRole("menu")).toBeHidden();
+
+  answerCommand(page, {
+    command: "readForecastYear",
+    arguments: [null],
+    answer: YEAR_AUGUST_CLOSED,
+  });
+  withoutDays.release();
+  await withoutDays.handedBack();
+  await expect(mainOf(page)).toContainText(YEAR_AUGUST_CLOSED.toolbar.subtitle);
+  await expect(seasonOf(page, "août")).toHaveText("–");
+  await expect(daysOf(page, "août")).toHaveValue("0");
+  await expect(rowOf(page, "Jours ouverts")).toContainText("janvier, août fermé");
+  expect(withoutDays.received).toHaveLength(1);
+  expect(closed).toHaveLength(1);
+  expect(daysUndone).toHaveLength(0);
 });
 
 test("CPT-27.12 AC4 AC5: Prudent chosen in Scénario gives the lines of the scenario and the days open of the base", async ({

@@ -11,10 +11,11 @@ import {
   TriggerLook,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   CalendarMonth,
+  CalendarMonthChange,
   ErrorDto,
   ScenarioTab,
   SeasonKey,
@@ -230,19 +231,48 @@ export function ForecastYearScreen(): ReactElement {
   // Why a season could not be written, said over the table.
   const [said, setSaid] = useState<string | undefined>(undefined);
 
+  // Each month as the core answered its last write, by its month, until the year read again holds
+  // it; and how many writes are under way.
+  const written = useRef(new Map<string, Promise<CalendarMonth>>());
+  const writing = useRef(0);
+  useEffect(() => {
+    if (!asked.isAsking && !asked.hasFailed && writing.current === 0) {
+      written.current.clear();
+    }
+  }, [asked.isAsking, asked.hasFailed]);
+
+  /**
+   * Writes a month once its write under way is done, `change` given the month as the core then
+   * holds it: days typed then a season chosen quicker than the year is read again each keep what
+   * the other wrote.
+   */
   async function write(
     month: CalendarMonth,
-    days: string,
-    season: SeasonKey | null,
+    change: (held: CalendarMonth) => CalendarMonthChange,
   ): Promise<NotDone | undefined> {
-    const done = await sent(() =>
-      answerOrError(desktopApi.changeCalendarMonth(month.month, { days, season })),
+    writing.current += 1;
+    const before = written.current.get(month.month);
+    const done = (async () => {
+      const held = before === undefined ? month : await before;
+      const sentOnce = await sent(() =>
+        answerOrError(desktopApi.changeCalendarMonth(month.month, change(held))),
+      );
+      const answered =
+        "data" in sentOnce
+          ? (sentOnce.data.months.find((shown) => shown.month === month.month) ?? held)
+          : held;
+      return { answered, notDone: "data" in sentOnce ? undefined : sentOnce };
+    })();
+    written.current.set(
+      month.month,
+      done.then(({ answered }) => answered),
     );
-    if ("data" in done) {
+    const { notDone } = await done;
+    writing.current -= 1;
+    if (notDone === undefined) {
       asked.readAgain();
-      return undefined;
     }
-    return done;
+    return notDone;
   }
 
   function keepTheError(month: string, error: string | undefined): void {
@@ -253,12 +283,12 @@ export function ForecastYearScreen(): ReactElement {
   }
 
   async function onDays(month: CalendarMonth, typed: string): Promise<void> {
-    const notDone = await write(month, typed, month.season);
+    const notDone = await write(month, (held) => ({ days: typed, season: held.season }));
     keepTheError(month.month, notDone === undefined ? undefined : refusalOf(t, notDone));
   }
 
   async function onSeason(month: CalendarMonth, season: SeasonKey | null): Promise<void> {
-    const notDone = await write(month, month.daysOpen, season);
+    const notDone = await write(month, (held) => ({ days: held.daysOpen, season }));
     setSaid(notDone === undefined ? undefined : refusalOf(t, notDone));
   }
 
