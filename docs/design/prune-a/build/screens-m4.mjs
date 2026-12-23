@@ -592,7 +592,7 @@ export function forecast(EX) {
     return `${P1}${PJ.place ? `, dans ${PJ.place.replace(/, exemple$/, "")}` : ""}${PJ.opening ? `, ouverture en ${PJ.opening}` : ""}. ${EX.sales.length} façons de vendre, dont ${lower(EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key))[0].name)} pour ${pct(Math.max(...EX.sales.map((x) => Y1.sale(x.key))) / CA1, 0)} du chiffre d'affaires. ${eur(CA1)} la première année, ${pct(MEASURED / CA1, 0)} mesurés sur l'an passé ; une rémunération de ${eur(NETM)} par mois, ${eur(P[2].net / 12)} la troisième année.`;
   };
   // The four facts of the project under "Ta présentation" (choice 23 of "The choices of the tickets of M4", gap
-  // G-27.16-2), being drawn: what page 2 of the dossier sets beside the text, each a short line, optional. A label
+  // G-27.16-2), validated by Bram on 2026-12-23: what page 2 of the dossier sets beside the text, each a short line, optional. A label
   // on the left and its field, as page 2 lists them; the opening's field narrower. Empty, a field says what
   // to give, or for the activity and the opening what the dossier writes without it, as page 2 does.
   const factsOf = (filled) => {
@@ -1305,10 +1305,12 @@ export function forecast(EX) {
       ["Previsionnel-trois-ans", "Sur 3 ans", scr3Years, "Choix 7 : trois années, la première mois par mois, les suivantes par une évolution en % et les charges datées. C'est ce que demande une banque."],
       ["Previsionnel-scenario", "Un scénario prudent", scrScenario, "Les scénarios restent : une copie de la base avec ce qu'elle change, ici moins de clients et moins d'événements, comparée ligne à ligne."],
       ["Previsionnel-export", "Exporter le prévisionnel", () => scrExport(false), "L'export suit le dossier d'une banque : compte de résultat sur 3 ans, plan de trésorerie, plan de financement, seuil et hypothèses avec leurs notes."],
-      ["Previsionnel-export-pdf", "Exporter le dossier PDF", () => scrExport(true, false), "Le même export, au format PDF : un dossier en A4 paysage pour la banque, ses pages au choix. L'Excel reste pour le comptable."],
+      ["Previsionnel-export-pdf", "Exporter le dossier PDF", () => scrExport(true, false, false, "top"), "Le même export, au format PDF : un dossier en A4 paysage pour la banque, ses pages au choix. L'Excel reste pour le comptable.\n\nSous « Ta présentation », les quatre faits que la page 2 du dossier met à côté du texte : l'activité, le lieu, l'ouverture et le statut, chacun une ligne courte, aucun obligatoire (validés par Bram le 2026-12-23, CPT-27.16)."],
+      ["Previsionnel-export-pdf-faits-vides", "Le projet, les champs vides", () => scrExport(true, false, false, "empty"), "Vides, l'activité et l'ouverture disent ce que le dossier écrit sans elles : les ventes, le premier mois ouvert. Le lieu et le statut disent quoi donner."],
+      ["Previsionnel-export-pdf-faits-pied", "La feuille défilée jusqu'en bas", () => scrExport(true, false, false, "foot"), "La feuille, plus haute que la fenêtre, défile sous son titre comme toutes les feuilles (recette de 0.3.0-rc.2) : en bas, les pages, « Annuler » et « Exporter »."],
       ...(INC ? [["Previsionnel-incomplet", "Un coût manque", () => scrSummary(null, true), "Une vente dont une recette n'a pas de prix : ici les commandes de fêtes, dont le coût suit les produits du canal Commande, et l'entremets framboise pistache sans prix de purée de framboise. Le prévisionnel ne bloque pas : il compte sans elle et le dit. Les coûts sont « au moins », la marge, le résultat et ce qui te reste « au plus », en orange ; le seuil ne peut qu'être plus haut. « Donner un prix » en haut et dans l'inspecteur."],
         ["Previsionnel-ventes-incomplet", "Une vente au coût incomplet", () => scrSalesAmount(true), "Dans Ventes, la vente porte « Coût incomplet » à la place de sa façon ; son inspecteur dit ce qui manque, avec « Donner un prix »."],
-        ["Previsionnel-export-incomplet", "Exporter avec un coût incomplet", () => scrExport(true, false, true), "L'export reste possible : la feuille dit ce qui manque, avec « Donner un prix », et le dossier comme le classeur le disent en note."]] : []),
+        ["Previsionnel-export-incomplet", "Exporter avec un coût incomplet", () => scrExport(true, false, true, "top"), "L'export reste possible : la feuille dit ce qui manque, avec « Donner un prix », et le dossier comme le classeur le disent en note."]] : []),
       ["Previsionnel-ia-import", "IA : un prévisionnel depuis un classeur", () => scrEmpty(importSheet()), "Usage 1 de l'assistant dans le prévisionnel. « Depuis un classeur… » sur le prévisionnel vide : un classeur Excel ou Numbers devient un brouillon.\n\nÀ gauche le classeur, à droite ce qui en est lu et ce qui ne tient pas : un total qui ne fait pas la somme de ses lignes, une échéance tapée à la main, des ventes un mois fermé, une charge déjà comptée dans les recettes. Chaque point a son geste ; une croix garde la valeur du classeur.\n\nLes formules ne sont pas reprises : Comptoir recalcule tout. Chaque valeur garde sa cellule comme source.\n\nCe qui part : le classeur. Environ 5 centimes."],
       ["Previsionnel-ia-relire", "IA : relire le prévisionnel", () => scrSummary(reviewSheet()), "Usage 2. « Relire » dans la barre : des remarques, pas des corrections. Une note qui contredit son chiffre, une charge encore à estimer, une grosse vente sur une estimation, une hausse sans note.\n\nChaque remarque ouvre le geste habituel ; une croix l'ignore. L'IA ne juge pas si le projet est bon."],
       ["Previsionnel-ia-texte", "IA : proposer la présentation", () => scrExport(true, true), "Usage 3. Dans l'export PDF, « Proposer un texte » écrit la présentation de la page 2 d'après la fiche Établissement et les hypothèses. Ses chiffres viennent de Comptoir. Une autre proposition, ou garder le sien.\n\nL'en-tête du dossier : le logo et la couleur de la fiche Établissement."],
@@ -1317,12 +1319,6 @@ export function forecast(EX) {
       ...expandPdf(PDF),
       // shown with the example only: a case of its own, not a page of the dossier
       ...(EX === EXAMPLE ? DEMO : []),
-    ],
-    // the four facts of the project under "Ta présentation", drawn for Bram before CPT-27.16 builds them
-    projectFacts: [
-      ["Previsionnel-export-pdf-faits", "Le projet en quatre champs", () => scrExport(true, false, false, "top"), "Sous « Ta présentation », les quatre faits que la page 2 du dossier met à côté du texte : l'activité, le lieu, l'ouverture et le statut, chacun une ligne courte, aucun obligatoire. Gardés avec le prévisionnel, chacun écrit au journal et défait par ⌘Z."],
-      ["Previsionnel-export-pdf-faits-vides", "Le projet, les champs vides", () => scrExport(true, false, false, "empty"), "Vides, l'activité et l'ouverture disent ce que le dossier écrit sans elles : les ventes, le premier mois ouvert. Le lieu et le statut disent quoi donner."],
-      ["Previsionnel-export-pdf-faits-pied", "La feuille défilée jusqu'en bas", () => scrExport(true, false, false, "foot"), "La feuille, plus haute que la fenêtre, défile sous son titre comme toutes les feuilles (recette de 0.3.0-rc.2) : en bas, les pages, « Annuler » et « Exporter »."],
     ],
   };
 }

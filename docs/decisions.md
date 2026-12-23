@@ -2979,7 +2979,7 @@ Claude's calls of 2026-12-22, made while drawing the row "Logo et couleur" and b
 
 ### The facts of the project on the export sheet
 
-Claude's calls of 2026-12-23, made while drawing the four fields of choice 23 of "The choices of the tickets of M4" (gap G-27.16-2) and building the first step of CPT-27.16, where the choice leaves a detail open; Bram can reverse each. The drawing is on the canvas page "En cours" (`docs/design/prune-a/build/in-progress.mjs`), its captures in `docs/tickets/27-forecast/assets/27.16/mockup-forecast-export-pdf-facts-*.png`.
+Claude's calls of 2026-12-23, made while drawing the four fields of choice 23 of "The choices of the tickets of M4" (gap G-27.16-2) and building the first step of CPT-27.16, where the choice leaves a detail open; Bram can reverse each. On 2026-12-23 Bram validated the drawing as it is, the activity's field on one line included: it is in the reference under M4 (`Previsionnel-export-pdf`, `-faits-vides`, `-faits-pied` in `docs/design/prune-a/build/screens-m4.mjs`), its captures in `docs/tickets/27-forecast/assets/27.16/`.
 
 - **Where they sit.** In the part "Ta présentation" of the tab "Dossier PDF", under the text and its line "Reprise en page 2 du dossier.", before "Les pages": a label on the left and its field, one a line, in the order and with the words page 2 of the dossier lists them, "Activité", "Lieu", "Ouverture", "Statut". The opening's field is narrower (180 points), the others take the width.
 - **None is required.** Each is one short line, kept as typed without its spaces at either end; empty, it is none. Nothing limits its length: a part that does not fit its page is CPT-27.30's.
