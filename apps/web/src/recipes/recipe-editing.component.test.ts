@@ -570,6 +570,197 @@ for (const [refused, reason, label, said] of YIELD_REFUSALS) {
   });
 }
 
+// Examples, on the fictional pastry shop of the example data: the Paris-brest, not yet weighed
+// after baking (mockup AL-M1-rendement), the crème citron, a base yielding a mass, and the drinks
+// an infusion stands for, marked without nutrition values (AL-M13-rendement).
+const PARIS_BREST = aRecipe()
+  .withId(TART_ID)
+  .named("Paris-brest individuel")
+  .yielding("10", "piece", "10 pièces", "pièces")
+  .build();
+const WEIGHT_AFTER_BAKING = "Poids d'une pièce après cuisson";
+const WITHOUT_VALUES = "Sans valeurs nutritionnelles";
+const withoutValuesBox = (page: Page) =>
+  page.getByRole("checkbox", { name: WITHOUT_VALUES, exact: true });
+
+test("CPT-26.23 AC1, AC4: 70 g typed in the weight of a piece after baking of the Paris-brest is sent with its yield, and the subtitle then ends with the weight the core writes", async ({
+  page,
+}) => {
+  await openTheTart(page, "yield-weight-after-baking", { ...THE_TART, recipe: PARIS_BREST });
+  const weighed = aRecipe()
+    .withId(TART_ID)
+    .named("Paris-brest individuel")
+    .yielding("10", "piece", "10 pièces", "pièces")
+    .weighing("70", "10 pièces de 70 g")
+    .build();
+  const sent = answerTheChange(
+    page,
+    {
+      yield: { value: "10", unit: "piece" },
+      yieldNoun: "pièces",
+      pieceWeightAfterBaking: { value: "70", unit: "gram" },
+    },
+    weighed,
+  );
+  answerTheCost(page, COST);
+
+  await yieldChip(page).click();
+  await expect(field(page, WEIGHT_AFTER_BAKING)).toHaveValue("");
+  await expect(field(page, WEIGHT_AFTER_BAKING)).toHaveAccessibleDescription(
+    "Pèse une pièce cuite, une fois. Les valeurs pour 100 g en ont besoin.",
+  );
+  await expect(withoutValuesBox(page)).not.toBeChecked();
+  await field(page, WEIGHT_AFTER_BAKING).fill("70");
+  await keepScreen(page);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(yieldChip(page)).toHaveText("10 pièces de 70 g par fournée");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+
+  // Opened again, the form holds the weight kept; nothing changed sends it again.
+  await yieldChip(page).click();
+  await expect(field(page, WEIGHT_AFTER_BAKING)).toHaveValue("70");
+});
+
+test("CPT-26.23 AC2, AC4: 0 g typed in the weight after baking is refused by the core and said on its field, and nothing is kept", async ({
+  page,
+}) => {
+  await openTheTart(page, "yield-weight-after-baking-refused", {
+    ...THE_TART,
+    recipe: PARIS_BREST,
+  });
+  const refused = failCommand(page, {
+    command: "changeRecipe",
+    arguments: [
+      TART_ID,
+      {
+        yield: { value: "10", unit: "piece" },
+        yieldNoun: "pièces",
+        pieceWeightAfterBaking: { value: "0", unit: "gram" },
+      },
+    ],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "pieceWeightAfterBaking", reason: "not_above_zero" },
+    },
+  });
+
+  await yieldChip(page).click();
+  await field(page, WEIGHT_AFTER_BAKING).fill("0");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  // The field keeps its hint before what is said.
+  await expect(field(page, WEIGHT_AFTER_BAKING)).toHaveAccessibleDescription(
+    /(^|\. )Écris un poids plus grand que zéro, comme 70 ou 1,5, ou vide le champ\.$/u,
+  );
+  await expect(field(page, WEIGHT_AFTER_BAKING)).toHaveAttribute("aria-invalid", "true");
+  await expect(field(page, "Rendement")).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(yieldChip(page)).toHaveText("10 pièces par fournée");
+  expect(refused).toHaveLength(1);
+  await keepScreen(page);
+});
+
+test("CPT-26.23 AC3, AC4: the crème citron, whose yield is 1,5 kg, has no weight after baking in its form, and leaving pieces sends none", async ({
+  page,
+}) => {
+  const curd = aRecipe()
+    .withId(TART_ID)
+    .named("Crème citron")
+    .yielding("1,5", "kilogram", "1,5 kg")
+    .build();
+  await openTheTart(page, "yield-in-a-mass", { ...THE_TART, recipe: curd });
+
+  await yieldChip(page).click();
+  await expect(field(page, "Rendement")).toHaveValue("1,5");
+  await expect(field(page, WEIGHT_AFTER_BAKING)).toHaveCount(0);
+  await expect(withoutValuesBox(page)).toBeVisible();
+  await keepScreen(page);
+
+  // The Paris-brest weighed, its yield changed to a mass: the field goes, and no weight is sent,
+  // the core giving it up with the pieces.
+  await page.keyboard.press("Escape");
+  const weighed = aRecipe()
+    .withId(TART_ID)
+    .named("Paris-brest individuel")
+    .yielding("10", "piece", "10 pièces", "pièces")
+    .weighing("70", "10 pièces de 70 g")
+    .build();
+  answerTheRecipePage(page, { ...THE_TART, recipe: weighed });
+  await page.reload();
+  const sent = answerTheChange(
+    page,
+    { yield: { value: "1", unit: "kilogram" }, yieldNoun: null },
+    aRecipe()
+      .withId(TART_ID)
+      .named("Paris-brest individuel")
+      .yielding("1", "kilogram", "1 kg")
+      .build(),
+  );
+  answerTheCost(page, COST);
+  await yieldChip(page).click();
+  await expect(field(page, WEIGHT_AFTER_BAKING)).toHaveValue("70");
+  await field(page, "Rendement").fill("1");
+  await chooseUnit(page, "Kilogramme");
+  await expect(field(page, WEIGHT_AFTER_BAKING)).toHaveCount(0);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(yieldChip(page)).toHaveText("1 kg par fournée");
+  expect(sent).toHaveLength(1);
+});
+
+test('CPT-26.23 AC3, AC4: "Sans valeurs nutritionnelles" checked on the café crème is sent with its yield, and the recipe comes back marked', async ({
+  page,
+}) => {
+  const coffee = aRecipe()
+    .withId(TART_ID)
+    .named("Café crème")
+    .yielding("1", "piece", "1 tasse", "tasse")
+    .build();
+  await openTheTart(page, "yield-without-values", { ...THE_TART, recipe: coffee });
+  const marked = aRecipe()
+    .withId(TART_ID)
+    .named("Café crème")
+    .yielding("1", "piece", "1 tasse", "tasse")
+    .withoutNutritionValues()
+    .build();
+  const sent = answerTheChange(
+    page,
+    { yield: { value: "1", unit: "piece" }, yieldNoun: "tasse", withoutNutritionValues: true },
+    marked,
+  );
+  answerTheCost(page, COST);
+
+  await yieldChip(page).click();
+  await expect(withoutValuesBox(page)).toHaveAccessibleDescription(
+    "Pour une infusion, dont les valeurs ne se tirent pas des feuilles\u202f: ses allergènes seuls, sur l'onglet Étiquette et les étiquettes.",
+  );
+  await withoutValuesBox(page).check();
+  await expect(withoutValuesBox(page)).toBeChecked();
+  // The weight stays, empty (call 7 of "The missing mockups of AL").
+  await expect(field(page, WEIGHT_AFTER_BAKING)).toHaveValue("");
+  await keepScreen(page);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  await yieldChip(page).click();
+  await expect(withoutValuesBox(page)).toBeChecked();
+
+  // Unchecked on the recipe marked, the mark is taken away.
+  const unmarked = answerTheChange(
+    page,
+    { yield: { value: "1", unit: "piece" }, yieldNoun: "tasse", withoutNutritionValues: false },
+    coffee,
+  );
+  await page.getByText(WITHOUT_VALUES, { exact: true }).click();
+  await expect(withoutValuesBox(page)).not.toBeChecked();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(unmarked).toHaveLength(1);
+});
+
 test("CPT-07.25: a name another recipe has, the core naming none, is said beside the field without a name", async ({
   page,
 }) => {
