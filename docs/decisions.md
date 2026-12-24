@@ -3227,3 +3227,13 @@ Claude's calls of 2026-12-24, made while building CPT-26.15 where the decisions,
 - **A recipe marked without values inside another.** A recipe marked without nutrition values that another recipe holds counts for nothing in that recipe's values, named as such, as a component whose article has no values: the café crème of the formule brunch, whose 8 g of coffee beans would otherwise count. The formule brunch gives its values per piece, 993 kcal, and per 100 g waits, having no weight after baking. What is to complete is every article the recipe reaches whose allergens are not typed, at any depth: the citron vert of the tart leaves the formule brunch to complete.
 - **The purée de framboise without an offer.** Its values are typed "d'après l'étiquette du fournisseur" like the others, without a supplier or a pack, the article having no offer.
 - **A case for each recipe.** The fifth part of `reference-cases.md` writes a case for each of the fifteen recipes of the set, in its order: the bases with their values per 100 g of their yield and no piece (choice 15), the four drinks marked without values with their allergens and their list alone.
+
+### The weight after baking and the mark on the recipe
+
+Claude's calls of 2026-12-24, made while building CPT-26.18 where choices 13, 15 and 16 of "The choices of the tickets of AL" leave a detail open; Bram can reverse each.
+
+- **A yield that leaves pieces gives up the weight.** A yield changed to a mass or a volume takes the weight of a piece after baking away, journaled with the yield and undone with it; a change that gives a weight with such a yield is refused `not_in_pieces`. The number of pieces changed keeps the weight.
+- **Activité says the mark by the values.** The line "Valeurs nutritionnelles" says "aucune" for a recipe marked without them and "tirées des composants" otherwise, as `AL-detail-valeurs` and M13 word them.
+- **A copy keeps both.** A recipe duplicated keeps the weight after baking and the mark of its original, as it keeps its yield.
+- **The sheet writes the weight too.** The batch of the technical sheet, whose subtitle the mockups write "Tartes et flans, 12 pièces de 100 g par fournée", writes the weight as the page of the recipe does; the tile of the list of recipes keeps "12 pièces".
+- **A deletion keeps both.** The entry of the deletion of a recipe holds its weight after baking and its mark, so that undoing it gives the recipe back whole; its creation records neither, a recipe being created without them.

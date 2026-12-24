@@ -62,6 +62,8 @@ class RecipeBuilder {
     yieldUnit: "piece",
     yieldNoun: "pièces",
     batchShown: "12 pièces",
+    pieceWeightAfterBaking: null,
+    withoutNutritionValues: false,
     categoryId: null,
     icon: "tarte",
     componentsShown: "0",

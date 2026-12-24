@@ -1048,6 +1048,8 @@ function created(yielded: Quantity, noun: string | null) {
     yieldNoun: noun,
     categoryId: null,
     icon: "chef-hat",
+    pieceWeightAfterBaking: null,
+    withoutNutritionValues: false,
     components: [],
     steps: [],
     stepTotals: { workingTime: 0, applianceTimes: [], restingTime: 0 },

@@ -21,7 +21,8 @@ use comptoir_kernel::{Ratio, StationTime, Unit};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
     change_venue_inner, list_recipe_tiles_inner, read_full_cost_inner,
-    read_margins_of_product_inner, read_venue_inner,
+    read_margins_of_product_inner, read_recipe_inner, read_recipe_on_its_page_inner,
+    read_venue_inner,
 };
 use comptoir_lib::contract::{CountedParts, ShownVenue};
 use comptoir_lib::example_data::{
@@ -130,12 +131,14 @@ fn lines_of_the_set(set: &ExampleData) -> Vec<String> {
     }
     for recipe in &set.recipes {
         lines.push(format!(
-            "recipe {} {:?} in {} yields {:?} {:?}",
+            "recipe {} {:?} in {} yields {:?} {:?} weighs {:?} without values {}",
             recipe.id,
             recipe.name,
             recipe.category_id,
             recipe.r#yield.quantity,
-            recipe.r#yield.noun
+            recipe.r#yield.noun,
+            recipe.piece_weight_after_baking,
+            recipe.without_nutrition_values
         ));
         for (component, at) in recipe.components.iter().zip(1..) {
             lines.push(match component {
@@ -273,11 +276,13 @@ async fn lines_read_back(
             .map(|id| id.to_string())
             .unwrap_or_default();
         lines.push(format!(
-            "recipe {} {:?} in {category} yields {:?} {:?}",
+            "recipe {} {:?} in {category} yields {:?} {:?} weighs {:?} without values {}",
             recipe.id,
             recipe.name.value(),
             recipe.r#yield.quantity(),
-            recipe.r#yield.noun()
+            recipe.r#yield.noun(),
+            recipe.piece_weight_after_baking,
+            recipe.without_nutrition_values
         ));
         // In the order the recipe answers them, each numbered by its place in it.
         for (read, at) in recipe.components.iter().zip(1..) {
@@ -1886,4 +1891,245 @@ async fn cpt_27_20_ac3_both_options_load_the_set_without_a_forecast_its_venue_no
         .await
         .expect("the venue");
     assert!(!venue.subject_to_vat, "the venue made not subject to VAT");
+}
+
+/// The identifier of the recipe of the set that has the name.
+fn recipe_of_the_set(set: &ExampleData, name: &str) -> Uuid {
+    set.recipes
+        .iter()
+        .find(|recipe| recipe.name == name)
+        .unwrap_or_else(|| panic!("no recipe {name} in the set"))
+        .id
+}
+
+#[tokio::test]
+async fn cpt_26_18_ac1_once_loaded_the_tartelette_weighs_100_g_after_baking_the_paris_brest_nothing_and_the_tea_has_no_values()
+ {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+    load_example_data(database.database(), station, &set)
+        .await
+        .expect("the load");
+    let (_, recipes) = the_contexts(database.database(), station).await;
+    let page = async |name: &str| {
+        let id = recipe_of_the_set(&set, name);
+        let page = read_recipe_on_its_page_inner(&recipes.ports(), id)
+            .await
+            .unwrap_or_else(|e| panic!("the page of {name}: {e:?}"));
+        let read = read_recipe_inner(&recipes.ports(), id)
+            .await
+            .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        (
+            page.batch_shown,
+            page.piece_weight_after_baking
+                .map(|weight| (weight.value, weight.unit)),
+            read.piece_weight_after_baking,
+            read.without_nutrition_values,
+        )
+    };
+
+    let tartelette = page("Tartelette citron meringuée").await;
+    let paris_brest = page("Paris-brest individuel").await;
+    let tea = page("Thé vert sencha").await;
+
+    assert_eq!(
+        (&tartelette.0, &tartelette.1, tartelette.3),
+        (
+            &"12 pièces de 100 g".to_string(),
+            &Some(("100".to_string(), comptoir_lib::contract::Unit::Gram)),
+            false
+        )
+    );
+    assert_eq!(
+        tartelette
+            .2
+            .map(|weight| serde_json::to_value(weight).expect("a quantity")),
+        Some(serde_json::json!({
+            "value": { "numerator": "100", "denominator": "1" },
+            "unit": "gram",
+        }))
+    );
+    assert_eq!(
+        (
+            paris_brest.0.as_str(),
+            paris_brest.1,
+            paris_brest.2,
+            paris_brest.3
+        ),
+        ("10 pièces", None, None, false)
+    );
+    assert_eq!((tea.1, tea.2, tea.3), (None, None, true));
+    let weighed = set
+        .recipes
+        .iter()
+        .filter(|recipe| recipe.piece_weight_after_baking.is_some())
+        .count();
+    let marked = set
+        .recipes
+        .iter()
+        .filter(|recipe| recipe.without_nutrition_values)
+        .count();
+    assert_eq!((weighed, marked), (5, 4));
+}
+
+/// The rows of every table of a database, but `_sqlx_migrations`, each written by SQL's `quote`
+/// in the order of its columns, without the columns named in `leaving`, in the order of the rows.
+async fn rows_of_every_table(
+    connection: &mut sqlx::SqliteConnection,
+    leaving: &[&str],
+) -> Vec<(String, Vec<String>)> {
+    let tables: Vec<(String,)> = sqlx::query_as(
+        "SELECT name FROM main.sqlite_master WHERE type = 'table' \
+         AND name NOT LIKE 'sqlite_%' AND name <> '_sqlx_migrations' ORDER BY name",
+    )
+    .fetch_all(&mut *connection)
+    .await
+    .expect("the tables");
+    let mut every = Vec::new();
+    for (table,) in tables {
+        let columns = columns_of(connection, "main", &table).await;
+        let quoted: Vec<String> = columns
+            .iter()
+            .filter(|column| !leaving.contains(&column.as_str()))
+            .map(|column| format!("quote(\"{column}\")"))
+            .collect();
+        let statement = format!(
+            "SELECT {} FROM \"{table}\" ORDER BY 1",
+            quoted.join(" || ',' || ")
+        );
+        let mut rows: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(statement))
+            .fetch_all(&mut *connection)
+            .await
+            .unwrap_or_else(|e| panic!("the rows of {table}: {e}"));
+        rows.sort();
+        every.push((table, rows.into_iter().map(|(row,)| row).collect()));
+    }
+    every
+}
+
+/// The columns of a table a person writes, in their order: none hidden or generated.
+async fn columns_of(
+    connection: &mut sqlx::SqliteConnection,
+    schema: &str,
+    table: &str,
+) -> Vec<String> {
+    let columns: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT name FROM pragma_table_xinfo('{table}', '{schema}') WHERE hidden = 0 ORDER BY cid"
+    )))
+    .fetch_all(&mut *connection)
+    .await
+    .unwrap_or_else(|e| panic!("the columns of {table}: {e}"));
+    columns.into_iter().map(|(column,)| column).collect()
+}
+
+#[tokio::test]
+async fn cpt_26_18_ac4_the_example_data_of_m4_migrated_keeps_every_row_and_entry_and_its_recipes_wait_to_be_weighed()
+ {
+    let loaded = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    load_example_data_into(
+        loaded.path(),
+        Path::new("/nowhere"),
+        &example_data(),
+        LoadOptions::default(),
+    )
+    .await
+    .expect("the load");
+    // The data of M4, before the weights: the rows of the set, every table of migration 0044
+    // copied column by column from the set loaded on today's schema, the weights, the marks and
+    // their entries left behind.
+    let folder = TempDir::with_prefix("comptoir-at-0044-").expect("a temporary folder");
+    let at_0044 = sqlx::migrate::Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|migration| migration.version <= 44)
+            .cloned()
+            .collect(),
+    );
+    let before = Database::open_with(folder.path(), &at_0044)
+        .await
+        .expect("the database at migration 0044");
+    let mut connection = before.pool().acquire().await.expect("a connection");
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *connection)
+        .await
+        .expect("no foreign key while copying");
+    sqlx::query("ATTACH DATABASE ? AS loaded")
+        .bind(loaded.path().join("comptoir.db").display().to_string())
+        .execute(&mut *connection)
+        .await
+        .expect("the set attached");
+    let tables: Vec<(String,)> = sqlx::query_as(
+        "SELECT name FROM main.sqlite_master WHERE type = 'table' \
+         AND name NOT LIKE 'sqlite_%' AND name <> '_sqlx_migrations'",
+    )
+    .fetch_all(&mut *connection)
+    .await
+    .expect("the tables");
+    for (table,) in &tables {
+        let columns = columns_of(&mut connection, "main", table).await;
+        let columns: Vec<String> = columns
+            .iter()
+            .map(|column| format!("\"{column}\""))
+            .collect();
+        let columns = columns.join(", ");
+        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM main.\"{table}\"")))
+            .execute(&mut *connection)
+            .await
+            .unwrap_or_else(|e| panic!("{table} emptied: {e}"));
+        // The entries that weighed and marked the recipes are not of M4.
+        let of_m4 = if table == "change_entry" {
+            " WHERE fields NOT LIKE '%pieceWeightAfterBaking%' \
+             AND fields NOT LIKE '%withoutNutritionValues%'"
+        } else {
+            ""
+        };
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO main.\"{table}\" ({columns}) SELECT {columns} FROM loaded.\"{table}\"{of_m4}"
+        )))
+        .execute(&mut *connection)
+        .await
+        .unwrap_or_else(|e| panic!("{table} copied: {e}"));
+    }
+    sqlx::query("DETACH DATABASE loaded")
+        .execute(&mut *connection)
+        .await
+        .expect("the set detached");
+    let rows = rows_of_every_table(&mut connection, &[]).await;
+    let recipes = rows
+        .iter()
+        .find(|(table, _)| table == "recipe")
+        .map_or(0, |(_, rows)| rows.len());
+    assert_eq!(recipes, example_data().recipes.len(), "the recipes of M4");
+    assert!(
+        rows.iter()
+            .any(|(table, rows)| table == "change_entry" && !rows.is_empty()),
+        "the entries of M4"
+    );
+    connection.close().await.expect("the connection closed");
+    before.close().await;
+
+    let after = Database::open(folder.path())
+        .await
+        .expect("the database migrated");
+    let mut connection = after.pool().acquire().await.expect("a connection");
+    let new_columns = [
+        "piece_weight_after_baking_numerator",
+        "piece_weight_after_baking_denominator",
+        "piece_weight_after_baking_unit",
+        "without_nutrition_values",
+    ];
+
+    assert_eq!(
+        rows_of_every_table(&mut connection, &new_columns).await,
+        rows
+    );
+    let weighed_or_marked: (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM recipe WHERE piece_weight_after_baking_numerator IS NOT NULL \
+         OR piece_weight_after_baking_denominator IS NOT NULL \
+         OR piece_weight_after_baking_unit IS NOT NULL OR without_nutrition_values <> 0",
+    )
+    .fetch_one(&mut *connection)
+    .await
+    .expect("the recipes weighed or marked");
+    assert_eq!(weighed_or_marked, (0,));
 }

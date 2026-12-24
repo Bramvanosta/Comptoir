@@ -8,7 +8,8 @@ use comptoir_recipes::testing::{
 use comptoir_recipes::{
     ComponentAddingOutcome, ComponentAddition, ComponentChange, ComponentChangedOutcome,
     ComponentField, ComponentHeldContent, ComponentId, ComponentOutcome, Loss, LossOutcome,
-    NestedRecipe, Recipe, RecipeId, Yield, YieldOutcome,
+    NestedRecipe, Recipe, RecipeChange, RecipeField, RecipeId, RecipeOutcome, Yield,
+    YieldDescription, YieldOutcome,
 };
 use uuid::Uuid;
 
@@ -636,5 +637,206 @@ fn cpt_07_3_ac3_a_change_refuses_a_loss_on_a_nested_recipe_after_a_quantity_of_a
             .change_component(first(), &losing(None), None)
             .map(|changed| changed.changed_fields),
         Ok(vec![])
+    );
+}
+
+// The weight of a piece after baking and the mark without nutrition values (CPT-26.18).
+
+const RULE_OF_A_WEIGHT: &str =
+    "the weight of a piece after baking is a mass above zero, such as 100 g";
+
+fn weighing(weight: Option<Quantity>) -> RecipeChange {
+    RecipeChange {
+        piece_weight_after_baking: Some(weight),
+        ..RecipeChange::default()
+    }
+}
+
+fn refused_weight(
+    outcome: RecipeOutcome,
+    message: &str,
+) -> Result<Vec<RecipeField>, Refusal<RecipeOutcome>> {
+    Err(Refusal {
+        outcome,
+        message: message.to_string(),
+    })
+}
+
+#[test]
+fn cpt_26_18_ac2_a_recipe_in_pieces_takes_a_weight_after_baking_keeps_it_through_other_changes_and_gives_it_up()
+ {
+    let tart = a_recipe().build();
+    assert_eq!(tart.piece_weight_after_baking(), None);
+    assert!(!tart.without_nutrition_values());
+
+    let weighed = tart
+        .changed_by(&weighing(Some(grams(70))))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_eq!(
+        weighed.changed_fields,
+        vec![RecipeField::PieceWeightAfterBaking]
+    );
+    assert_eq!(weighed.recipe.piece_weight_after_baking(), Some(&grams(70)));
+    let renamed = weighed
+        .recipe
+        .changed_by(&RecipeChange {
+            name: Some("Tarte exemple renommée".to_string()),
+            r#yield: Some(YieldDescription {
+                quantity: Quantity::of(10, Unit::Piece),
+                noun: Some("parts".to_string()),
+            }),
+            ..RecipeChange::default()
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_eq!(renamed.recipe.piece_weight_after_baking(), Some(&grams(70)));
+    assert_eq!(
+        weighed
+            .recipe
+            .changed_by(&weighing(Some(grams(70))))
+            .map(|changing| changing.changed_fields),
+        Ok(vec![])
+    );
+    let given_up = weighed
+        .recipe
+        .changed_by(&weighing(None))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_eq!(
+        given_up.changed_fields,
+        vec![RecipeField::PieceWeightAfterBaking]
+    );
+    assert_eq!(given_up.recipe, tart);
+}
+
+#[test]
+fn cpt_26_18_ac3_a_weight_after_baking_of_zero_or_in_litres_is_refused_and_one_for_a_yield_in_a_mass()
+ {
+    let tart = a_recipe().build();
+    for (what, weight) in [
+        ("zero", grams(0)),
+        ("below zero", grams(-5)),
+        ("in litres", Quantity::of(1, Unit::Litre)),
+        ("in pieces", Quantity::of(1, Unit::Piece)),
+    ] {
+        assert_eq!(
+            tart.changed_by(&weighing(Some(weight)))
+                .map(|changing| changing.changed_fields),
+            refused_weight(RecipeOutcome::InvalidWeight, RULE_OF_A_WEIGHT),
+            "{what}"
+        );
+    }
+    assert_eq!(
+        RecipeOutcome::InvalidWeight.field(),
+        RecipeField::PieceWeightAfterBaking
+    );
+    let cream = a_recipe()
+        .yielding(Quantity::of(Ratio::of(3, 2), Unit::Kilogram), None)
+        .build();
+    assert_eq!(
+        cream
+            .changed_by(&weighing(Some(grams(100))))
+            .map(|changing| changing.changed_fields),
+        refused_weight(
+            RecipeOutcome::NotInPieces,
+            "the weight of a piece after baking is given for a yield in pieces only: this yield is in kilogram",
+        )
+    );
+    assert_eq!(
+        RecipeOutcome::NotInPieces.field(),
+        RecipeField::PieceWeightAfterBaking
+    );
+}
+
+#[test]
+fn cpt_26_18_a_yield_that_leaves_pieces_gives_up_the_weight_after_baking_unless_one_is_given() {
+    let weighed = a_recipe().weighing_after_baking(grams(100)).build();
+    let in_a_mass = || YieldDescription {
+        quantity: Quantity::of(Ratio::of(3, 2), Unit::Kilogram),
+        noun: None,
+    };
+
+    let changing = weighed
+        .changed_by(&RecipeChange {
+            r#yield: Some(in_a_mass()),
+            ..RecipeChange::default()
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    assert_eq!(
+        changing.changed_fields,
+        vec![
+            RecipeField::Yield,
+            RecipeField::YieldNoun,
+            RecipeField::PieceWeightAfterBaking
+        ]
+    );
+    assert_eq!(changing.recipe.piece_weight_after_baking(), None);
+    assert_eq!(
+        weighed
+            .changed_by(&RecipeChange {
+                r#yield: Some(in_a_mass()),
+                piece_weight_after_baking: Some(Some(grams(100))),
+                ..RecipeChange::default()
+            })
+            .map(|changing| changing.changed_fields)
+            .map_err(|refusal| refusal.outcome),
+        Err(RecipeOutcome::NotInPieces)
+    );
+}
+
+#[test]
+fn cpt_26_18_ac1_a_recipe_is_marked_without_nutrition_values_and_the_mark_taken_away_and_both_go_with_a_copy()
+ {
+    let tea = a_recipe().build();
+
+    let marked = tea
+        .changed_by(&RecipeChange {
+            without_nutrition_values: Some(true),
+            ..RecipeChange::default()
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let unmarked = marked
+        .recipe
+        .changed_by(&RecipeChange {
+            without_nutrition_values: Some(false),
+            ..RecipeChange::default()
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    assert_eq!(
+        marked.changed_fields,
+        vec![RecipeField::WithoutNutritionValues]
+    );
+    assert!(marked.recipe.without_nutrition_values());
+    assert_eq!(unmarked.recipe, tea);
+    let weighed_and_marked = a_recipe()
+        .weighing_after_baking(grams(100))
+        .without_nutrition_values()
+        .build();
+    let copy = weighed_and_marked.copied_as(nested_id(), weighed_and_marked.name().clone(), || {
+        Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0074)
+    });
+    assert_eq!(copy.piece_weight_after_baking(), Some(&grams(100)));
+    assert!(copy.without_nutrition_values());
+}
+
+#[test]
+fn cpt_26_18_a_recipe_kept_with_a_weight_for_a_yield_in_a_mass_is_refused() {
+    let mut description = a_recipe().yielding(grams(1500), None).description();
+    description.piece_weight_after_baking = Some(grams(100));
+    assert_eq!(
+        Recipe::define(&description)
+            .map_err(|refusal| refusal.outcome)
+            .map(|_| ()),
+        Err(RecipeOutcome::NotInPieces)
+    );
+    description.r#yield = YieldDescription {
+        quantity: eight_pieces(),
+        noun: Some("parts".to_string()),
+    };
+    assert_eq!(
+        Recipe::define(&description)
+            .map(|recipe| recipe.piece_weight_after_baking().cloned())
+            .map_err(|refusal| refusal.outcome),
+        Ok(Some(grams(100)))
     );
 }

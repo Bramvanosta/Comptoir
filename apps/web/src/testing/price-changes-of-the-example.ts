@@ -473,6 +473,8 @@ const PRICES_OF_THE_DARK_CHOCOLATE: ShownPurchasePrices = {
 const RECIPES_USING_THE_FLOUR_OR_THE_CHOCOLATE: readonly RecipeOnItsPage[] = [
   {
     batchShown: "1,8 kg",
+    pieceWeightAfterBaking: null,
+    withoutNutritionValues: false,
     categoryId: "50000000-0000-4000-8000-000000000005",
     components: [
       {
@@ -587,7 +589,9 @@ const RECIPES_USING_THE_FLOUR_OR_THE_CHOCOLATE: readonly RecipeOnItsPage[] = [
     yieldValue: "1,8",
   },
   {
-    batchShown: "2 entremets",
+    batchShown: "2 entremets de 1 300 g",
+    pieceWeightAfterBaking: { value: "1 300", unit: "gram" },
+    withoutNutritionValues: false,
     categoryId: "50000000-0000-4000-8000-000000000004",
     components: [
       {

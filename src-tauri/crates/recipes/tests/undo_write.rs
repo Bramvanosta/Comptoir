@@ -994,6 +994,8 @@ fn a_draft_created_with_its_category_is_undone_whole() {
             category_id: None,
             icon: None,
             category_icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: false,
         },
         new_category: Some(category.clone()),
         lines: vec![],

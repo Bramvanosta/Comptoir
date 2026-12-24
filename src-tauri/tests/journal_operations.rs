@@ -926,6 +926,64 @@ async fn ac1_writes_each_value_before_and_after_as_the_page_wrote_it() {
     );
 }
 
+/// CPT-26.18 AC2: the weight of a piece after baking typed, then given up, and the mark without
+/// nutrition values set, each said on its line, `Poids après cuisson` and `Valeurs
+/// nutritionnelles`.
+#[tokio::test]
+async fn cpt_26_18_ac2_says_the_weight_after_baking_and_the_mark_without_nutrition_values_on_their_lines()
+ {
+    let mut changes = vec![(
+        "recipe",
+        RECIPE,
+        vec![
+            FieldChange::created("name", json!("Paris-brest exemple")),
+            FieldChange::created("yield", quantity("10", "piece")),
+            FieldChange::created("yieldNoun", json!("pi\u{E8}ces")),
+        ],
+        "created",
+    )];
+    changes.extend([
+        (
+            "recipe",
+            RECIPE,
+            vec![FieldChange::changed(
+                "pieceWeightAfterBaking",
+                Value::Null,
+                quantity("70", "gram"),
+            )],
+            "changed",
+        ),
+        (
+            "recipe",
+            RECIPE,
+            vec![
+                FieldChange::changed(
+                    "pieceWeightAfterBaking",
+                    quantity("70", "gram"),
+                    Value::Null,
+                ),
+                FieldChange::changed("withoutNutritionValues", json!(false), json!(true)),
+            ],
+            "changed",
+        ),
+    ]);
+    let journal = InMemory::holding(entries_on("2026-03-02", 0x280, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    assert_eq!(
+        every(&page, "detailShown")[..2],
+        [
+            json!(format!(
+                "Poids apr\u{E8}s cuisson{NARROW}: 70 g devient rien, Valeurs nutritionnelles{NARROW}: tir\u{E9}es des composants devient aucune."
+            )),
+            json!(format!(
+                "Poids apr\u{E8}s cuisson{NARROW}: rien devient 70 g."
+            )),
+        ]
+    );
+}
+
 /// A name of the article changed, as many times as given.
 fn renames(count: usize) -> Vec<(&'static str, &'static str, Vec<FieldChange>, &'static str)> {
     (0..count)

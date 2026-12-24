@@ -216,6 +216,92 @@ pub async fn keeps_a_yield_in_every_unit_and_one_of_forty_digits_read_back_exact
     );
 }
 
+/// CPT-26.18 AC4: keeps a recipe with what a piece weighs after baking, one marked without
+/// nutrition values and one whose weight has forty digits, reads each back as it was, alone and
+/// for a change, then replaces the weight and the mark, and removes both.
+pub async fn keeps_the_weight_after_baking_and_the_mark_replaces_them_and_removes_them<
+    H: RecipesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let weighed = || recipe(95, 1).weighing_after_baking(grams(100));
+    let marked = recipe(95, 2)
+        .named("Infusion exemple 95")
+        .without_nutrition_values()
+        .build();
+    let precise = recipe(95, 3)
+        .named("Entremets exemple 95")
+        .weighing_after_baking(Quantity::of(of_forty_digits(), Unit::Kilogram))
+        .build();
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_recipe(&weighed().build()).await?;
+        stores.add_recipe(&marked).await?;
+        stores.add_recipe(&precise).await
+    })
+    .await;
+
+    assert_eq!(
+        find(&harness, recipe_id(95, 1)).await,
+        Some(weighed().build())
+    );
+    assert_eq!(find(&harness, recipe_id(95, 2)).await, Some(marked.clone()));
+    assert_eq!(
+        find(&harness, recipe_id(95, 3)).await,
+        Some(precise.clone())
+    );
+    assert_eq!(
+        for_change(&harness, recipe_id(95, 1)).await,
+        Some(weighed().build())
+    );
+    let read = find(&harness, recipe_id(95, 3)).await.and_then(|read| {
+        read.piece_weight_after_baking()
+            .map(|weight| (written(weight.value()), weight.unit()))
+    });
+    assert_eq!(
+        read,
+        Some((
+            ("9".repeat(40), format!("1{}", "0".repeat(39))),
+            Unit::Kilogram
+        ))
+    );
+    let read = find(&harness, recipe_id(95, 2)).await;
+    assert_eq!(
+        read.map(|read| (
+            read.piece_weight_after_baking().cloned(),
+            read.without_nutrition_values()
+        )),
+        Some((None, true))
+    );
+
+    let replace = async |replacement: Recipe| {
+        in_a_unit(&harness, async |stores: &mut H::Stores| {
+            stores.replace_recipe(&replacement).await
+        })
+        .await
+    };
+    let reweighed = recipe(95, 1)
+        .weighing_after_baking(grams(70))
+        .without_nutrition_values()
+        .build();
+    let first = replace(reweighed.clone()).await;
+    let after_first = find(&harness, recipe_id(95, 1)).await;
+    let second = replace(recipe(95, 1).build()).await;
+
+    assert_eq!(
+        [first, second],
+        [RecipeReplacement::Replaced, RecipeReplacement::Replaced]
+    );
+    assert_eq!(after_first, Some(reweighed));
+    let removed = find(&harness, recipe_id(95, 1)).await;
+    assert_eq!(removed, Some(recipe(95, 1).build()));
+    assert_eq!(
+        removed.map(|read| (
+            read.piece_weight_after_baking().cloned(),
+            read.without_nutrition_values()
+        )),
+        Some((None, false))
+    );
+}
+
 /// CPT-07.1 AC1: refuses a second recipe under the same name in another letter case, as a value,
 /// and keeps one of those added under one name at the same time.
 pub async fn refuses_a_second_recipe_under_one_name_and_keeps_one_of_those_added_at_the_same_time<
@@ -1325,6 +1411,7 @@ macro_rules! recipes_contract {
         $crate::__recipes_contract_tests!(recipes; [$($form)*];
             keeps_a_recipe_lists_it_finds_it_by_its_name_and_reads_it_without_a_component,
             keeps_a_yield_in_every_unit_and_one_of_forty_digits_read_back_exactly,
+            keeps_the_weight_after_baking_and_the_mark_replaces_them_and_removes_them,
             refuses_a_second_recipe_under_one_name_and_keeps_one_of_those_added_at_the_same_time,
             replaces_the_name_and_the_yield_of_a_recipe_and_leaves_its_components,
             says_unknown_refuses_the_name_of_another_and_gives_one_name_to_one_of_two_renamings,

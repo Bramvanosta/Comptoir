@@ -48,6 +48,8 @@ fn description_of_recipe(recipe: &Recipe) -> RecipeDescription {
         category_id: recipe.category_id(),
         icon: Some(recipe.icon().name().to_string()),
         category_icon: None,
+        piece_weight_after_baking: recipe.piece_weight_after_baking().cloned(),
+        without_nutrition_values: recipe.without_nutrition_values(),
     }
 }
 

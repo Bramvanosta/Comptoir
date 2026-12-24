@@ -11,11 +11,11 @@ mod support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod undo_support;
 
-use comptoir_example_data::article_id;
+use comptoir_example_data::{article_id, recipe_id};
 use comptoir_lib::commands::{
-    add_step_inner, change_step_inner, create_appliance_inner, create_article_inner,
-    create_recipe_inner, create_variants_inner, delete_appliance_inner, delete_article_inner,
-    delete_recipe_inner, remove_step_inner, undo_purchasing_deletion_inner,
+    add_step_inner, change_recipe_inner, change_step_inner, create_appliance_inner,
+    create_article_inner, create_recipe_inner, create_variants_inner, delete_appliance_inner,
+    delete_article_inner, delete_recipe_inner, remove_step_inner, undo_purchasing_deletion_inner,
     undo_recipes_deletion_inner,
 };
 use comptoir_lib::contract::{DeletionNotUndone, ErrorDto, UndoReason, WriteNotUndone};
@@ -317,4 +317,40 @@ async fn cpt_16_20_a_recipe_deleted_does_not_come_back_with_a_step_on_an_applian
     assert!(refused_as_gone(&by_the_write), "{by_the_write:?}");
     assert_eq!(set.database.recorded().await.len(), entries);
     assert_eq!(rows_of(&set, "recipe", recipe).await, 0);
+}
+
+/// CPT-26.18 AC2: the Paris-brest of the example data weighed 70 g a piece after baking keeps it,
+/// one entry records it, which Activité says "Poids après cuisson : rien devient 70 g"; the write
+/// undone, it has none again.
+#[tokio::test]
+async fn cpt_26_18_ac2_the_paris_brest_weighed_70_g_after_baking_is_said_by_activite_and_undone() {
+    let set = UndoOnSqlite::new().await;
+    let entries = set.database.recorded().await.len();
+
+    let weighed = change_recipe_inner(
+        &set.recipes.ports(),
+        recipe_id::PARIS_BREST,
+        arguments(json!({ "pieceWeightAfterBaking": { "value": "70", "unit": "gram" } })),
+    )
+    .await
+    .expect("the Paris-brest weighed");
+    let write = set.latest_write().await;
+    let said = set.changes().await;
+
+    assert_eq!(
+        json_of(weighed.piece_weight_after_baking),
+        json!({ "value": { "numerator": "70", "denominator": "1" }, "unit": "gram" })
+    );
+    assert_eq!(set.database.recorded().await.len(), entries + 1);
+    let last = said.first().expect("the change of the weight");
+    assert_eq!(
+        last.detail_shown.as_deref(),
+        Some("Poids apr\u{E8}s cuisson\u{202F}: rien devient 70 g.")
+    );
+    set.undone(write).await.expect("the weight undone");
+    let read =
+        comptoir_lib::commands::read_recipe_inner(&set.recipes.ports(), recipe_id::PARIS_BREST)
+            .await
+            .expect("the Paris-brest");
+    assert_eq!(read.piece_weight_after_baking, None);
 }

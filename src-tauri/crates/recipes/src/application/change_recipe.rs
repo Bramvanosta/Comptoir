@@ -24,6 +24,11 @@ pub enum ChangeRecipeOutcome {
     InvalidYieldNoun,
     /// `invalid_icon`: the icon is neither `layers` nor a key of the catalogue of the icons.
     InvalidIcon,
+    /// `invalid_weight`: the weight of a piece after baking is not a mass above zero.
+    InvalidWeight,
+    /// `not_in_pieces`: a weight of a piece after baking is given for a yield that is not in
+    /// pieces.
+    NotInPieces,
     /// `name_already_used`: another recipe has the name, whatever the case of its letters; it is
     /// given when it could be read once the unit had ended, boxed as it is far larger than the
     /// other refusals.
@@ -50,6 +55,7 @@ impl ChangeRecipeOutcome {
             Self::InvalidYield => Some(RecipeField::Yield),
             Self::InvalidYieldNoun => Some(RecipeField::YieldNoun),
             Self::InvalidIcon => Some(RecipeField::Icon),
+            Self::InvalidWeight | Self::NotInPieces => Some(RecipeField::PieceWeightAfterBaking),
             Self::NameAlreadyUsed { .. }
             | Self::RecipeUsedAsAComponent { .. }
             | Self::RecipeSold { .. }
@@ -66,6 +72,8 @@ impl From<RecipeOutcome> for ChangeRecipeOutcome {
             RecipeOutcome::InvalidYield => Self::InvalidYield,
             RecipeOutcome::InvalidYieldNoun => Self::InvalidYieldNoun,
             RecipeOutcome::InvalidIcon => Self::InvalidIcon,
+            RecipeOutcome::InvalidWeight => Self::InvalidWeight,
+            RecipeOutcome::NotInPieces => Self::NotInPieces,
         }
     }
 }
@@ -84,7 +92,9 @@ pub struct ChangeRecipePorts<'a, R, U, C> {
 pub struct ChangeRecipeRequest {
     pub id: RecipeId,
     /// Only the fields given change: the name renames the recipe, the yield sets its yield, the
-    /// category puts it in a category, or out of the one it is in when it is `Some(None)`.
+    /// category puts it in a category, or out of the one it is in when it is `Some(None)`, the
+    /// weight of a piece after baking sets it, or takes it away when it is `Some(None)`, and the
+    /// mark without nutrition values sets it or takes it away.
     pub change: RecipeChange,
     pub actor: Actor,
 }
@@ -98,7 +108,8 @@ pub(crate) enum Changing {
     NameTaken(Name),
 }
 
-/// Renames a recipe, sets its yield, puts it in a category or out of one, changes its icon, and records in the change
+/// Renames a recipe, sets its yield, puts it in a category or out of one, changes its icon, sets
+/// or takes away its weight of a piece after baking and its mark without nutrition values, and records in the change
 /// journal the fields whose value differs, each with its value before and after, both as one unit.
 /// The value before is read inside the unit, the recipe read for a change first, so that two
 /// changes made at the same time follow each other. A change that gives every field the value it

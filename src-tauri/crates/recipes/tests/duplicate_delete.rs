@@ -715,6 +715,8 @@ fn cpt_07_10_ac3_deletes_a_recipe_no_recipe_holds_with_its_components_and_its_st
                     FieldChange::deleted("yieldNoun", json!("parts")),
                     FieldChange::deleted("categoryId", the_id(category_id())),
                     FieldChange::deleted("icon", json!("tarte")),
+                    FieldChange::deleted("pieceWeightAfterBaking", null.clone()),
+                    FieldChange::deleted("withoutNutritionValues", json!(false)),
                 ],
             ),
         ]

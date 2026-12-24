@@ -41,7 +41,9 @@ macro_rules! select_recipes {
     ($rest:literal) => {
         concat!(
             "SELECT r.id, r.name, r.yield_numerator, r.yield_denominator, r.yield_unit, ",
-            "r.yield_noun, r.category_id, r.icon FROM recipe AS r ",
+            "r.yield_noun, r.category_id, r.icon, r.piece_weight_after_baking_numerator, ",
+            "r.piece_weight_after_baking_denominator, r.piece_weight_after_baking_unit, ",
+            "r.without_nutrition_values FROM recipe AS r ",
             $rest
         )
     };
@@ -53,7 +55,9 @@ macro_rules! select_recipes_with_components {
     ($rest:literal) => {
         concat!(
             "SELECT r.id, r.name, r.yield_numerator, r.yield_denominator, r.yield_unit, ",
-            "r.yield_noun, r.category_id, r.icon, c.id, c.article_id, c.nested_recipe_id, c.position, ",
+            "r.yield_noun, r.category_id, r.icon, r.piece_weight_after_baking_numerator, ",
+            "r.piece_weight_after_baking_denominator, r.piece_weight_after_baking_unit, ",
+            "r.without_nutrition_values, c.id, c.article_id, c.nested_recipe_id, c.position, ",
             "c.quantity_numerator, c.quantity_denominator, c.quantity_unit, c.note, ",
             "c.loss_numerator, c.loss_denominator, c.offer_id, c.variant_id, c.on_demand ",
             "FROM recipe AS r LEFT JOIN recipe_component AS c ON c.recipe_id = r.id ",
@@ -85,6 +89,10 @@ type RecipeRow = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    bool,
 );
 
 /// A nesting: the identifier and the name of the recipe that holds, then of the one it holds, each
@@ -107,12 +115,12 @@ fn with_component_row(row: SqliteRow) -> Result<RecipeWithComponentRow, sqlx::Er
         row.try_get(5)?,
         row.try_get(6)?,
         row.try_get(7)?,
-    );
-    let component = (
         row.try_get(8)?,
         row.try_get(9)?,
         row.try_get(10)?,
         row.try_get(11)?,
+    );
+    let component = (
         row.try_get(12)?,
         row.try_get(13)?,
         row.try_get(14)?,
@@ -122,6 +130,10 @@ fn with_component_row(row: SqliteRow) -> Result<RecipeWithComponentRow, sqlx::Er
         row.try_get(18)?,
         row.try_get(19)?,
         row.try_get(20)?,
+        row.try_get(21)?,
+        row.try_get(22)?,
+        row.try_get(23)?,
+        row.try_get(24)?,
     );
     Ok((recipe, component))
 }
@@ -143,7 +155,20 @@ fn quantity_columns(quantity: &Quantity) -> (String, String, &'static str) {
 
 /// What a recipe row describes: its identifier first, so that no failure repeats the text of one.
 fn description_of(row: RecipeRow) -> Result<RecipeDescription, sqlx::Error> {
-    let (id, name, numerator, denominator, unit, noun, category_id, icon) = row;
+    let (
+        id,
+        name,
+        numerator,
+        denominator,
+        unit,
+        noun,
+        category_id,
+        icon,
+        weight_numerator,
+        weight_denominator,
+        weight_unit,
+        without_nutrition_values,
+    ) = row;
     let id: RecipeId = id_of("recipe", &id)?.into();
     let category_id = category_id
         .map(|category_id| {
@@ -165,6 +190,26 @@ fn description_of(row: RecipeRow) -> Result<RecipeDescription, sqlx::Error> {
             &format!("its yield: {}", refusal.message),
         )
     })?;
+    let piece_weight_after_baking = match (weight_numerator, weight_denominator, weight_unit) {
+        (Some(numerator), Some(denominator), Some(unit)) => Some(
+            QuantityWireForm {
+                value: RatioWireForm {
+                    numerator,
+                    denominator,
+                },
+                unit,
+            }
+            .read()
+            .map_err(|refusal| {
+                corrupted(
+                    "recipe",
+                    &id.to_string(),
+                    &format!("its weight of a piece after baking: {}", refusal.message),
+                )
+            })?,
+        ),
+        _ => None,
+    };
     Ok(RecipeDescription {
         id,
         name,
@@ -172,6 +217,8 @@ fn description_of(row: RecipeRow) -> Result<RecipeDescription, sqlx::Error> {
         category_id,
         icon,
         category_icon: None,
+        piece_weight_after_baking,
+        without_nutrition_values,
     })
 }
 
@@ -617,9 +664,12 @@ impl RecipeRepository for SqliteStores {
     /// foreign key refuses.
     async fn add_recipe(&mut self, recipe: &Recipe) -> Result<RecipeAddition, sqlx::Error> {
         let (numerator, denominator, unit) = quantity_columns(recipe.r#yield().quantity());
+        let weight = recipe.piece_weight_after_baking().map(quantity_columns);
         let done = sqlx::query(
             "INSERT INTO recipe (id, name, folded_name, yield_numerator, yield_denominator, \
-             yield_unit, yield_noun, category_id, icon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             yield_unit, yield_noun, category_id, icon, piece_weight_after_baking_numerator, \
+             piece_weight_after_baking_denominator, piece_weight_after_baking_unit, \
+             without_nutrition_values) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT (folded_name) DO NOTHING",
         )
         .bind(recipe.id().to_string())
@@ -631,6 +681,14 @@ impl RecipeRepository for SqliteStores {
         .bind(recipe.r#yield().noun())
         .bind(recipe.category_id().map(|id| id.to_string()))
         .bind(recipe.icon().name())
+        .bind(weight.as_ref().map(|(numerator, _, _)| numerator.clone()))
+        .bind(
+            weight
+                .as_ref()
+                .map(|(_, denominator, _)| denominator.clone()),
+        )
+        .bind(weight.as_ref().map(|(_, _, unit)| *unit))
+        .bind(recipe.without_nutrition_values())
         .execute(self.connection())
         .await?;
         Ok(if done.rows_affected() == 1 {
@@ -648,9 +706,12 @@ impl RecipeRepository for SqliteStores {
     async fn replace_recipe(&mut self, recipe: &Recipe) -> Result<RecipeReplacement, sqlx::Error> {
         let id = recipe.id().to_string();
         let (numerator, denominator, unit) = quantity_columns(recipe.r#yield().quantity());
+        let weight = recipe.piece_weight_after_baking().map(quantity_columns);
         let done = sqlx::query(
             "UPDATE recipe SET name = ?, folded_name = ?, yield_numerator = ?, \
-             yield_denominator = ?, yield_unit = ?, yield_noun = ?, category_id = ?, icon = ? \
+             yield_denominator = ?, yield_unit = ?, yield_noun = ?, category_id = ?, icon = ?, \
+             piece_weight_after_baking_numerator = ?, piece_weight_after_baking_denominator = ?, \
+             piece_weight_after_baking_unit = ?, without_nutrition_values = ? \
              WHERE id = ? \
              AND NOT EXISTS (SELECT 1 FROM recipe AS other WHERE other.folded_name = ? \
              AND other.id <> ?)",
@@ -663,6 +724,14 @@ impl RecipeRepository for SqliteStores {
         .bind(recipe.r#yield().noun())
         .bind(recipe.category_id().map(|id| id.to_string()))
         .bind(recipe.icon().name())
+        .bind(weight.as_ref().map(|(numerator, _, _)| numerator.clone()))
+        .bind(
+            weight
+                .as_ref()
+                .map(|(_, denominator, _)| denominator.clone()),
+        )
+        .bind(weight.as_ref().map(|(_, _, unit)| *unit))
+        .bind(recipe.without_nutrition_values())
         .bind(&id)
         .bind(recipe.name().folded())
         .bind(&id)

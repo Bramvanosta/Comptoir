@@ -154,6 +154,14 @@ fn recipe_of(before: &ValuesBefore<'_>) -> Result<Recipe, Refusal<UndoOutcome>> 
         category_id: before.optional_uuid("categoryId")?.map(Into::into),
         icon: before.optional_text("icon")?.map(str::to_string),
         category_icon: None,
+        // An entry written before these fields (CPT-26.18) holds neither.
+        piece_weight_after_baking: if before.holds("pieceWeightAfterBaking") {
+            before.optional_quantity("pieceWeightAfterBaking")?
+        } else {
+            None
+        },
+        without_nutrition_values: before.holds("withoutNutritionValues")
+            && before.flag("withoutNutritionValues")?,
     })
     .map_err(unreadable)
 }

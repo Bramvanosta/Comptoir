@@ -173,6 +173,8 @@ function answerTheCopy(page: Page): readonly unknown[] {
     yieldNoun: "pièces",
     categoryId: TARTS.id,
     icon: "tarte",
+    pieceWeightAfterBaking: null,
+    withoutNutritionValues: false,
     components: [],
     steps: [],
     stepTotals: { workingTime: 0, applianceTimes: [], restingTime: 0 },

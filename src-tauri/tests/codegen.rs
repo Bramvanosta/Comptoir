@@ -967,3 +967,24 @@ fn cpt_26_20_the_bindings_type_the_printing_of_a_document() {
         );
     }
 }
+
+/// CPT-26.18 AC5: the bindings type the weight of a piece after baking and the mark without
+/// nutrition values of a recipe, as a change takes them and as a read and its page answer them.
+#[test]
+fn cpt_26_18_ac5_the_bindings_type_the_weight_after_baking_and_the_mark() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "\ticon?: string,\n\tpieceWeightAfterBaking?: TypedQuantity | null,\n\twithoutNutritionValues?: boolean,\n};",
+        "\ticon: string,\n\tpieceWeightAfterBaking: Quantity | null,\n\twithoutNutritionValues: boolean,\n\tcomponents: Component[],",
+        "\tbatchShown: string,\n\tpieceWeightAfterBaking: ShownWeight | null,\n\twithoutNutritionValues: boolean,\n",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

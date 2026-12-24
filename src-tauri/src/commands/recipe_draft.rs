@@ -481,6 +481,8 @@ where
             category_id: draft.category_id.map(Into::into),
             icon: None,
             category_icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: false,
         },
         new_category,
         lines,
@@ -709,6 +711,9 @@ pub(super) fn draft_refused(
         }
         DraftOutcome::Recipe(RecipeOutcome::InvalidIcon) => {
             ErrorDto::invalid_input("icon", message)
+        }
+        DraftOutcome::Recipe(RecipeOutcome::InvalidWeight | RecipeOutcome::NotInPieces) => {
+            ErrorDto::invalid_input("pieceWeightAfterBaking", message)
         }
         DraftOutcome::NameAlreadyUsed => name_already_used(sentence_of(message), None),
         DraftOutcome::CategoryNameAlreadyUsed => ErrorDto::invalid_input("newCategory", message),

@@ -316,6 +316,12 @@ pub fn the_tart_read() -> Value {
     json!({ "name": "Tarte exemple", "yield": quantity("8", "piece"), "yieldNoun": "parts", "icon": "tarte" })
 }
 
+/// What a read of a recipe not weighed after baking and not marked without nutrition values
+/// answers of both (CPT-26.18); a listed recipe answers neither.
+pub fn unweighed() -> Value {
+    json!({ "pieceWeightAfterBaking": null, "withoutNutritionValues": false })
+}
+
 /// 250 g of the example flour.
 pub fn of_flour() -> Value {
     json!({ "articleId": id(FLOUR), "quantity": typed("250", "gram") })

@@ -217,6 +217,8 @@ async fn cpt_07_1_ac1_creates_a_recipe_refuses_the_same_name_in_another_letter_c
                 "icon": "tarte",
                 "yield": quantity("8", "piece"),
                 "categoryId": null,
+                "pieceWeightAfterBaking": null,
+                "withoutNutritionValues": false,
                 "components": [],
                 "steps": [],
                 "stepTotals": { "workingTime": 0, "applianceTimes": [], "restingTime": 0 },
@@ -301,6 +303,8 @@ async fn reads_a_recipe_with_its_components_in_their_order_each_with_its_ingredi
             "yieldNoun": "parts",
             "categoryId": null,
             "icon": "tarte",
+            "pieceWeightAfterBaking": null,
+            "withoutNutritionValues": false,
             "steps": [],
             "stepTotals": { "workingTime": 0, "applianceTimes": [], "restingTime": 0 },
             "components": [

@@ -50,6 +50,8 @@ pub fn a_recipe() -> RecipeBuilder {
         noun: Some("parts".to_string()),
         category_id: None,
         icon: None,
+        piece_weight_after_baking: None,
+        without_nutrition_values: false,
         components: Vec::new(),
         steps: Vec::new(),
     }
@@ -179,6 +181,8 @@ pub struct RecipeBuilder {
     noun: Option<String>,
     category_id: Option<CategoryId>,
     icon: Option<String>,
+    piece_weight_after_baking: Option<Quantity>,
+    without_nutrition_values: bool,
     components: Vec<ComponentDescription>,
     steps: Vec<StepDescription>,
 }
@@ -213,6 +217,18 @@ impl RecipeBuilder {
         self
     }
 
+    /// With what one piece weighs after baking, for a yield in pieces.
+    pub fn weighing_after_baking(mut self, weight: Quantity) -> Self {
+        self.piece_weight_after_baking = Some(weight);
+        self
+    }
+
+    /// Marked without nutrition values.
+    pub fn without_nutrition_values(mut self) -> Self {
+        self.without_nutrition_values = true;
+        self
+    }
+
     /// These components beside those given before, in any order: their positions order them.
     pub fn with(mut self, components: impl IntoIterator<Item = ComponentBuilder>) -> Self {
         self.components
@@ -239,6 +255,8 @@ impl RecipeBuilder {
             category_id: self.category_id,
             icon: self.icon.clone(),
             category_icon: None,
+            piece_weight_after_baking: self.piece_weight_after_baking.clone(),
+            without_nutrition_values: self.without_nutrition_values,
         }
     }
 

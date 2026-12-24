@@ -66,8 +66,9 @@ pub struct IngredientOnASheet {
 }
 
 /// The technical sheet of a recipe, every value written: its name, its category, `null` when it is
-/// in none, its batch (`12 pièces`), the facts of its printed head (the batch, then each total of
-/// the times of its steps that is not zero), its bases to prepare and what to weigh, in the order
+/// in none, its batch (`12 pièces`, `12 pièces de 100 g` once a piece is weighed after baking),
+/// the facts of its printed head (the batch, then each total of the times of its steps that is
+/// not zero), its bases to prepare and what to weigh, in the order
 /// of its components, each list counted as its heading says it (`3 recettes`, `2 ingrédients`),
 /// its steps in their order, the totals of their times as the heading of the method says them,
 /// `null` when no step has a time, and the day the sheet is read at the station and the name of

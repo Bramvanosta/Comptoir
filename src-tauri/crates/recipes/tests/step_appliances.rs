@@ -435,6 +435,8 @@ fn ac2_a_recipe_created_from_the_draft_of_a_photo_links_a_step_naming_an_applian
             category_id: None,
             icon: None,
             category_icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: false,
         },
         new_category: None,
         lines: vec![],

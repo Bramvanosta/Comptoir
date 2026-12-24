@@ -67,6 +67,8 @@ fn the_brioche(step: StepContent) -> DraftToCreate {
             category_id: None,
             icon: None,
             category_icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: false,
         },
         new_category: None,
         lines: vec![],
