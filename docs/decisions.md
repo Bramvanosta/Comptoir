@@ -3117,23 +3117,10 @@ Decided by Bram on 2026-12-23, answering `docs/tickets/28-ai-in-the-application/
 - **Q22.** A workbook's point the forecast cannot hold keeps the workbook's figure in the note of its item.
 - **Q23.** ⌘Z undoes a write of the palette or a sheet of IA while its banner shows and no field has the focus.
 
-### The missing mockups of AL
+### The choices of the synchronisation (S)
 
-Decided by Bram on 2026-12-24 ("Ok très bien"): he validated the 27 screens drawn for the thirteen missing mockups of AL (`docs/tickets/26-allergens-nutrition-labels/questions-for-bram.md`, "Missing mockups") and the thirteen calls made while drawing them, which the tickets of epic 26 follow:
+Decided by Bram on 2026-12-23 ("Oui, tes recos"), on the ten questions of the framing study of S ([`tickets/22-synchronisation/questions-for-bram.md`](tickets/22-synchronisation/questions-for-bram.md)), each answered by its recommendation, option A. The study's other parts are Claude's calls written in the tickets of epic 22, which Bram can reverse.
 
-1. The allergen source of a recipe's own ingredient names only the article ("Farine T55"); through a base it keeps the ticket's rule.
-2. The state of a recipe without an allergen is drawn on an example base, "Coulis de framboise", since no recipe of the example data lacks one.
-3. The product label of the thé vert sencha says "Servi avec du lait sur demande." for its milk on demand.
-4. An article with traces only shows "Traces de lait" in the column Allergènes of the articles.
-5. The inspector of an article not typed shows no "D'après", and "Modifier" is its primary button.
-6. The Paris-brest before its weight after baking: its tab shows only "Une pièce", and its product label prints without the declaration.
-7. "Sans valeurs nutritionnelles" is a checkbox with a hint in the yield's form; the weight field stays shown, empty, when it is checked.
-8. "Imprimer" of the technical sheet defaults to "Noir et blanc" and says in a callout what an incomplete recipe does not print.
-9. The window label keeps the recipe's badge and names no venue; the product label is drawn at 6,8 pt of the system font (1,22 mm of x-height), the font of the printed labels still to choose with CPT-26.12.
-10. A sheet of labels beyond one page has a pager, "Feuille 1 sur 2"; a recipe whose product label does not fit stays on the list at 0, flagged.
-11. The citron vert of the Activité screen is typed from a "Table de référence" (30 kcal for 100 g), which takes the tartelette from 494 to 496 kcal there.
-12. The "dont" rows are muted in the tables of values; the source of "D'après" opens as a native popup menu.
-13. The labels at their size are drawn as artboards of the canvas, not yet as pages of the page "Impression".
 1. **The last write wins per field.** Two stations that change two fields of one object both keep their change; the same field changed on both keeps the later write, by the time of its station bounded by the server's clock at reception, two equal times ordered by the identifier of the write. A quantity with its unit, a ratio, is one value. Activité says what was written over.
 2. **A write that breaks a rule once the stations meet is made to fit when it can, otherwise refused and said.** A name taken is kept made distinct ("Beurre doux (2)", an example), the merge of articles joining the two; an order takes the later move; a change of something deleted since is dropped, the deletion winning, and undone from Activité if wanted; a place taken or a cycle refuses the write, which its station undoes, and Activité says what was not kept and why, in the core's words. No version is kept for a person to choose: no lock ("A desktop application").
 3. **A station joins with a key made on a linked station.** The server prints a link key once at its first start, for the first station; a linked station makes in Réglages a key for the next one, valid ten minutes and once, as text and as a QR code. The server exchanges a key for the station's own secret, kept in the Keychain on the station and hashed on the server; each station is removed alone. No password anywhere.
@@ -3164,6 +3151,34 @@ Decided by Bram on 2026-12-23 ("Oui, tes recos"), on the fifteen questions the t
 13. **No switch "Synchroniser automatiquement".** A linked station always synchronises; "Synchroniser maintenant" stays.
 14. **Assistants sign in by their metadata document only (amends choice 8).** Any assistant whose Client ID Metadata Document is served over HTTPS, the page of consent showing its name and the host it sends back to; no dynamic registration.
 15. **The tools that export the forecast are not served to the assistant on the web.** It reads the forecast; the files are made on a Mac.
+
+### The missing mockups of AL
+
+Decided by Bram on 2026-12-24 ("Ok très bien"): he validated the 27 screens drawn for the thirteen missing mockups of AL (`docs/tickets/26-allergens-nutrition-labels/questions-for-bram.md`, "Missing mockups") and the thirteen calls made while drawing them, which the tickets of epic 26 follow:
+
+1. The allergen source of a recipe's own ingredient names only the article ("Farine T55"); through a base it keeps the ticket's rule.
+2. The state of a recipe without an allergen is drawn on an example base, "Coulis de framboise", since no recipe of the example data lacks one.
+3. The product label of the thé vert sencha says "Servi avec du lait sur demande." for its milk on demand.
+4. An article with traces only shows "Traces de lait" in the column Allergènes of the articles.
+5. The inspector of an article not typed shows no "D'après", and "Modifier" is its primary button.
+6. The Paris-brest before its weight after baking: its tab shows only "Une pièce", and its product label prints without the declaration.
+7. "Sans valeurs nutritionnelles" is a checkbox with a hint in the yield's form; the weight field stays shown, empty, when it is checked.
+8. "Imprimer" of the technical sheet defaults to "Noir et blanc" and says in a callout what an incomplete recipe does not print.
+9. The window label keeps the recipe's badge and names no venue; the product label is drawn at 6,8 pt of the system font (1,22 mm of x-height), the font of the printed labels still to choose with CPT-26.12.
+10. A sheet of labels beyond one page has a pager, "Feuille 1 sur 2"; a recipe whose product label does not fit stays on the list at 0, flagged.
+11. The citron vert of the Activité screen is typed from a "Table de référence" (30 kcal for 100 g), which takes the tartelette from 494 to 496 kcal there.
+12. The "dont" rows are muted in the tables of values; the source of "D'après" opens as a native popup menu.
+13. The labels at their size are drawn as artboards of the canvas, not yet as pages of the page "Impression".
+1. **The last write wins per field.** Two stations that change two fields of one object both keep their change; the same field changed on both keeps the later write, by the time of its station bounded by the server's clock at reception, two equal times ordered by the identifier of the write. A quantity with its unit, a ratio, is one value. Activité says what was written over.
+2. **A write that breaks a rule once the stations meet is made to fit when it can, otherwise refused and said.** A name taken is kept made distinct ("Beurre doux (2)", an example), the merge of articles joining the two; an order takes the later move; a change of something deleted since is dropped, the deletion winning, and undone from Activité if wanted; a place taken or a cycle refuses the write, which its station undoes, and Activité says what was not kept and why, in the core's words. No version is kept for a person to choose: no lock ("A desktop application").
+3. **A station joins with a key made on a linked station.** The server prints a link key once at its first start, for the first station; a linked station makes in Réglages a key for the next one, valid ten minutes and once, as text and as a QR code. The server exchanges a key for the station's own secret, kept in the Keychain on the station and hashed on the server; each station is removed alone. No password anywhere.
+4. **A station that joins with data takes the server's, a copy kept.** The first station fills an empty server with its export; a station that joins afterwards has its data replaced by the server's, as an import replaces it, after a confirmation that counts what it replaces, the copy of the station kept beside its data. The venue and the forecast of the server stay.
+5. **One version of the schema for all.** Each exchange says the newest migration of each side; the server refuses the writes of a station whose schema differs and says which side to update ("Le serveur doit être mis à jour", an example). The station keeps working offline and keeps its writes until both match. The server is updated first: its release comes with each release of the application that adds a migration.
+6. **The server runs on a small VPS, in a container behind Caddy.** A Docker image of the server for Linux (amd64 and arm64) is published on GitHub with each release, with a compose file in which Caddy gets and renews the certificate. Whoever runs a server deploys it; a page of the docs says how, for Bram first. It answers the open question "Where does the synchronisation server run", and brings back the image CPT-18.9 removed.
+7. **The backups of the server are those of Q-510 and Q-605.** A copy each day by `VACUUM INTO`, encrypted, sent to an object storage at a provider presented in its ticket, kept thirty days; a restore command, tried at the acceptance of S and of each milestone after.
+8. **ChatGPT on the web signs in through a small OAuth 2.1 authorization server inside the Comptoir server, approved by a code from a station.** Authorization code with PKCE `S256`, the metadata of RFC 9728 and RFC 8414, Client ID Metadata Documents and dynamic registration, short access tokens and rotated refresh tokens bound to `/mcp`, opaque and kept hashed. The page of consent, served by the server in French, asks for a code of six digits made in Réglages on a linked station, valid ten minutes and once; each access granted is listed in Réglages and revoked there. The plan of ChatGPT the venue uses is not answered yet and stays in [`questions.md`](questions.md): the design does not depend on it. OpenAI's help, read on 2026-12-23, names Business and Enterprise/Edu for custom connectors on the web, writes included, deep research only reading through them ([Connectors in ChatGPT](https://help.openai.com/en/articles/12584461)).
+9. **An entry of the journal is erased on request, the erasure itself journaled, with no time limit on keeping.** A person who asks is erased from the entries that name them (their name replaced by "Fournisseur effacé", an example) through a migration that replaces the triggers for that one operation, on the server and on every station by the synchronisation. Entries are kept as long as the venue keeps its data. It answers the open question of `questions.md` on erasing an entry, and with it the first deployment with real people's data is no longer blocked.
+10. **MCP elicitation stays out of S.** It is checked when the remote endpoint is built; the assistant keeps asking its questions in the conversation, and elicitation becomes a ticket of its own if ChatGPT and Claude support it then.
 
 ### The missing mockups of IA
 
