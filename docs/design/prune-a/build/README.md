@@ -71,9 +71,11 @@ never shrinks to fit: readability first (decisions.md, 2026-12-03).
   allergens), the method in the wide one. A long method continues full width on a second page.
 - The dossier: a cover (category, name, yield, the times, a timeline of the method, what to prepare
   first, the allergens), then one page per group: the mise en place, the method on as many pages as it
-  needs, the fourteen allergens.
+  needs, the allergens it contains.
 - The allergens alone: a poster for the counter, or eight labels to an A4 sheet (99.1 by 67.7 mm) with
   lines to date by hand.
+- On every paper, as on every screen, gluten and nuts are named with their kinds ("Gluten (blé)"), and no paper
+  says what a recipe does not contain (decisions.md, 2026-12-24).
 - Pages are A4 boxes. A script moves the steps that do not fit onto a page of its own; a step never breaks
   across pages. The notes take what is left, ruled every 28 px so every line prints the same.
 - Quantities sit in the narrow column, the method in the wide one. Every row has a box to tick by pen.
