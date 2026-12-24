@@ -25,6 +25,7 @@ export {
   type RecipeCardProps,
 } from "./cards/cards.tsx";
 export { Change, type ChangeProps, ChangeTone } from "./change/change.tsx";
+export { Checkbox, type CheckboxProps } from "./checkbox/checkbox.tsx";
 export {
   ChannelCard,
   type ChannelCardProps,

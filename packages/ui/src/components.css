@@ -25,6 +25,7 @@
 @import "./tag/tag.css";
 @import "./pager/pager.css";
 @import "./change/change.css";
+@import "./checkbox/checkbox.css";
 @import "./badge/badge.css";
 @import "./marks/marks.css";
 @import "./filter-chips/filter-chips.css";

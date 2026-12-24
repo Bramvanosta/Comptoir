@@ -235,6 +235,10 @@ function criterionOf(view: View): string {
   if (view.component === "change" && view.state === "wrapping") {
     return "Recette 0.3.0-rc.2 CPT-34";
   }
+  // The box of "Sans valeurs nutritionnelles" in the form of the yield of a recipe (CPT-26.23).
+  if (view.component === "checkbox") {
+    return "CPT-26.23 AC4";
+  }
   // The change of a write, before and after, in the inspector of Activité (CPT-16.13).
   if (view.component === "change") {
     return "CPT-16.13 AC1";
