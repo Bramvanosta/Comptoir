@@ -1,15 +1,16 @@
 //! The example data set holds what the TypeScript set held and what the mockups show, those of M2
 //! included, and its reference cases are written from it; every rule of the domain the loading
 //! command meets accepts it. The cases of `example-data.test.ts` and `domain-rules.test.ts`, one
-//! test each, those of CPT-14.9 AC1 and those of CPT-27.19 AC1, the forecast.
+//! test each, those of CPT-14.9 AC1, those of CPT-27.19 AC1, the forecast, and those of CPT-26.15
+//! AC1, the facts of the labels.
 
 use comptoir_example_data::{
-    ExampleArticle, ExampleArticleType, ExampleCalendarMonth, ExampleChargeKind,
+    ExampleAllergen, ExampleArticle, ExampleArticleType, ExampleCalendarMonth, ExampleChargeKind,
     ExampleChargePeriod, ExampleComponent, ExampleData, ExampleEstimate, ExampleForecast,
     ExampleForecastCharge, ExampleInvoice, ExampleInvoiceLine, ExampleInvoiceLineLink,
-    ExampleMonth, ExampleOffer, ExampleProduct, ExamplePurchasePrice, ExampleRecipe,
-    ExampleSaleWay, ExampleScenarioChange, ExampleSeason, ExampleSharedSales, ReferenceCase,
-    ReferenceLine, example_data, reference_cases,
+    ExampleMonth, ExampleNutrition, ExampleOffer, ExampleProduct, ExamplePurchasePrice,
+    ExampleRecipe, ExampleSaleWay, ExampleScenarioChange, ExampleSeason, ExampleSharedSales,
+    REFERENCE_CASES_FILE, ReferenceCase, ReferenceLine, example_data, reference_cases,
 };
 use comptoir_kernel::{
     Amount, BigInt, CalendarDay, Duration, Quantity, Ratio, Sign, Unit, UnitPrice,
@@ -3071,4 +3072,368 @@ fn cpt_27_19_ac1_formule_brunch_in_formules_is_one_person_at_1_6798_euros_of_mat
             .compare(&Amount::of_cents(0)),
         Sign::Negative
     );
+}
+
+// CPT-26.15 AC1: the facts of the labels of AL, copied by hand from the ticket.
+
+/// An article and its facts: the keys of its allergens contained and of its traces, its name on
+/// the label, none for its name, and its energy in kcal, fat, saturates, carbohydrate, sugars,
+/// protein and salt per 100 g.
+type FactsOfTheTicket = (
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+    Option<&'static str>,
+    [&'static str; 7],
+);
+
+const FACTS_OF_THE_TICKET: [FactsOfTheTicket; 13] = [
+    (
+        "Beurre doux 82 %",
+        &["milk"],
+        &[],
+        Some("*beurre*"),
+        ["745", "82", "52", "0,7", "0,7", "0,7", "0,02"],
+    ),
+    (
+        "Farine T55",
+        &["gluten"],
+        &[],
+        Some("farine de *blé*"),
+        ["349", "1,2", "0,2", "72", "1,5", "10", "0"],
+    ),
+    (
+        "Sucre semoule",
+        &[],
+        &[],
+        Some("sucre"),
+        ["400", "0", "0", "100", "100", "0", "0"],
+    ),
+    (
+        "Oeufs entiers liquides",
+        &["eggs"],
+        &[],
+        Some("*œufs*"),
+        ["140", "9,8", "2,8", "0,8", "0,8", "12,5", "0,35"],
+    ),
+    (
+        "Citron jaune",
+        &[],
+        &[],
+        Some("jus de citron"),
+        ["29", "0,3", "0", "3", "2,5", "1,1", "0"],
+    ),
+    (
+        "Chocolat noir 64 %",
+        &["soybeans", "milk"],
+        &["nuts"],
+        Some(
+            "chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : lécithine \
+             de *soja*, *lait* entier en poudre)",
+        ),
+        ["565", "41", "25", "38", "34", "8,1", "0,02"],
+    ),
+    (
+        "Thé vert en vrac",
+        &[],
+        &[],
+        None,
+        ["290", "2", "0,3", "40", "0", "25", "0,01"],
+    ),
+    (
+        "Purée de framboise",
+        &[],
+        &[],
+        Some("framboise"),
+        ["50", "0,3", "0", "10", "10", "1", "0"],
+    ),
+    (
+        "Limonade 33 cl",
+        &[],
+        &[],
+        None,
+        ["40", "0", "0", "10", "10", "0", "0"],
+    ),
+    (
+        "Lait entier",
+        &["milk"],
+        &[],
+        Some("*lait* entier"),
+        ["65", "3,6", "2,3", "4,8", "4,8", "3,2", "0,1"],
+    ),
+    (
+        "Café en grains",
+        &[],
+        &[],
+        None,
+        ["350", "15", "6", "30", "7", "13", "0,01"],
+    ),
+    (
+        "Chocolat en poudre",
+        &[],
+        &["milk"],
+        None,
+        ["400", "6", "3,5", "75", "70", "6", "0,1"],
+    ),
+    (
+        "Thé matcha",
+        &[],
+        &[],
+        None,
+        ["320", "5", "1", "40", "0", "30", "0,01"],
+    ),
+];
+
+/// An article and its facts as the set holds them, to compare with the ticket's.
+type Facts = (
+    &'static str,
+    Vec<&'static str>,
+    Vec<&'static str>,
+    Option<&'static str>,
+    [Ratio; 7],
+);
+
+fn keys(allergens: &[ExampleAllergen]) -> Vec<&'static str> {
+    allergens.iter().map(|allergen| allergen.key()).collect()
+}
+
+fn values_of(nutrition: &ExampleNutrition) -> [Ratio; 7] {
+    [
+        nutrition.energy.clone(),
+        nutrition.fat.clone(),
+        nutrition.saturates.clone(),
+        nutrition.carbohydrate.clone(),
+        nutrition.sugars.clone(),
+        nutrition.protein.clone(),
+        nutrition.salt.clone(),
+    ]
+}
+
+#[test]
+fn cpt_26_15_ac1_types_thirteen_articles_of_the_fourteen_ingredients_or_resold_from_their_suppliers_label_of_30_november_2026()
+ {
+    let data = example_data();
+    let food: Vec<&ExampleArticle> = data
+        .articles
+        .iter()
+        .filter(|article| article.r#type != ExampleArticleType::Packaging)
+        .collect();
+    let typed: Vec<Facts> = food
+        .iter()
+        .filter_map(|article| {
+            let allergens = article.allergens.as_ref()?;
+            Some((
+                article.name,
+                keys(&allergens.contained),
+                keys(&allergens.traces),
+                article.label_name,
+                values_of(article.nutrition.as_ref()?),
+            ))
+        })
+        .collect();
+    let expected: Vec<Facts> = FACTS_OF_THE_TICKET
+        .iter()
+        .map(|(name, contained, traces, label, values)| {
+            (
+                *name,
+                contained.to_vec(),
+                traces.to_vec(),
+                *label,
+                values.map(ratio),
+            )
+        })
+        .collect();
+
+    assert_eq!((food.len(), typed.len()), (14, 13));
+    assert_eq!(typed, expected);
+    let citron_vert = article_named(&data, "Citron vert");
+    assert_eq!(
+        (
+            &citron_vert.allergens,
+            &citron_vert.nutrition,
+            citron_vert.label_name
+        ),
+        (&None, &None, None)
+    );
+    for article in &food {
+        let Some(nutrition) = &article.nutrition else {
+            continue;
+        };
+        assert_eq!(
+            (
+                nutrition.source.key(),
+                nutrition.date.clone(),
+                nutrition.offer_id
+            ),
+            (
+                "supplier_label",
+                day("2026-11-30"),
+                preferred_offer_of(&data, article.id).map(|offer| offer.id)
+            ),
+            "{}",
+            article.name
+        );
+    }
+    // The purée de framboise has no offer: its label names none.
+    assert_eq!(
+        article_named(&data, "Purée de framboise")
+            .nutrition
+            .as_ref()
+            .map(|nutrition| nutrition.offer_id),
+        Some(None)
+    );
+}
+
+#[test]
+fn cpt_26_15_ac1_gives_no_packaging_allergens_values_or_a_name_on_the_label() {
+    let data = example_data();
+    let packagings: Vec<(&str, bool)> = data
+        .articles
+        .iter()
+        .filter(|article| article.r#type == ExampleArticleType::Packaging)
+        .map(|article| {
+            (
+                article.name,
+                article.allergens.is_none()
+                    && article.nutrition.is_none()
+                    && article.label_name.is_none(),
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        packagings,
+        [
+            ("Boîte à tartelette", true),
+            ("Sachet kraft", true),
+            ("Gobelet à emporter", true)
+        ]
+    );
+}
+
+/// The words a name on the label marks: those between a pair of single asterisks.
+fn marked_in(label: &str) -> Vec<&str> {
+    label.split('*').skip(1).step_by(2).collect()
+}
+
+#[test]
+fn cpt_26_15_ac1_gives_values_the_rules_accept_and_a_name_on_the_label_marking_each_allergen_contained()
+ {
+    let data = example_data();
+    let hundred = Ratio::from(100);
+    for article in &data.articles {
+        if let Some(nutrition) = &article.nutrition {
+            let values = values_of(nutrition);
+            assert!(
+                values.iter().all(|value| value.sign() != Sign::Negative),
+                "{}",
+                article.name
+            );
+            assert_ne!(
+                nutrition.saturates.compare(&nutrition.fat),
+                Sign::Positive,
+                "{}",
+                article.name
+            );
+            assert_ne!(
+                nutrition.sugars.compare(&nutrition.carbohydrate),
+                Sign::Positive,
+                "{}",
+                article.name
+            );
+            let grams = [
+                &nutrition.fat,
+                &nutrition.carbohydrate,
+                &nutrition.protein,
+                &nutrition.salt,
+            ]
+            .into_iter()
+            .fold(Ratio::zero(), |sum, value| sum.plus(value));
+            assert_ne!(grams.compare(&hundred), Sign::Positive, "{}", article.name);
+        }
+        let label = article.label_name.unwrap_or(article.name);
+        assert_eq!(
+            label.matches('*').count() % 2,
+            0,
+            "{}: an asterisk left open",
+            article.name
+        );
+        // Each allergen it contains is named by a word it marks, emphasised in the list
+        // (article 21(1)): the article is never to complete for want of it.
+        let contained = article
+            .allergens
+            .as_ref()
+            .map_or(0, |allergens| allergens.contained.len());
+        assert_eq!(marked_in(label).len(), contained, "{}", article.name);
+    }
+}
+
+#[test]
+fn cpt_26_15_ac1_gives_five_recipes_their_weight_after_baking_and_marks_the_four_drinks_without_values()
+ {
+    let data = example_data();
+    let weighed: Vec<(&str, Quantity)> = data
+        .recipes
+        .iter()
+        .filter_map(|recipe| Some((recipe.name, recipe.piece_weight_after_baking.clone()?)))
+        .collect();
+    let marked: Vec<&str> = data
+        .recipes
+        .iter()
+        .filter(|recipe| recipe.without_nutrition_values)
+        .map(|recipe| recipe.name)
+        .collect();
+
+    assert_eq!(
+        weighed,
+        [
+            ("Tartelette citron meringuée", Quantity::of(100, Unit::Gram)),
+            ("Flan vanille", Quantity::of(140, Unit::Gram)),
+            ("Cookie chocolat", Quantity::of(55, Unit::Gram)),
+            ("Financier", Quantity::of(55, Unit::Gram)),
+            ("Entremets framboise", Quantity::of(1300, Unit::Gram)),
+        ]
+    );
+    assert!(
+        weighed
+            .iter()
+            .all(|(name, _)| recipe_named(&data, name).r#yield.quantity.unit() == Unit::Piece)
+    );
+    assert_eq!(
+        recipe_named(&data, "Paris-brest individuel").piece_weight_after_baking,
+        None
+    );
+    assert_eq!(
+        marked,
+        [
+            "Thé vert sencha",
+            "Café crème",
+            "Chocolat chaud",
+            "Matcha latte"
+        ]
+    );
+}
+
+/// The names the set gave the three recipes before AL, which name a nut they do not hold.
+const NAMES_BEFORE_AL: [&str; 3] = [
+    "Cookie chocolat noisette",
+    "Financier noisette",
+    "Entremets framboise pistache",
+];
+
+#[test]
+fn cpt_26_15_ac1_renames_the_three_recipes_whose_names_call_a_nut_they_do_not_hold() {
+    let data = example_data();
+    let set = format!("{data:?}");
+
+    for name in ["Cookie chocolat", "Financier", "Entremets framboise"] {
+        assert_eq!(recipe_named(&data, name).name, name);
+    }
+    for name in NAMES_BEFORE_AL {
+        assert!(!set.contains(name), "the set still names {name}");
+        assert!(
+            !REFERENCE_CASES_FILE.contains(name),
+            "reference-cases.md still names {name}"
+        );
+    }
 }
