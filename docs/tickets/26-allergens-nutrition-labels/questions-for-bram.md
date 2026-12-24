@@ -149,6 +149,7 @@ What the regulation decides is not asked: the tickets follow it and cite it. Reg
     - A. Read by Bram, or by a session that reaches Légifrance, before CPT-26.10 and CPT-26.12 start; what differs rewrites them. **Recommended**.
     - B. Built on the frame of 2026-12-04.
     CPT-26.10 to CPT-26.12.
+    **Answered on 2026-12-24**: read that day on codes.droit.org and publications.europa.eu, Légifrance still refusing; Bram took the three recommendations of the reading ("Oui, tes recos"): gluten names its cereals and the nuts their kinds, "Ne contient pas" leaves paper, a product label that does not fit tries the short declaration ([`../../decisions.md`](../../decisions.md), "The reading of the Code de la consommation and of Annex V"). CPT-26.1, CPT-26.3 to CPT-26.5, CPT-26.10 to CPT-26.17, CPT-26.19 and CPT-26.21 are rewritten on it.
 
 27. **The window label.** `AL-imprimer-vitrine` draws the allergens as icons only; the page "Impression" draws each by icon and name with the lines "Fait le" and "À consommer avant le".
     - A. The name, then each allergen by its icon and its name, and the traces; no date lines. **Recommended**: an allergen must be named, not only drawn.
