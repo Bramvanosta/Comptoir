@@ -17,7 +17,7 @@ export const icon = (name, size = 14) => `<svg class="pr-i" width="${size}" heig
 const badge = (hue, name, size) => `<span class="pr-badge" style="--h-soft:var(--hue-${hue}-soft);--h-ink:var(--hue-${hue}-ink);width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.28)}px">${icon(name, Math.round(size * 0.58))}</span>`;
 
 // The fourteen allergens of the regulation, in its order.
-export const ALLERGENS = [["gluten", "wheat", "Gluten"], ["crustaces", "shrimp", "Crustacés"], ["oeufs", "egg", "Oeufs"], ["poissons", "fish", "Poissons"],
+export const ALLERGENS = [["gluten", "wheat", "Gluten"], ["crustaces", "shrimp", "Crustacés"], ["oeufs", "egg", "Œufs"], ["poissons", "fish", "Poissons"],
   ["arachides", "arachide", "Arachides"], ["soja", "bean", "Soja"], ["lait", "milk", "Lait"], ["fruits-a-coque", "nut", "Fruits à coque"],
   ["celeri", "celeri", "Céleri"], ["moutarde", "moutarde", "Moutarde"], ["sesame", "sesame", "Sésame"], ["sulfites", "sulfites", "Sulfites"],
   ["lupin", "lupin", "Lupin"], ["mollusques", "shell", "Mollusques"]];
