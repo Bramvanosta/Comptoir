@@ -40,6 +40,7 @@ mod offer_comparison;
 mod offers;
 mod old_prices;
 mod photo_reading;
+mod printing;
 mod products_to_sell;
 mod purchase_prices;
 mod recipe_channels;
@@ -209,6 +210,10 @@ pub use photo_reading::tauri_commands as photo_reading_commands;
 pub use photo_reading::{
     PhotoReader, cancel_photo_reading_inner, forgotten_once_created, read_photo_reading_inner,
     read_reading_photo_inner, start_photo_reading_inner,
+};
+pub use printing::{
+    A_DOCUMENT, COPIES_MESSAGE, PRINT_FAILED_MESSAGE, UNKNOWN_DOCUMENT_MESSAGE,
+    list_printers_inner, print_document_inner, save_document_inner, unknown_printer_message,
 };
 pub use products_to_sell::{
     list_packaging_choices_inner, list_products_to_sell_inner, list_vat_rate_choices_inner,
@@ -542,6 +547,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             forecast_workbook::tauri_commands::read_forecast_export,
             forecast_workbook::tauri_commands::export_forecast_workbook,
             forecast_dossier::tauri_commands::export_forecast_dossier,
+            printing::tauri_commands::list_printers,
+            printing::tauri_commands::print_document,
+            printing::tauri_commands::save_document,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

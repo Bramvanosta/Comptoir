@@ -34,6 +34,7 @@ mod offer_comparison;
 mod offers;
 mod old_prices;
 mod photo_reading;
+mod printing;
 mod products_to_sell;
 mod purchase_prices;
 mod quantity;
@@ -204,6 +205,7 @@ pub use offers::{
 };
 pub use old_prices::OldPriceSetting;
 pub use photo_reading::{FailureShown, PhotoGiven, PhotoReading, ReadingFailureKind, ReadingPhoto};
+pub use printing::{DocumentSaved, PrinterShown};
 pub use products_to_sell::{
     PackagingChoice, ProductProposal, ProductProposals, ProductSoldOnChannel,
     ProductsSoldOnChannel, VatRateChoice,
