@@ -270,7 +270,7 @@ async fn cpt_15_9_ac2_the_recipes_if_the_carton_is_retained_on_salon_de_the() {
         )
     );
     assert_eq!(
-        line_of(&comparison, "Financier noisette"),
+        line_of(&comparison, "Financier"),
         (
             "0,70\u{A0}\u{20AC} / pi\u{E8}ce".to_string(),
             "0,71\u{A0}\u{20AC} avant".to_string(),
@@ -442,8 +442,8 @@ async fn cpt_15_2_the_butters_last_change_lists_the_pieces_then_the_bases() {
         names,
         [
             "Tartelette citron meringu\u{E9}e",
-            "Cookie chocolat noisette",
-            "Financier noisette",
+            "Cookie chocolat",
+            "Financier",
             "Paris-brest individuel",
             "Formule brunch",
             "P\u{E2}te sucr\u{E9}e",
@@ -474,8 +474,8 @@ async fn cpt_15_2_ac4_the_dark_chocolates_last_change_says_the_entremets_at_leas
     assert_eq!(
         details,
         [
-            ("Cookie chocolat noisette", "par pi\u{E8}ce"),
-            ("Entremets framboise pistache", "au moins, par pi\u{E8}ce"),
+            ("Cookie chocolat", "par pi\u{E8}ce"),
+            ("Entremets framboise", "au moins, par pi\u{E8}ce"),
         ]
     );
 }

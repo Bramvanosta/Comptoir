@@ -159,7 +159,7 @@ pub struct ShownApplianceEnergy {
 }
 
 /// A step that holds a name without an appliance, as Appareils says it: its recipe and its step
-/// by their identifiers, and the step said (`Étape 3 de Entremets framboise pistache, 35 min`).
+/// by their identifiers, and the step said (`Étape 3 de Entremets framboise, 35 min`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownStepHoldingAName {

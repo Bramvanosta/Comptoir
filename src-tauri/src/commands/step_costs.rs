@@ -542,7 +542,7 @@ fn appliance_on_its_page(
     }
 }
 
-/// A step of a recipe as Appareils says it: `Étape 3 de Entremets framboise pistache`.
+/// A step of a recipe as Appareils says it: `Étape 3 de Entremets framboise`.
 fn step_said(position: i64, recipe: &str) -> String {
     let position = u64::try_from(position).expect("a position is from 1");
     format!("\u{C9}tape {} de {recipe}", shown_number(position))

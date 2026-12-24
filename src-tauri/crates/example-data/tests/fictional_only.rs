@@ -1,7 +1,7 @@
 //! The set is fictional: every e-mail it and its reference cases write is in `exemple.test`, the
 //! venue and every supplier are named as examples, and every channel, appliance and fixed charge
 //! bears a common name, no brand nor business. The cases of `fictional-only.test.ts`, and CPT-14.9
-//! AC5, and those of the forecast (CPT-27.19 AC1).
+//! AC5, and those of the forecast (CPT-27.19 AC1) and of the labels (CPT-26.15 AC1).
 
 use comptoir_example_data::{ExampleSaleWay, REFERENCE_CASES_FILE, example_data, invoice_files};
 
@@ -273,5 +273,52 @@ fn cpt_27_19_ac1_the_forecast_bears_common_names_and_each_note_citing_a_source_n
             .filter(|note| !note.contains(EXAMPLE_NAME))
             .collect::<Vec<_>>(),
         Vec::<&&str>::new()
+    );
+}
+
+/// CPT-26.15 AC1: the facts of the labels name no product nor brand: each name on the label is
+/// written in common words, without a capital a brand or a person would bear, and the label the
+/// values come from is that of a supplier of the set, named as an example.
+#[test]
+fn cpt_26_15_ac1_the_names_on_the_label_bear_common_words_and_the_values_come_from_a_supplier_named_as_an_example()
+ {
+    let data = example_data();
+    let labels: Vec<&str> = data
+        .articles
+        .iter()
+        .filter_map(|article| article.label_name)
+        .collect();
+    let sources: Vec<&str> = data
+        .articles
+        .iter()
+        .filter_map(|article| article.nutrition.as_ref()?.offer_id)
+        .map(|offer_id| {
+            let offer = data
+                .offers
+                .iter()
+                .find(|offer| offer.id == offer_id)
+                .unwrap_or_else(|| panic!("no offer {offer_id}"));
+            data.suppliers
+                .iter()
+                .find(|supplier| supplier.id == offer.supplier_id)
+                .map_or("no supplier of the set", |supplier| supplier.name)
+        })
+        .collect();
+
+    assert_eq!(labels.len(), 8);
+    assert_eq!(
+        labels
+            .into_iter()
+            .filter(|label| label.chars().any(char::is_uppercase))
+            .collect::<Vec<_>>(),
+        Vec::<&str>::new()
+    );
+    assert_eq!(sources.len(), 12);
+    assert_eq!(
+        sources
+            .into_iter()
+            .filter(|supplier| !supplier.ends_with(EXAMPLE_NAME))
+            .collect::<Vec<_>>(),
+        Vec::<&str>::new()
     );
 }

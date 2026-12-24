@@ -101,6 +101,234 @@ pub struct ExampleArticle {
     pub unit: Unit,
     /// What a piece of it weighs, which converts a quantity in pieces into grams.
     pub piece_weight: Option<Quantity>,
+    /// Its allergens and its traces: none while they are not typed, and always for a packaging,
+    /// which holds none (AL, choice 1).
+    pub allergens: Option<ExampleAllergens>,
+    /// Its nutrition values per 100 g and where they come from: none while they are not typed, and
+    /// always for a packaging.
+    pub nutrition: Option<ExampleNutrition>,
+    /// Its name on the label, the words to emphasise between single asterisks, a compound
+    /// article's own list in it (AL, choice 5): none for its name.
+    pub label_name: Option<&'static str>,
+}
+
+/// One of the fourteen allergens of Annex II of Regulation (EU) 1169/2011, in its order: the keys
+/// the allergens of Purchasing take (CPT-26.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ExampleAllergen {
+    Gluten,
+    Crustaceans,
+    Eggs,
+    Fish,
+    Peanuts,
+    Soybeans,
+    Milk,
+    Nuts,
+    Celery,
+    Mustard,
+    Sesame,
+    Sulphites,
+    Lupin,
+    Molluscs,
+}
+
+impl ExampleAllergen {
+    /// The fourteen, in the order of Annex II.
+    pub const ALL: [Self; 14] = [
+        Self::Gluten,
+        Self::Crustaceans,
+        Self::Eggs,
+        Self::Fish,
+        Self::Peanuts,
+        Self::Soybeans,
+        Self::Milk,
+        Self::Nuts,
+        Self::Celery,
+        Self::Mustard,
+        Self::Sesame,
+        Self::Sulphites,
+        Self::Lupin,
+        Self::Molluscs,
+    ];
+
+    /// The key Purchasing gives the allergen: `gluten`, `eggs`, `milk`, `nuts`.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Gluten => "gluten",
+            Self::Crustaceans => "crustaceans",
+            Self::Eggs => "eggs",
+            Self::Fish => "fish",
+            Self::Peanuts => "peanuts",
+            Self::Soybeans => "soybeans",
+            Self::Milk => "milk",
+            Self::Nuts => "nuts",
+            Self::Celery => "celery",
+            Self::Mustard => "mustard",
+            Self::Sesame => "sesame",
+            Self::Sulphites => "sulphites",
+            Self::Lupin => "lupin",
+            Self::Molluscs => "molluscs",
+        }
+    }
+
+    /// Its name as the screens and the papers write it, by the words of Annex II: `Œufs`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Gluten => "Gluten",
+            Self::Crustaceans => "Crustacés",
+            Self::Eggs => "Œufs",
+            Self::Fish => "Poissons",
+            Self::Peanuts => "Arachides",
+            Self::Soybeans => "Soja",
+            Self::Milk => "Lait",
+            Self::Nuts => "Fruits à coque",
+            Self::Celery => "Céleri",
+            Self::Mustard => "Moutarde",
+            Self::Sesame => "Sésame",
+            Self::Sulphites => "Sulfites",
+            Self::Lupin => "Lupin",
+            Self::Molluscs => "Mollusques",
+        }
+    }
+}
+
+/// The allergens of an article once typed: those it contains and its traces, the "peut contenir"
+/// its supplier prints, each in the order of Annex II, an allergen contained never also a trace.
+/// Both empty: it contains none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleAllergens {
+    pub contained: Vec<ExampleAllergen>,
+    pub traces: Vec<ExampleAllergen>,
+    /// For an article containing gluten, the cereals that bring it, in the order of Annex II.
+    pub cereals: Vec<ExampleCereal>,
+    /// For an article containing nuts, which nuts, in the order of Annex II.
+    pub nuts: Vec<ExampleNut>,
+}
+
+/// A cereal containing gluten, as point 1 of Annex II lists them (decided by Bram on 2026-12-24):
+/// the poster and the window labels print "Gluten (blé)".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ExampleCereal {
+    Wheat,
+    Rye,
+    Barley,
+    Oats,
+    Spelt,
+    Kamut,
+}
+
+impl ExampleCereal {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Wheat => "wheat",
+            Self::Rye => "rye",
+            Self::Barley => "barley",
+            Self::Oats => "oats",
+            Self::Spelt => "spelt",
+            Self::Kamut => "kamut",
+        }
+    }
+
+    /// Its name as the papers print it: `blé`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Wheat => "blé",
+            Self::Rye => "seigle",
+            Self::Barley => "orge",
+            Self::Oats => "avoine",
+            Self::Spelt => "épeautre",
+            Self::Kamut => "kamut",
+        }
+    }
+}
+
+/// A nut, as point 8 of Annex II lists them (decided by Bram on 2026-12-24): the poster and the
+/// window labels print "Fruits à coque (noisettes)".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ExampleNut {
+    Almonds,
+    Hazelnuts,
+    Walnuts,
+    Cashews,
+    Pecans,
+    BrazilNuts,
+    Pistachios,
+    Macadamia,
+}
+
+impl ExampleNut {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Almonds => "almonds",
+            Self::Hazelnuts => "hazelnuts",
+            Self::Walnuts => "walnuts",
+            Self::Cashews => "cashews",
+            Self::Pecans => "pecans",
+            Self::BrazilNuts => "brazil_nuts",
+            Self::Pistachios => "pistachios",
+            Self::Macadamia => "macadamia",
+        }
+    }
+
+    /// Its name as the papers print it: `noisettes`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Almonds => "amandes",
+            Self::Hazelnuts => "noisettes",
+            Self::Walnuts => "noix",
+            Self::Cashews => "cajou",
+            Self::Pecans => "pécan",
+            Self::BrazilNuts => "Brésil",
+            Self::Pistachios => "pistaches",
+            Self::Macadamia => "macadamia",
+        }
+    }
+}
+
+/// Where the values of an article come from: the keys of the values sources of Purchasing
+/// (CPT-26.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ExampleValuesSource {
+    SupplierLabel,
+    SupplierSheet,
+    ReferenceTable,
+    Estimated,
+}
+
+impl ExampleValuesSource {
+    /// The key Purchasing gives the source: `supplier_label`, `supplier_sheet`, `reference_table`
+    /// or `estimated`.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::SupplierLabel => "supplier_label",
+            Self::SupplierSheet => "supplier_sheet",
+            Self::ReferenceTable => "reference_table",
+            Self::Estimated => "estimated",
+        }
+    }
+}
+
+/// The nutrition values of an article per 100 g, in the order of the declaration of article 30(1)
+/// of Regulation (EU) 1169/2011, typed together, and where they come from. The energy, in kcal,
+/// serves the article alone: a recipe's is calculated from its fat, carbohydrate and protein
+/// (AL, choice 3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleNutrition {
+    /// In kcal.
+    pub energy: Ratio,
+    /// In grams, as each value below.
+    pub fat: Ratio,
+    pub saturates: Ratio,
+    pub carbohydrate: Ratio,
+    pub sugars: Ratio,
+    pub protein: Ratio,
+    pub salt: Ratio,
+    pub source: ExampleValuesSource,
+    /// The day they were typed.
+    pub date: CalendarDay,
+    /// For a supplier's label or sheet, the preferred offer of the article that day, which names
+    /// its supplier and its pack; none for an article without an offer.
+    pub offer_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -208,6 +436,12 @@ pub struct ExampleRecipe {
     pub r#yield: ExampleYield,
     /// The key of its icon in the catalogue of the icons; none for the one its name suggests.
     pub icon: Option<&'static str>,
+    /// For a yield in pieces, what one piece weighs after baking, or the whole cake, weighed once:
+    /// none until it is weighed (CPT-26.18).
+    pub piece_weight_after_baking: Option<Quantity>,
+    /// Whether it is marked without nutrition values, a drink whose values as sold cannot be drawn
+    /// from its components: it then gives its allergens alone (AL, choice 16).
+    pub without_nutrition_values: bool,
     /// In the order of the recipe.
     pub components: Vec<ExampleComponent>,
     /// In the order of the recipe.

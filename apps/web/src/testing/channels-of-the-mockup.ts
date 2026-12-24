@@ -104,7 +104,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
     },
     {
       saleId: "98000000-0000-4000-8000-000000000010",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
       icon: "cookie",
       subtitleShown: "Biscuits",
       packagingNamed: "Sachet kraft",
@@ -137,7 +137,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
     },
     {
       saleId: "98000000-0000-4000-8000-000000000011",
-      name: "Financier noisette",
+      name: "Financier",
       icon: "financier",
       subtitleShown: "Biscuits",
       packagingNamed: null,
@@ -244,7 +244,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
   products: [
     {
       saleId: "98000000-0000-4000-8000-000000000010",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
       icon: "cookie",
       subtitleShown: "Biscuits",
       packagingNamed: "Sachet kraft",
@@ -277,7 +277,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
     },
     {
       saleId: "98000000-0000-4000-8000-000000000011",
-      name: "Financier noisette",
+      name: "Financier",
       icon: "financier",
       subtitleShown: "Biscuits",
       packagingNamed: null,
@@ -450,7 +450,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
     },
     {
       saleId: "98000000-0000-4000-8000-000000000010",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
       icon: "cookie",
       subtitleShown: "Biscuits",
       packagingNamed: "Sachet kraft",
@@ -483,7 +483,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
     },
     {
       saleId: "98000000-0000-4000-8000-000000000011",
-      name: "Financier noisette",
+      name: "Financier",
       icon: "financier",
       subtitleShown: "Biscuits",
       packagingNamed: null,

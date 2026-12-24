@@ -645,7 +645,7 @@ fn cpt_08_1_ac1_and_cpt_14_9_ac4_costs_the_entremets_with_its_puree_de_framboise
  {
     // The entremets has taken the role of the tart as the recipe whose cost is incomplete.
     let entremets = cost_named(
-        "Entremets framboise pistache",
+        "Entremets framboise",
         &costs_of_the_set(&example_set_to_cost(None)),
     );
 

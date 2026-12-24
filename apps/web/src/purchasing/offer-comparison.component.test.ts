@@ -191,7 +191,7 @@ test("CPT-15.1 AC3: Si tu retiens Grossiste exemple counts 6 recettes on Salon d
     "data-muted",
     "",
   );
-  const financier = recipeOf(page, "Financier noisette");
+  const financier = recipeOf(page, "Financier");
   await expect(financier.locator("td").last()).toHaveText("Pas vendue ici");
   await expect(financier.locator("td").last().locator(".ui-cell-text")).toHaveAttribute(
     "data-muted",

@@ -1,14 +1,16 @@
 //! The purchases of the pastry shop of the mockups (mockups/m1.html, Achats, and the Prune A
 //! mockups of M2): six suppliers, seventeen articles, their offers and their dated prices, the
-//! articles of the drinks included. Every figure is an example.
+//! articles of the drinks included, and the facts of the label of each ingredient and product
+//! resold but the citron vert (AL). Every figure is an example.
 
-use comptoir_kernel::{Amount, Quantity, Unit};
+use comptoir_kernel::{Amount, Quantity, Ratio, Unit};
 use uuid::Uuid;
 
 use crate::day;
 use crate::identifiers::{article_id, offer_id, purchase_price_id, supplier_id};
 use crate::shapes::{
-    ExampleArticle, ExampleArticleType, ExampleOffer, ExamplePurchasePrice, ExampleSupplier,
+    ExampleAllergen, ExampleAllergens, ExampleArticle, ExampleArticleType, ExampleCereal,
+    ExampleNutrition, ExampleOffer, ExamplePurchasePrice, ExampleSupplier, ExampleValuesSource,
 };
 
 pub(crate) fn suppliers() -> Vec<ExampleSupplier> {
@@ -35,73 +37,275 @@ pub(crate) fn suppliers() -> Vec<ExampleSupplier> {
     ]
 }
 
-fn ingredient(id: Uuid, name: &'static str, piece_weight: Option<u32>) -> ExampleArticle {
+/// The facts of an article for its label, typed on the day of the set from its supplier's label
+/// (AL, CPT-26.15): its allergens, its traces, its name on the label and its values per 100 g.
+/// Every figure is an example, round and plausible, taken from no product's label.
+struct Facts {
+    contained: &'static [ExampleAllergen],
+    traces: &'static [ExampleAllergen],
+    /// The cereals that bring its gluten, if it contains any. No article of the set contains
+    /// nuts: the chocolate may only, a trace, whose kind its label does not say.
+    cereals: &'static [ExampleCereal],
+    /// None for its name.
+    label_name: Option<&'static str>,
+    /// Energy in kcal, then fat, saturates, carbohydrate, sugars, protein and salt in grams, each
+    /// per 100 g, written as a person types them.
+    per_100_g: [&'static str; 7],
+    /// The preferred offer of the article on the day they were typed, none for an article without
+    /// an offer.
+    offer_id: Option<Uuid>,
+}
+
+/// The day the facts of every article typed were typed: the day of the set.
+const TYPED_ON: &str = "2026-11-30";
+
+fn value(text: &str) -> Ratio {
+    Ratio::parse(text).expect("a value of the example data is a decimal number")
+}
+
+fn typed(article: ExampleArticle, facts: Facts) -> ExampleArticle {
+    let [energy, fat, saturates, carbohydrate, sugars, protein, salt] = facts.per_100_g.map(value);
     ExampleArticle {
-        id,
-        name,
-        r#type: ExampleArticleType::Ingredient,
-        unit: Unit::Gram,
-        piece_weight: piece_weight.map(|grams| Quantity::of(grams, Unit::Gram)),
+        allergens: Some(ExampleAllergens {
+            contained: facts.contained.to_vec(),
+            traces: facts.traces.to_vec(),
+            cereals: if facts.contained.contains(&ExampleAllergen::Gluten) {
+                facts.cereals.to_vec()
+            } else {
+                Vec::new()
+            },
+            nuts: Vec::new(),
+        }),
+        nutrition: Some(ExampleNutrition {
+            energy,
+            fat,
+            saturates,
+            carbohydrate,
+            sugars,
+            protein,
+            salt,
+            source: ExampleValuesSource::SupplierLabel,
+            date: day(TYPED_ON),
+            offer_id: facts.offer_id,
+        }),
+        label_name: facts.label_name,
+        ..article
     }
 }
 
+/// An article, its facts for the label not typed.
+fn article(id: Uuid, name: &'static str, r#type: ExampleArticleType, unit: Unit) -> ExampleArticle {
+    ExampleArticle {
+        id,
+        name,
+        r#type,
+        unit,
+        piece_weight: None,
+        allergens: None,
+        nutrition: None,
+        label_name: None,
+    }
+}
+
+fn ingredient(id: Uuid, name: &'static str, piece_weight: Option<u32>) -> ExampleArticle {
+    ExampleArticle {
+        piece_weight: piece_weight.map(|grams| Quantity::of(grams, Unit::Gram)),
+        ..article(id, name, ExampleArticleType::Ingredient, Unit::Gram)
+    }
+}
+
+const NONE: &[ExampleAllergen] = &[];
+
 pub(crate) fn articles() -> Vec<ExampleArticle> {
+    use ExampleAllergen::{Eggs, Gluten, Milk, Nuts, Soybeans};
+    use ExampleArticleType::{Packaging, ResoldAsItIs};
     vec![
+        // Neither allergens nor values typed, no name on the label: the tart that holds it is to
+        // complete (AL).
         ingredient(article_id::CITRON_VERT, "Citron vert", Some(80)),
-        ingredient(article_id::BEURRE, "Beurre doux 82 %", None),
-        ingredient(article_id::FARINE, "Farine T55", None),
-        ingredient(article_id::SUCRE, "Sucre semoule", None),
-        ingredient(article_id::OEUFS, "Oeufs entiers liquides", None),
-        ingredient(article_id::CITRON_JAUNE, "Citron jaune", Some(125)),
-        ingredient(article_id::CHOCOLAT, "Chocolat noir 64 %", None),
-        ExampleArticle {
-            id: article_id::BOITE_A_TARTELETTE,
-            name: "Boîte à tartelette",
-            r#type: ExampleArticleType::Packaging,
-            unit: Unit::Piece,
-            piece_weight: None,
-        },
-        ExampleArticle {
-            id: article_id::THE_VERT,
-            name: "Thé vert en vrac",
-            r#type: ExampleArticleType::ResoldAsItIs,
-            unit: Unit::Gram,
-            piece_weight: None,
-        },
-        // No offer, so no price: the entremets that uses it has an incomplete cost.
-        ingredient(article_id::PUREE_DE_FRAMBOISE, "Purée de framboise", None),
-        ExampleArticle {
-            id: article_id::SACHET_KRAFT,
-            name: "Sachet kraft",
-            r#type: ExampleArticleType::Packaging,
-            unit: Unit::Piece,
-            piece_weight: None,
-        },
-        ExampleArticle {
-            id: article_id::LIMONADE,
-            name: "Limonade 33 cl",
-            r#type: ExampleArticleType::ResoldAsItIs,
-            unit: Unit::Piece,
-            piece_weight: None,
-        },
-        // The articles of the drinks (CPT-14.14).
-        ExampleArticle {
-            id: article_id::LAIT_ENTIER,
-            name: "Lait entier",
-            r#type: ExampleArticleType::Ingredient,
-            unit: Unit::Millilitre,
-            piece_weight: None,
-        },
-        ExampleArticle {
-            id: article_id::GOBELET,
-            name: "Gobelet à emporter",
-            r#type: ExampleArticleType::Packaging,
-            unit: Unit::Piece,
-            piece_weight: None,
-        },
-        ingredient(article_id::CAFE, "Café en grains", None),
-        ingredient(article_id::CHOCOLAT_EN_POUDRE, "Chocolat en poudre", None),
-        ingredient(article_id::MATCHA, "Thé matcha", None),
+        typed(
+            ingredient(article_id::BEURRE, "Beurre doux 82 %", None),
+            Facts {
+                contained: &[Milk],
+                traces: NONE,
+                cereals: &[],
+                label_name: Some("*beurre*"),
+                per_100_g: ["745", "82", "52", "0,7", "0,7", "0,7", "0,02"],
+                offer_id: Some(offer_id::BEURRE_LAITERIE),
+            },
+        ),
+        typed(
+            ingredient(article_id::FARINE, "Farine T55", None),
+            Facts {
+                contained: &[Gluten],
+                traces: NONE,
+                cereals: &[ExampleCereal::Wheat],
+                label_name: Some("farine de *blé*"),
+                per_100_g: ["349", "1,2", "0,2", "72", "1,5", "10", "0"],
+                offer_id: Some(offer_id::FARINE),
+            },
+        ),
+        typed(
+            ingredient(article_id::SUCRE, "Sucre semoule", None),
+            Facts {
+                contained: NONE,
+                traces: NONE,
+                cereals: &[],
+                label_name: Some("sucre"),
+                per_100_g: ["400", "0", "0", "100", "100", "0", "0"],
+                offer_id: Some(offer_id::SUCRE),
+            },
+        ),
+        typed(
+            ingredient(article_id::OEUFS, "Oeufs entiers liquides", None),
+            Facts {
+                contained: &[Eggs],
+                traces: NONE,
+                cereals: &[],
+                label_name: Some("*œufs*"),
+                per_100_g: ["140", "9,8", "2,8", "0,8", "0,8", "12,5", "0,35"],
+                offer_id: Some(offer_id::OEUFS),
+            },
+        ),
+        typed(
+            ingredient(article_id::CITRON_JAUNE, "Citron jaune", Some(125)),
+            Facts {
+                contained: NONE,
+                traces: NONE,
+                cereals: &[],
+                label_name: Some("jus de citron"),
+                per_100_g: ["29", "0,3", "0", "3", "2,5", "1,1", "0"],
+                offer_id: Some(offer_id::CITRON_JAUNE),
+            },
+        ),
+        typed(
+            ingredient(article_id::CHOCOLAT, "Chocolat noir 64 %", None),
+            Facts {
+                contained: &[Soybeans, Milk],
+                traces: &[Nuts],
+                cereals: &[],
+                label_name: Some(
+                    "chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : \
+                     lécithine de *soja*, *lait* entier en poudre)",
+                ),
+                per_100_g: ["565", "41", "25", "38", "34", "8,1", "0,02"],
+                offer_id: Some(offer_id::CHOCOLAT),
+            },
+        ),
+        article(
+            article_id::BOITE_A_TARTELETTE,
+            "Boîte à tartelette",
+            Packaging,
+            Unit::Piece,
+        ),
+        typed(
+            article(
+                article_id::THE_VERT,
+                "Thé vert en vrac",
+                ResoldAsItIs,
+                Unit::Gram,
+            ),
+            Facts {
+                contained: NONE,
+                traces: NONE,
+                cereals: &[],
+                label_name: None,
+                per_100_g: ["290", "2", "0,3", "40", "0", "25", "0,01"],
+                offer_id: Some(offer_id::THE_VERT),
+            },
+        ),
+        // No offer, so no price: the entremets that uses it has an incomplete cost. Its values come
+        // from its label all the same, which names no offer.
+        typed(
+            ingredient(article_id::PUREE_DE_FRAMBOISE, "Purée de framboise", None),
+            Facts {
+                contained: NONE,
+                traces: NONE,
+                cereals: &[],
+                label_name: Some("framboise"),
+                per_100_g: ["50", "0,3", "0", "10", "10", "1", "0"],
+                offer_id: None,
+            },
+        ),
+        article(
+            article_id::SACHET_KRAFT,
+            "Sachet kraft",
+            Packaging,
+            Unit::Piece,
+        ),
+        typed(
+            article(
+                article_id::LIMONADE,
+                "Limonade 33 cl",
+                ResoldAsItIs,
+                Unit::Piece,
+            ),
+            Facts {
+                contained: NONE,
+                traces: NONE,
+                cereals: &[],
+                label_name: None,
+                per_100_g: ["40", "0", "0", "10", "10", "0", "0"],
+                offer_id: Some(offer_id::LIMONADE),
+            },
+        ),
+        // The articles of the drinks (CPT-14.14). The set gives no weight of a litre of milk: its
+        // lines in millilitres count in no value.
+        typed(
+            article(
+                article_id::LAIT_ENTIER,
+                "Lait entier",
+                ExampleArticleType::Ingredient,
+                Unit::Millilitre,
+            ),
+            Facts {
+                contained: &[Milk],
+                traces: NONE,
+                cereals: &[],
+                label_name: Some("*lait* entier"),
+                per_100_g: ["65", "3,6", "2,3", "4,8", "4,8", "3,2", "0,1"],
+                offer_id: Some(offer_id::LAIT_ENTIER),
+            },
+        ),
+        article(
+            article_id::GOBELET,
+            "Gobelet à emporter",
+            Packaging,
+            Unit::Piece,
+        ),
+        typed(
+            ingredient(article_id::CAFE, "Café en grains", None),
+            Facts {
+                contained: NONE,
+                traces: NONE,
+                cereals: &[],
+                label_name: None,
+                per_100_g: ["350", "15", "6", "30", "7", "13", "0,01"],
+                offer_id: Some(offer_id::CAFE),
+            },
+        ),
+        typed(
+            ingredient(article_id::CHOCOLAT_EN_POUDRE, "Chocolat en poudre", None),
+            Facts {
+                contained: NONE,
+                traces: &[Milk],
+                cereals: &[],
+                label_name: None,
+                per_100_g: ["400", "6", "3,5", "75", "70", "6", "0,1"],
+                offer_id: Some(offer_id::CHOCOLAT_EN_POUDRE),
+            },
+        ),
+        typed(
+            ingredient(article_id::MATCHA, "Thé matcha", None),
+            Facts {
+                contained: NONE,
+                traces: NONE,
+                cereals: &[],
+                label_name: None,
+                per_100_g: ["320", "5", "1", "40", "0", "30", "0,01"],
+                offer_id: Some(offer_id::MATCHA),
+            },
+        ),
     ]
 }
 

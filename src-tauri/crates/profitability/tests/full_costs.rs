@@ -174,7 +174,7 @@ fn ac4_on_a_venue_without_production_hours_the_entremets_names_its_puree_its_ste
         missing: in_the_file.to_vec(),
         ..every_part.clone()
     };
-    let case = case_of("Entremets framboise pistache");
+    let case = case_of("Entremets framboise");
     let rows = missing_rows(&total);
     assert_eq!(rows.len(), case.missing.len());
     for (row, line) in rows.iter().zip(&case.missing) {

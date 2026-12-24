@@ -3369,7 +3369,7 @@ export type MissingOpens = "article" | "recipe" | "settings" | "sale";
 /**
  *  Something the costs of the sales leave out, as the summary names it: its label (`Purée de
  *  framboise`), what is missing and where (`aucune offre, donc aucun prix, dans Entremets
- *  framboise pistache`), the action that gives it (`Donner un prix`), what it opens and the
+ *  framboise`), the action that gives it (`Donner un prix`), what it opens and the
  *  identifier of what it opens, `null` for the settings.
  */
 export type MissingShown = {
@@ -6537,7 +6537,7 @@ export type ShownStaffMember = {
 
 /**
  *  A step that holds a name without an appliance, as Appareils says it: its recipe and its step
- *  by their identifiers, and the step said (`Étape 3 de Entremets framboise pistache, 35 min`).
+ *  by their identifiers, and the step said (`Étape 3 de Entremets framboise, 35 min`).
  */
 export type ShownStepHoldingAName = {
 	recipeId: string,

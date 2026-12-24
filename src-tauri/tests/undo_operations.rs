@@ -111,9 +111,9 @@ async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_chan
     assert_eq!(
         names,
         vec![
-            "Cookie chocolat noisette",
+            "Cookie chocolat",
             "Cr\u{E8}me citron",
-            "Financier noisette",
+            "Financier",
             "Formule brunch",
             "Paris-brest individuel",
             "P\u{E2}te sucr\u{E9}e",

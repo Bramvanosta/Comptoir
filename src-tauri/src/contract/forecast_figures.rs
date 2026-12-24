@@ -79,7 +79,7 @@ pub enum MissingOpens {
 
 /// Something the costs of the sales leave out, as the summary names it: its label (`Purée de
 /// framboise`), what is missing and where (`aucune offre, donc aucun prix, dans Entremets
-/// framboise pistache`), the action that gives it (`Donner un prix`), what it opens and the
+/// framboise`), the action that gives it (`Donner un prix`), what it opens and the
 /// identifier of what it opens, `null` for the settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]

@@ -585,7 +585,7 @@ export const USES_OF_THE_BUTTER: ArticleUses = {
     {
       kind: "recipe",
       id: "60000000-0000-4000-8000-000000000007",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
     },
     {
       kind: "recipe",
@@ -595,7 +595,7 @@ export const USES_OF_THE_BUTTER: ArticleUses = {
     {
       kind: "recipe",
       id: "60000000-0000-4000-8000-000000000008",
-      name: "Financier noisette",
+      name: "Financier",
     },
     {
       kind: "recipe",
@@ -621,7 +621,7 @@ export const USES_OF_THE_BUTTER: ArticleUses = {
 const RECIPES_USING_THE_BUTTER: readonly RecipeOnItsPage[] = [
   {
     id: "60000000-0000-4000-8000-000000000007",
-    name: "Cookie chocolat noisette",
+    name: "Cookie chocolat",
     yieldValue: "24",
     yieldUnit: "piece",
     yieldNoun: "pièces",
@@ -955,7 +955,7 @@ const RECIPES_USING_THE_BUTTER: readonly RecipeOnItsPage[] = [
   },
   {
     id: "60000000-0000-4000-8000-000000000008",
-    name: "Financier noisette",
+    name: "Financier",
     yieldValue: "30",
     yieldUnit: "piece",
     yieldNoun: "pièces",

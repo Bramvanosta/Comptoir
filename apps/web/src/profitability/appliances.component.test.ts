@@ -78,7 +78,7 @@ test("CPT-11.6 AC1, CPT-39: on the example data of 1 December 2026, Appareils sh
   const names = namesWithoutOf(page);
   await expect(names.locator(".ui-section-meta")).toHaveText("1");
   await expect(names.locator(".appliance-name .ui-row-text")).toHaveText(
-    `${DECK_OVEN.nameShown}Étape 3 de Entremets framboise pistache, 35 min`,
+    `${DECK_OVEN.nameShown}Étape 3 de Entremets framboise, 35 min`,
   );
   await expect(names.getByRole("button", { name: "Relier à un appareil" })).toBeVisible();
   await expect(names.getByRole("button", { name: "Créer cet appareil" })).toBeVisible();
@@ -275,7 +275,7 @@ test("CPT-11.6 AC2: « Four à sole » linked to Four ventilé from the menu of 
       steps: [
         {
           recipeId: "00000000-0000-4000-8000-000000011611",
-          recipe: "Entremets framboise pistache",
+          recipe: "Entremets framboise",
           id: "00000000-0000-4000-8000-000000011612",
           number: "3",
         },

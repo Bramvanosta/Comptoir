@@ -32,7 +32,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 const TART: &str = "Tartelette citron meringuée";
-const ENTREMETS: &str = "Entremets framboise pistache";
+const ENTREMETS: &str = "Entremets framboise";
 const LIMONADE: &str = "Limonade 33 cl";
 const COMMANDE: &str = "Commande";
 const BOITE: &str = "Boîte à tartelette";

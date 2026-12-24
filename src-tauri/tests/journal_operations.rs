@@ -876,7 +876,7 @@ async fn ac1_writes_each_value_before_and_after_as_the_page_wrote_it() {
             "recipe",
             RECIPE,
             vec![
-                FieldChange::created("name", json!("Financier noisette")),
+                FieldChange::created("name", json!("Financier")),
                 FieldChange::created("yield", quantity("24", "piece")),
                 FieldChange::created("yieldNoun", json!("financiers")),
             ],
@@ -1402,7 +1402,7 @@ async fn ac3_an_entry_from_a_photo_opens_its_detail_with_depuis_une_photo() {
                 "recipe",
                 RECIPE,
                 vec![
-                    FieldChange::created("name", json!("Financier noisette")),
+                    FieldChange::created("name", json!("Financier")),
                     FieldChange::created("yield", quantity("24", "piece")),
                     FieldChange::created("yieldNoun", json!("financiers")),
                 ],
@@ -1890,7 +1890,7 @@ async fn cpt_16_16_ac1_a_recipe_written_with_four_components_and_two_steps_is_on
         "recipe",
         RECIPE.to_string(),
         vec![
-            FieldChange::created("name", json!("Financier noisette")),
+            FieldChange::created("name", json!("Financier")),
             FieldChange::created("yield", quantity("24", "piece")),
             FieldChange::created("yieldNoun", json!("financiers")),
         ],
@@ -1944,7 +1944,7 @@ async fn cpt_16_16_ac1_a_recipe_written_with_four_components_and_two_steps_is_on
             &assistant_actor(),
             &json!("recipe"),
             &json!("created"),
-            &json!("Financier noisette"),
+            &json!("Financier"),
             &json!(format!(
                 "Rendement{NARROW}: 24 financiers. 4 composants, 2 \u{E9}tapes."
             )),
@@ -1962,7 +1962,7 @@ async fn cpt_16_16_ac1_a_recipe_written_with_four_components_and_two_steps_is_on
     assert_eq!(read, written);
     assert_eq!(
         page["changes"][0]["entries"][1]["object"]["names"][0]["name"],
-        json!("Financier noisette")
+        json!("Financier")
     );
 }
 

@@ -165,7 +165,7 @@ export const MARCHE: ShownForecastSale = {
         id: "d4000000-0000-4000-8000-000000000002",
         line: {
           detail: "coût 11,50 €",
-          label: "Financier noisette",
+          label: "Financier",
           value: "1,60 €",
         },
         product: {
@@ -751,12 +751,12 @@ export const FETES_ADDED: ForecastSaleWritten = {
     missing: [
       {
         articleId: "20000000-0000-4000-8000-000000000010",
-        detail: "aucune offre, donc aucun prix, dans Entremets framboise pistache",
+        detail: "aucune offre, donc aucun prix, dans Entremets framboise",
         label: "Purée de framboise",
       },
       {
         articleId: null,
-        detail: "appareil inconnu, étape 3, dans Entremets framboise pistache",
+        detail: "appareil inconnu, étape 3, dans Entremets framboise",
         label: "Four à sole",
       },
     ],
@@ -1430,7 +1430,7 @@ export const RECIPES: RecipeTiles = {
           batchShown: "24 pièces",
           icon: "cookie",
           id: "60000000-0000-4000-8000-000000000007",
-          name: "Cookie chocolat noisette",
+          name: "Cookie chocolat",
           tile: {
             amountShown: "0,96 €",
             costShown: "0,96 €",
@@ -1451,7 +1451,7 @@ export const RECIPES: RecipeTiles = {
           batchShown: "30 pièces",
           icon: "financier",
           id: "60000000-0000-4000-8000-000000000008",
-          name: "Financier noisette",
+          name: "Financier",
           tile: {
             amountShown: "0,71 €",
             costShown: "0,71 €",
@@ -1521,7 +1521,7 @@ export const RECIPES: RecipeTiles = {
           batchShown: "2 entremets",
           icon: "entremets",
           id: "60000000-0000-4000-8000-000000000010",
-          name: "Entremets framboise pistache",
+          name: "Entremets framboise",
           tile: {
             amountShown: "16,65 €",
             costShown: "au moins 16,65 €",
@@ -1942,7 +1942,7 @@ export const ON_THE_MARKET: ProductsSoldOnChannel = {
         vatRateShown: null,
       },
       marginCellShown: "1,04 €",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
       packagingNamed: "Sachet kraft",
       rateCellShown: "47,2 %",
       saleId: "98000000-0000-4000-8000-000000000010",
@@ -1979,7 +1979,7 @@ export const ON_THE_MARKET: ProductsSoldOnChannel = {
         vatRateShown: null,
       },
       marginCellShown: "0,74 €",
-      name: "Financier noisette",
+      name: "Financier",
       packagingNamed: null,
       rateCellShown: "46,5 %",
       saleId: "98000000-0000-4000-8000-000000000011",
@@ -2470,7 +2470,7 @@ export const MARCHE_BY_ITS_PIECES: ForecastSaleWritten = {
           id: "d4000000-0000-4000-8000-000000000002",
           line: {
             detail: "coût 11,50 €",
-            label: "Financier noisette",
+            label: "Financier",
             value: "1,60 €",
           },
           product: {
@@ -2607,7 +2607,7 @@ export const CAFE_ADDED: ForecastSaleWritten = {
           id: "d4000000-0000-4000-8000-000000000002",
           line: {
             detail: "coût 11,50 €",
-            label: "Financier noisette",
+            label: "Financier",
             value: "1,60 €",
           },
           product: {
@@ -2757,7 +2757,7 @@ export const CAFE_TAKEN_OUT: ForecastSaleWritten = {
           id: "d4000000-0000-4000-8000-000000000002",
           line: {
             detail: "coût 11,50 €",
-            label: "Financier noisette",
+            label: "Financier",
             value: "1,60 €",
           },
           product: {

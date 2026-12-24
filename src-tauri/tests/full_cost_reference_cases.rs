@@ -84,7 +84,7 @@ fn cpt_14_12_ac1_the_entremets_is_incomplete_with_its_two_causes_its_purée_with
     let station = the_example_of_m2();
     let case = full_cost_cases()
         .into_iter()
-        .find(|case| case.product == "Entremets framboise pistache")
+        .find(|case| case.product == "Entremets framboise")
         .expect("the case of the entremets");
 
     let answered = answered(&station, &case);

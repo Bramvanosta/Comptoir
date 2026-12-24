@@ -454,8 +454,8 @@ async fn cpt_13_11_ac2_on_sqlite_commande_and_lim_propose_the_lemonade_alone_at_
         assert_eq!(names_of(&found), proposed, "{search}");
     }
     assert_eq!(
-        names_of(&set.proposals("Commande", "noisette").await),
-        ["Cookie chocolat noisette", "Financier noisette"]
+        names_of(&set.proposals("Commande", "ie").await),
+        ["Cookie chocolat", "Financier"]
     );
     assert!(
         names_of(&paris_brest).is_empty(),
@@ -501,7 +501,7 @@ async fn cpt_13_11_ac3_on_sqlite_the_tart_on_commande_offers_the_rate_of_the_cha
     set.given_a_rate("Salon de th\u{E9}", "Paris-brest individuel", "20 %")
         .await;
     set.given_a_rate("March\u{E9}", "Flan vanille", "20").await;
-    set.given_a_rate("March\u{E9}", "Cookie chocolat noisette", "10 %")
+    set.given_a_rate("March\u{E9}", "Cookie chocolat", "10 %")
         .await;
     let after = set.vat_choices("Commande", tart).await;
     set.given_a_rate("Commande", tart, "20 %").await;
@@ -609,13 +609,8 @@ async fn cpt_13_5_ac1_on_sqlite_marche_says_each_product_by_its_category() {
             ),
             cup("Caf\u{E9} cr\u{E8}me"),
             cup("Chocolat chaud"),
-            (
-                "Cookie chocolat noisette",
-                "Biscuits",
-                Some("Sachet kraft"),
-                false
-            ),
-            ("Financier noisette", "Biscuits", None, false),
+            ("Cookie chocolat", "Biscuits", Some("Sachet kraft"), false),
+            ("Financier", "Biscuits", None, false),
             ("Flan vanille", "Tartes et flans", None, false),
             ("Limonade 33 cl", "Revendu tel quel", None, false),
             cup("Matcha latte"),

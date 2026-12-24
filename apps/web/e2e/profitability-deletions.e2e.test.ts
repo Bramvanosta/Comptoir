@@ -110,8 +110,8 @@ test.describe("on 1 December 2026", () => {
       "Ces 5 recettes l'utilisent dans leurs étapes. Retire-le de leurs étapes d'abord.",
     );
     await expect(sheet.getByRole("link")).toHaveText([
-      "Cookie chocolat noisette",
-      "Financier noisette",
+      "Cookie chocolat",
+      "Financier",
       "Flan vanille",
       "Paris-brest individuel",
       "Tartelette citron meringuée",

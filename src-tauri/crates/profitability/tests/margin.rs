@@ -186,7 +186,7 @@ fn ac3_the_entremets_whose_cost_is_incomplete_has_a_margin_and_a_rate_at_most_it
         .expect("a VAT rate");
     assert_eq!(without.state, MarginState::Incomplete);
     assert_eq!(without.minimum_price, None);
-    assert_as_written(entremets, "Entremets framboise pistache", "Commande");
+    assert_as_written(entremets, "Entremets framboise", "Commande");
 }
 
 #[test]
@@ -262,7 +262,7 @@ fn every_channel_case_of_m2_has_the_margin_the_file_writes() {
             "Marché",
         ),
         (
-            "Entremets framboise pistache",
+            "Entremets framboise",
             the_entremets(),
             channel_id::COMMANDE,
             "Commande",
@@ -282,7 +282,7 @@ fn every_channel_case_of_m2_has_the_margin_the_file_writes() {
     ];
     let written: usize = [
         "Tartelette citron meringuée",
-        "Entremets framboise pistache",
+        "Entremets framboise",
         "Limonade 33 cl",
     ]
     .iter()

@@ -109,7 +109,7 @@ export const TILES_ON_THE_TEA_ROOM: RecipeTiles = {
           batchShown: "24 pièces",
           icon: "cookie",
           id: "60000000-0000-4000-8000-000000000007",
-          name: "Cookie chocolat noisette",
+          name: "Cookie chocolat",
           tile: {
             amountShown: "0,96\u00a0€",
             costShown: "0,96\u00a0€",
@@ -130,7 +130,7 @@ export const TILES_ON_THE_TEA_ROOM: RecipeTiles = {
           batchShown: "30 pièces",
           icon: "financier",
           id: "60000000-0000-4000-8000-000000000008",
-          name: "Financier noisette",
+          name: "Financier",
           tile: {
             amountShown: "0,71\u00a0€",
             costShown: "0,71\u00a0€",
@@ -200,7 +200,7 @@ export const TILES_ON_THE_TEA_ROOM: RecipeTiles = {
           batchShown: "2 entremets",
           icon: "entremets",
           id: "60000000-0000-4000-8000-000000000010",
-          name: "Entremets framboise pistache",
+          name: "Entremets framboise",
           tile: {
             amountShown: "16,65\u00a0€",
             costShown: "au moins 16,65\u00a0€",
@@ -435,7 +435,7 @@ export const TILES_ON_THE_MARKET: RecipeTiles = {
           batchShown: "24 pièces",
           icon: "cookie",
           id: "60000000-0000-4000-8000-000000000007",
-          name: "Cookie chocolat noisette",
+          name: "Cookie chocolat",
           tile: {
             amountShown: "1,16\u00a0€",
             costShown: "1,16\u00a0€",
@@ -462,7 +462,7 @@ export const TILES_ON_THE_MARKET: RecipeTiles = {
           batchShown: "30 pièces",
           icon: "financier",
           id: "60000000-0000-4000-8000-000000000008",
-          name: "Financier noisette",
+          name: "Financier",
           tile: {
             amountShown: "0,86\u00a0€",
             costShown: "0,86\u00a0€",
@@ -532,7 +532,7 @@ export const TILES_ON_THE_MARKET: RecipeTiles = {
           batchShown: "2 entremets",
           icon: "entremets",
           id: "60000000-0000-4000-8000-000000000010",
-          name: "Entremets framboise pistache",
+          name: "Entremets framboise",
           tile: {
             amountShown: "16,65\u00a0€",
             costShown: "au moins 16,65\u00a0€",
@@ -758,7 +758,7 @@ export const TILES_WITHOUT_LABOUR: RecipeTiles = {
           batchShown: "24 pièces",
           icon: "cookie",
           id: "60000000-0000-4000-8000-000000000007",
-          name: "Cookie chocolat noisette",
+          name: "Cookie chocolat",
           tile: {
             amountShown: "0,59\u00a0€",
             costShown: "0,59\u00a0€",
@@ -779,7 +779,7 @@ export const TILES_WITHOUT_LABOUR: RecipeTiles = {
           batchShown: "30 pièces",
           icon: "financier",
           id: "60000000-0000-4000-8000-000000000008",
-          name: "Financier noisette",
+          name: "Financier",
           tile: {
             amountShown: "0,42\u00a0€",
             costShown: "0,42\u00a0€",
@@ -849,7 +849,7 @@ export const TILES_WITHOUT_LABOUR: RecipeTiles = {
           batchShown: "2 entremets",
           icon: "entremets",
           id: "60000000-0000-4000-8000-000000000010",
-          name: "Entremets framboise pistache",
+          name: "Entremets framboise",
           tile: {
             amountShown: "11,65\u00a0€",
             costShown: "au moins 11,65\u00a0€",
@@ -1053,7 +1053,7 @@ export const TILES_ON_NO_CHANNEL: RecipeTiles = {
           batchShown: "24 pièces",
           icon: "cookie",
           id: "60000000-0000-4000-8000-000000000007",
-          name: "Cookie chocolat noisette",
+          name: "Cookie chocolat",
           tile: {
             amountShown: "0,96\u00a0€",
             costShown: "0,96\u00a0€",
@@ -1074,7 +1074,7 @@ export const TILES_ON_NO_CHANNEL: RecipeTiles = {
           batchShown: "30 pièces",
           icon: "financier",
           id: "60000000-0000-4000-8000-000000000008",
-          name: "Financier noisette",
+          name: "Financier",
           tile: {
             amountShown: "0,71\u00a0€",
             costShown: "0,71\u00a0€",
@@ -1138,7 +1138,7 @@ export const TILES_ON_NO_CHANNEL: RecipeTiles = {
           batchShown: "2 entremets",
           icon: "entremets",
           id: "60000000-0000-4000-8000-000000000010",
-          name: "Entremets framboise pistache",
+          name: "Entremets framboise",
           tile: {
             amountShown: "16,65\u00a0€",
             costShown: "au moins 16,65\u00a0€",

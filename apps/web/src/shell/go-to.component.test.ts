@@ -49,14 +49,14 @@ const FLAN = aRecipeTile()
   .build();
 const COOKIE = aRecipeTile()
   .withId("00000000-0000-4000-8000-000000000703")
-  .named("Cookie chocolat noisette")
+  .named("Cookie chocolat")
   .withIcon("cookie")
   .ofBatch("24 pièces")
   .costing("0,96 €", PER_PIECE)
   .build();
 const FINANCIER = aRecipeTile()
   .withId("00000000-0000-4000-8000-000000000704")
-  .named("Financier noisette")
+  .named("Financier")
   .withIcon("financier")
   .ofBatch("30 pièces")
   .costing("0,71 €", PER_PIECE)
@@ -153,7 +153,7 @@ const FOUND_FOR_NOTHING: SearchResults = {
         {
           found: { kind: "recipe", id: COOKIE.id },
           icon: "cookie",
-          name: "Cookie chocolat noisette",
+          name: "Cookie chocolat",
           detail: "0,96 € / pièce",
           colour: "amber",
         },
@@ -217,7 +217,7 @@ test("CPT-25.25 AC2: the text typed shows the groups of the core and their detai
   // An empty text answers the recipes changed last and the commands the palette runs.
   await expect(palette(page).getByRole("group")).toHaveText([/^Recettes/u, /^Commandes/u]);
   await expect(results(page)).toHaveText([
-    "Cookie chocolat noisette Ouvrir⏎",
+    "Cookie chocolat Ouvrir⏎",
     "Nouvelle recette⌘N",
     "Exporter les données",
     "Réglages⌘,",

@@ -175,8 +175,8 @@ fn ac2_a_product_sold_a_base_an_article_dosed_in_grams_and_a_packaging_are_never
         "the sugar, an ingredient by the gram"
     );
     assert_eq!(
-        found("noisette"),
-        ["Cookie chocolat noisette", "Financier noisette"],
+        found("ie"),
+        ["Cookie chocolat", "Financier"],
         "the recipes in pieces not sold on Commande, in the order of French"
     );
 }
@@ -321,7 +321,7 @@ fn ac3_the_tart_on_commande_offers_the_rate_of_the_channel_first_then_each_other
     given_a_rate(
         &station,
         "March\u{E9}",
-        Product::Recipe(id_of_example("Cookie chocolat noisette").into()),
+        Product::Recipe(id_of_example("Cookie chocolat").into()),
         Ratio::of(10, 1),
     );
     let after = vat_choices(&station, "Commande", tart);
@@ -360,7 +360,7 @@ fn ac3_the_rate_the_product_has_is_chosen_and_a_venue_not_subject_to_vat_offers_
     let not_subject = the_example_of_m2_with(without_vat);
 
     let own = vat_choices(&station, "Commande", tart);
-    let not_sold = vat_choices(&station, "Commande", a_recipe("Cookie chocolat noisette"));
+    let not_sold = vat_choices(&station, "Commande", a_recipe("Cookie chocolat"));
     let none = vat_choices(&not_subject, "Commande", tart);
     let unknown = at_once(list_vat_rate_choices_inner(
         &station.ports(),
@@ -550,7 +550,7 @@ fn cpt_13_5_ac1_marche_sells_five_products_the_tart_first_under_its_target() {
                 "false",
             ]),
             a_row([
-                "Cookie chocolat noisette",
+                "Cookie chocolat",
                 "Recette",
                 "Sachet kraft",
                 "2,20 €",
@@ -561,7 +561,7 @@ fn cpt_13_5_ac1_marche_sells_five_products_the_tart_first_under_its_target() {
                 "false",
             ]),
             a_row([
-                "Financier noisette",
+                "Financier",
                 "Recette",
                 "",
                 "1,60 €",
@@ -660,8 +660,8 @@ fn cpt_13_5_ac2_a_target_of_45_percent_brings_the_products_under_it_first() {
         rows,
         [
             ("Chocolat chaud", written("45,0 %").as_str(), true),
-            ("Cookie chocolat noisette", written("44,3 %").as_str(), true),
-            ("Financier noisette", written("43,5 %").as_str(), true),
+            ("Cookie chocolat", written("44,3 %").as_str(), true),
+            ("Financier", written("43,5 %").as_str(), true),
             ("Flan vanille", written("42,4 %").as_str(), true),
             (
                 "Tartelette citron meringu\u{E9}e",
@@ -758,13 +758,13 @@ fn cpt_13_5_the_products_sold_without_labour_and_at_a_venue_not_subject_to_vat()
                 written("50,0 %").as_str()
             ),
             (
-                "Cookie chocolat noisette",
+                "Cookie chocolat",
                 None,
                 written("1,04 €").as_str(),
                 written("47,2 %").as_str()
             ),
             (
-                "Financier noisette",
+                "Financier",
                 None,
                 written("0,74 €").as_str(),
                 written("46,5 %").as_str()

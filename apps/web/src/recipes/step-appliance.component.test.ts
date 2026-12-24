@@ -71,7 +71,7 @@ const ENTREMETS_TOTALS = "30 min de travail, 35 min de Four à sole";
 const entremets = (steps: readonly StepOnItsPage[], totals: string): RecipeOnItsPage =>
   aRecipe()
     .withId(ENTREMETS_ID)
-    .named("Entremets framboise pistache")
+    .named("Entremets framboise")
     .inCategory(ENTREMETS)
     .withSteps(steps, totals)
     .build();

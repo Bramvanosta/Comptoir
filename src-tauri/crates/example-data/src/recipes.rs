@@ -3,7 +3,9 @@
 //! formula of the brunch of the forecast (M4). What the mockups show is kept as they show it:
 //! the names, the categories, the yields, the components and the steps of the tart, the appliances
 //! of its bases and the steps of the entremets. The rest is an example written so that each cost is
-//! the one the mockups show; reference-cases.md, beside this crate's sources, writes them out.
+//! the one the mockups show; reference-cases.md, beside this crate's sources, writes them out. The
+//! recipes sold in pieces have the weight of a piece after baking, but the Paris-brest, still to
+//! weigh, and the drinks are marked without nutrition values (AL).
 
 use comptoir_kernel::{Quantity, Ratio, Unit};
 use uuid::Uuid;
@@ -166,6 +168,10 @@ struct RecipeOf {
     steps: Vec<StepOf>,
     /// The key of its icon, none for the one its name suggests.
     icon: Option<&'static str>,
+    /// What a piece weighs after baking, in grams, none until it is weighed (AL).
+    weight_after_baking: Option<u32>,
+    /// Whether it is marked without nutrition values (AL, choice 16).
+    without_nutrition_values: bool,
 }
 
 fn recipe(recipe: RecipeOf) -> ExampleRecipe {
@@ -217,6 +223,8 @@ fn recipe(recipe: RecipeOf) -> ExampleRecipe {
         category_id: recipe.category_id,
         r#yield: recipe.r#yield,
         icon: recipe.icon,
+        piece_weight_after_baking: recipe.weight_after_baking.map(grams),
+        without_nutrition_values: recipe.without_nutrition_values,
         components,
         steps,
     }
@@ -279,6 +287,8 @@ fn creme_patissiere() -> ExampleRecipe {
             working("Débarrasser, filmer au contact et refroidir rapidement.", 5),
         ],
         icon: None,
+        weight_after_baking: None,
+        without_nutrition_values: false,
     })
 }
 
@@ -310,6 +320,8 @@ fn pate_sucree() -> ExampleRecipe {
             },
         ],
         icon: None,
+        weight_after_baking: None,
+        without_nutrition_values: false,
     })
 }
 
@@ -347,6 +359,8 @@ fn creme_citron() -> ExampleRecipe {
             },
         ],
         icon: None,
+        weight_after_baking: None,
+        without_nutrition_values: false,
     })
 }
 
@@ -375,6 +389,8 @@ fn meringue() -> ExampleRecipe {
             ),
         ],
         icon: None,
+        weight_after_baking: None,
+        without_nutrition_values: false,
     })
 }
 
@@ -424,6 +440,8 @@ fn tartelette() -> ExampleRecipe {
             },
         ],
         icon: None,
+        weight_after_baking: Some(100),
+        without_nutrition_values: false,
     })
 }
 
@@ -460,6 +478,8 @@ fn flan() -> ExampleRecipe {
             },
         ],
         icon: None,
+        weight_after_baking: Some(140),
+        without_nutrition_values: false,
     })
 }
 
@@ -468,7 +488,7 @@ fn cookie() -> ExampleRecipe {
     recipe(RecipeOf {
         count: 7,
         id: recipe_id::COOKIE,
-        name: "Cookie chocolat noisette",
+        name: "Cookie chocolat",
         category_id: category_id::BISCUITS,
         r#yield: of_pieces(24, "pièces"),
         components: vec![
@@ -494,6 +514,8 @@ fn cookie() -> ExampleRecipe {
             ),
         ],
         icon: None,
+        weight_after_baking: Some(55),
+        without_nutrition_values: false,
     })
 }
 
@@ -502,7 +524,7 @@ fn financier() -> ExampleRecipe {
     recipe(RecipeOf {
         count: 8,
         id: recipe_id::FINANCIER,
-        name: "Financier noisette",
+        name: "Financier",
         category_id: category_id::BISCUITS,
         r#yield: of_pieces(30, "pièces"),
         components: vec![
@@ -527,6 +549,8 @@ fn financier() -> ExampleRecipe {
             ),
         ],
         icon: None,
+        weight_after_baking: Some(55),
+        without_nutrition_values: false,
     })
 }
 
@@ -563,6 +587,8 @@ fn paris_brest() -> ExampleRecipe {
             ),
         ],
         icon: None,
+        weight_after_baking: None,
+        without_nutrition_values: false,
     })
 }
 
@@ -573,7 +599,7 @@ fn entremets() -> ExampleRecipe {
     recipe(RecipeOf {
         count: 10,
         id: recipe_id::ENTREMETS,
-        name: "Entremets framboise pistache",
+        name: "Entremets framboise",
         category_id: category_id::ENTREMETS,
         r#yield: of_pieces(2, "entremets"),
         components: vec![
@@ -602,6 +628,8 @@ fn entremets() -> ExampleRecipe {
             ),
         ],
         icon: None,
+        weight_after_baking: Some(1300),
+        without_nutrition_values: false,
     })
 }
 
@@ -647,6 +675,8 @@ fn the_vert_sencha() -> ExampleRecipe {
             },
         ],
         icon: Some("tasse-the"),
+        weight_after_baking: None,
+        without_nutrition_values: true,
     })
 }
 
@@ -677,6 +707,8 @@ fn cafe_creme() -> ExampleRecipe {
             ),
         ],
         icon: Some("coffee"),
+        weight_after_baking: None,
+        without_nutrition_values: true,
     })
 }
 
@@ -704,6 +736,8 @@ fn chocolat_chaud() -> ExampleRecipe {
             working("Faire mousser au fouet et servir aussitôt.", 1),
         ],
         icon: Some("chocolat-chaud"),
+        weight_after_baking: None,
+        without_nutrition_values: true,
     })
 }
 
@@ -734,6 +768,8 @@ fn matcha_latte() -> ExampleRecipe {
             ),
         ],
         icon: Some("matcha"),
+        weight_after_baking: None,
+        without_nutrition_values: true,
     })
 }
 
@@ -756,6 +792,8 @@ fn formule_brunch() -> ExampleRecipe {
             2,
         )],
         icon: Some("egg-fried"),
+        weight_after_baking: None,
+        without_nutrition_values: false,
     })
 }
 

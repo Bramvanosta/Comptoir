@@ -597,14 +597,14 @@ export const SUMMARY_INCOMPLETE: ShownForecastSummary = {
     missing: [
       {
         label: "Purée de framboise",
-        detail: "aucune offre, donc aucun prix, dans Entremets framboise pistache",
+        detail: "aucune offre, donc aucun prix, dans Entremets framboise",
         action: "Donner un prix",
         opens: "article",
         id: "20000000-0000-4000-8000-000000000010",
       },
       {
         label: "Four à sole",
-        detail: "appareil inconnu, étape 3, dans Entremets framboise pistache",
+        detail: "appareil inconnu, étape 3, dans Entremets framboise",
         action: "Voir la recette",
         opens: "recipe",
         id: "60000000-0000-4000-8000-000000000010",
@@ -783,14 +783,14 @@ export const SUMMARY_INCOMPLETE: ShownForecastSummary = {
     missing: [
       {
         label: "Purée de framboise",
-        detail: "aucune offre, donc aucun prix, dans Entremets framboise pistache",
+        detail: "aucune offre, donc aucun prix, dans Entremets framboise",
         action: "Donner un prix",
         opens: "article",
         id: "20000000-0000-4000-8000-000000000010",
       },
       {
         label: "Four à sole",
-        detail: "appareil inconnu, étape 3, dans Entremets framboise pistache",
+        detail: "appareil inconnu, étape 3, dans Entremets framboise",
         action: "Voir la recette",
         opens: "recipe",
         id: "60000000-0000-4000-8000-000000000010",
@@ -857,7 +857,7 @@ export const SUMMARY_INCOMPLETE: ShownForecastSummary = {
 /** The purée de framboise, the article "Donner un prix" opens. */
 export const PUREE_DE_FRAMBOISE = "20000000-0000-4000-8000-000000000010";
 
-/** The entremets framboise pistache, the recipe "Voir la recette incomplète" opens. */
+/** The entremets framboise, the recipe "Voir la recette incomplète" opens. */
 export const ENTREMETS = "60000000-0000-4000-8000-000000000010";
 
 /** What the sidebar counts of the forecast of the example data: 4 sales, 9 investments, 2 scenarios. */

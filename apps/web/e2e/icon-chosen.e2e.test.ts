@@ -52,7 +52,7 @@ test("CPT-25.24 AC1 and AC2: an icon chosen by hand from the badge of a recipe a
   await expect(badge(page, "Tartelette")).toBeVisible();
   await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).click();
   await drawsTheIcon(tileOf(page, RECIPE), "tartelette");
-  await tileOf(page, "Cookie chocolat noisette").click();
+  await tileOf(page, "Cookie chocolat").click();
   await page.getByRole("button", { name: /^Ajouter un article ou une recette/u }).click();
   await page.getByRole("combobox", { name: "Ajouter un article ou une recette" }).fill("Flan");
   const proposal = page

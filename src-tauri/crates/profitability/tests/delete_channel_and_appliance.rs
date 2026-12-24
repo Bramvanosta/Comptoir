@@ -329,7 +329,7 @@ fn ac2_evenement_is_deleted_and_commande_is_refused_as_channel_sells_naming_its_
     assert_eq!(
         named,
         [
-            "Entremets framboise pistache",
+            "Entremets framboise",
             "Flan vanille",
             "Limonade 33 cl",
             "Paris-brest individuel",
@@ -339,8 +339,7 @@ fn ac2_evenement_is_deleted_and_commande_is_refused_as_channel_sells_naming_its_
     assert!(matches!(products[2].product(), Product::Article(_)));
     assert_eq!(
         refusal.message,
-        "the channel \"Commande\" cannot be deleted: it sells the recipe \"Entremets framboise \
-         pistache\", the recipe \"Flan vanille\", the article \"Limonade 33 cl\" and 2 more"
+        "the channel \"Commande\" cannot be deleted: it sells the recipe \"Entremets framboise\", the recipe \"Flan vanille\", the article \"Limonade 33 cl\" and 2 more"
     );
     assert_eq!(given.channels(), channels);
     assert_eq!(given.recorded(), journal);

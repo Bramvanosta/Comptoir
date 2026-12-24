@@ -53,7 +53,7 @@ const PRICE_ADDED = change(1)
 const RECIPE_CREATED = change(2)
   .by(ASSISTANT)
   .at("14:10")
-  .saying("recipe", "created", { name: "Financier noisette" })
+  .saying("recipe", "created", { name: "Financier" })
   .withDetail(`Rendement${NARROW}: 24 financiers.`)
   .build();
 const COMPONENT_CHANGED = change(3)
@@ -191,11 +191,7 @@ test("CPT-09.3 AC1, CPT-25.22 AC3 and CPT-16.4: the changes of today and of yest
       "Laiterie exemple : 9,40 €, à partir du 2 déc. 2026.",
       "14:12",
     ],
-    [
-      "Assistant exemple a créé la recette Financier noisette",
-      "Rendement : 24 financiers.",
-      "14:10",
-    ],
+    ["Assistant exemple a créé la recette Financier", "Rendement : 24 financiers.", "14:10"],
     [
       "Ce poste a modifié Tartelette citron meringuée",
       "Crème citron : 550 g devient 600 g.",
@@ -312,7 +308,7 @@ test("CPT-16.16 AC4: a recipe written with its components and its steps shows as
   const recipeWritten = change(40)
     .by(ASSISTANT)
     .at("14:10")
-    .saying("recipe", "created", { name: "Financier noisette" })
+    .saying("recipe", "created", { name: "Financier" })
     .withDetail(`Rendement${NARROW}: 24 financiers. 4 composants, 2 étapes.`)
     .build();
   await openTheActivity(page, "by-write", {
@@ -328,7 +324,7 @@ test("CPT-16.16 AC4: a recipe written with its components and its steps shows as
       "14:12",
     ],
     [
-      "Assistant exemple a créé la recette Financier noisette",
+      "Assistant exemple a créé la recette Financier",
       "Rendement : 24 financiers. 4 composants, 2 étapes.",
       "14:10",
     ],
@@ -451,7 +447,7 @@ test("CPT-09.3 AC3: the next changes asked before another chip is chosen are dro
   // them.
   await expect(page.getByRole("status")).toHaveText("");
   await expect(lineSaying(page, "Import du 20 déc.")).toHaveCount(2);
-  await expect(lineSaying(page, "Financier noisette")).toHaveCount(0);
+  await expect(lineSaying(page, "Financier")).toHaveCount(0);
 });
 
 test("CPT-09.3 AC3: the next changes of an actor are read for that actor, and a failure says so and lets the person try again", async ({

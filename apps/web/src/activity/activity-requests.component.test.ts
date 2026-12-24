@@ -117,7 +117,7 @@ const BUTTER_PRICE = change(2)
 const RECIPE_CREATED = change(3)
   .by(ASSISTANT)
   .at("14:10")
-  .saying("recipe", "created", { name: "Financier noisette" })
+  .saying("recipe", "created", { name: "Financier" })
   .withDetail(`Rendement${NARROW}: 24 financiers. 8 composants, 5 étapes.`)
   .build();
 const COMPONENT_CHANGED = change(4)

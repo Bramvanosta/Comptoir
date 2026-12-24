@@ -324,8 +324,8 @@ fn cpt_08_2_ac1_and_ac4_in_the_example_data_misses_the_puree_de_framboise_withou
     let entremets = data
         .recipes
         .iter()
-        .find(|recipe| recipe.name == "Entremets framboise pistache")
-        .unwrap_or_else(|| panic!("The example data set has no Entremets framboise pistache."));
+        .find(|recipe| recipe.name == "Entremets framboise")
+        .unwrap_or_else(|| panic!("The example data set has no Entremets framboise."));
     let puree = data
         .articles
         .iter()

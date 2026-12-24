@@ -138,7 +138,7 @@ fn cpt_08_2_ac1_reads_the_cost_of_the_entremets_of_the_example_data_the_puree_de
  {
     // Since CPT-14.9 the tart is complete: the entremets has taken its role.
     let kept = the_example_set();
-    let entremets = "Entremets framboise pistache";
+    let entremets = "Entremets framboise";
     let entremets_id = RecipeId::from(id_of_example(entremets));
 
     let read = at_once(read_recipe_cost(kept.ports(), entremets_id));
@@ -246,10 +246,7 @@ fn cpt_08_2_ac4_reads_every_recipe_of_the_example_data_none_incomplete_but_the_e
         .filter(|cost| !cost.missing.is_empty())
         .map(|cost| cost.recipe_id.into())
         .collect();
-    assert_eq!(
-        incomplete,
-        vec![id_of_example("Entremets framboise pistache")]
-    );
+    assert_eq!(incomplete, vec![id_of_example("Entremets framboise")]);
 }
 
 #[test]

@@ -577,8 +577,8 @@ async fn cpt_16_20_ac3_an_appliance_steps_use_is_refused_naming_the_recipes_and_
     assert_eq!(
         recipes,
         [
-            json!("Cookie chocolat noisette"),
-            json!("Financier noisette"),
+            json!("Cookie chocolat"),
+            json!("Financier"),
             json!("Flan vanille"),
             json!("Paris-brest individuel"),
             json!("Tartelette citron meringu\u{E9}e"),
@@ -588,17 +588,16 @@ async fn cpt_16_20_ac3_an_appliance_steps_use_is_refused_naming_the_recipes_and_
         refused["message"],
         json!(
             "The appliance \"Four ventil\u{E9}\" cannot be deleted: it is used by the recipe \
-             \"Cookie chocolat noisette\", the recipe \"Financier noisette\", the recipe \"Flan \
+             \"Cookie chocolat\", the recipe \"Financier\", the recipe \"Flan \
              vanille\" and 2 more."
         )
     );
     assert_eq!(
         refused["data"]["recipesShown"],
         json!(
-            "\u{AB}\u{202F}Cookie chocolat noisette\u{202F}\u{BB}, \u{AB}\u{202F}Financier \
-             noisette\u{202F}\u{BB}, \u{AB}\u{202F}Flan vanille\u{202F}\u{BB}, \
-             \u{AB}\u{202F}Paris-brest individuel\u{202F}\u{BB} et \u{AB}\u{202F}Tartelette \
-             citron meringu\u{E9}e\u{202F}\u{BB}"
+            "\u{AB}\u{202F}Cookie chocolat\u{202F}\u{BB}, \u{AB}\u{202F}Financier\u{202F}\u{BB}, \
+             \u{AB}\u{202F}Flan vanille\u{202F}\u{BB}, \u{AB}\u{202F}Paris-brest \
+             individuel\u{202F}\u{BB} et \u{AB}\u{202F}Tartelette citron meringu\u{E9}e\u{202F}\u{BB}"
         )
     );
     // CPT-16.22: what the sheet of the refusal says of them.

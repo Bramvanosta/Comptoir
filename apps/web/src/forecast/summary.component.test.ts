@@ -65,7 +65,7 @@ test("CPT-27.10 AC1 AC5: on the example data without its forecast, Prévisionnel
 
   // "Voir la recette incomplète" opens the recipe the forecast misses the cost of, answered so
   // that the page it opens reads nothing left unanswered.
-  const entremets = aRecipe().withId(ENTREMETS).named("Entremets framboise pistache").build();
+  const entremets = aRecipe().withId(ENTREMETS).named("Entremets framboise").build();
   answerTheRecipePage(page, { recipe: entremets, cost: aRecipeCost().of(entremets).build() });
   await needs.getByRole("button", { name: "Voir la recette incomplète" }).click();
   await expect(page).toHaveURL(new RegExp(`/recettes/${ENTREMETS}$`, "u"));

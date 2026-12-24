@@ -18,7 +18,7 @@ export const ON_COMMANDE: ProductsSoldOnChannel = {
   products: [
     {
       saleId: "98000000-0000-4000-8000-000000000005",
-      name: "Entremets framboise pistache",
+      name: "Entremets framboise",
       icon: "entremets",
       subtitleShown: "Entremets, coût incomplet",
       packagingNamed: null,
@@ -251,7 +251,7 @@ export const TART_AT_6_60: ProductsSoldOnChannel = {
   products: [
     {
       saleId: "98000000-0000-4000-8000-000000000005",
-      name: "Entremets framboise pistache",
+      name: "Entremets framboise",
       icon: "entremets",
       subtitleShown: "Entremets, coût incomplet",
       packagingNamed: null,
@@ -441,7 +441,7 @@ export const TART_AT_10: ProductsSoldOnChannel = {
   products: [
     {
       saleId: "98000000-0000-4000-8000-000000000005",
-      name: "Entremets framboise pistache",
+      name: "Entremets framboise",
       icon: "entremets",
       subtitleShown: "Entremets, coût incomplet",
       packagingNamed: null,
@@ -642,7 +642,7 @@ export const TART_WITHOUT_PACKAGING: ProductsSoldOnChannel = {
   products: [
     {
       saleId: "98000000-0000-4000-8000-000000000005",
-      name: "Entremets framboise pistache",
+      name: "Entremets framboise",
       icon: "entremets",
       subtitleShown: "Entremets, coût incomplet",
       packagingNamed: null,
@@ -841,7 +841,7 @@ export const WITH_THE_LEMONADE: ProductsSoldOnChannel = {
   products: [
     {
       saleId: "98000000-0000-4000-8000-000000000005",
-      name: "Entremets framboise pistache",
+      name: "Entremets framboise",
       icon: "entremets",
       subtitleShown: "Entremets, coût incomplet",
       packagingNamed: null,
@@ -1071,7 +1071,7 @@ export const MARCHE_WITHOUT_FLAN: ProductsSoldOnChannel = {
     },
     {
       saleId: "98000000-0000-4000-8000-000000000010",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
       icon: "cookie",
       subtitleShown: "Biscuits",
       packagingNamed: "Sachet kraft",
@@ -1104,7 +1104,7 @@ export const MARCHE_WITHOUT_FLAN: ProductsSoldOnChannel = {
     },
     {
       saleId: "98000000-0000-4000-8000-000000000011",
-      name: "Financier noisette",
+      name: "Financier",
       icon: "financier",
       subtitleShown: "Biscuits",
       packagingNamed: null,
