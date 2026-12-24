@@ -8,6 +8,7 @@ import { REFERENCE } from "./reference.mjs";
 import { IDEAS, FAMILIES } from "./ideas.mjs";
 import { PROPOSALS } from "./proposals.mjs";
 import { IN_PROGRESS } from "./in-progress.mjs";
+import { SCREENS_IA_MORE } from "./screens-ia-missing.mjs";
 import { CATALOGUE } from "./pastry.mjs";
 import { PRINT_CSS, FILES as PRINT_FILES, paginated } from "./print.mjs";
 
@@ -275,7 +276,7 @@ grid("historique", ", C", (f) => `C-${f}.dc.html`, (i, t) => page(t, shot("c-" +
   notes["ia-title"] = { x: 0, y: 0, text: "L'IA dans Comptoir : une proposition, pas une décision", kind: "title1", page: pg, maxW: 2 * PAIR };
   notes["ia-principe"] = { x: 0, y: TITLE - 40, w: 2 * PAIR - 2 * GAP, page: pg, fill: "orange", size: "m", text: "Le principe : l'IA lit et propose, le cœur Rust rattache, calcule et n'écrit qu'après ta confirmation. Les appels partent du cœur, avec ta clé, et seulement après un geste. Commente un écran pour dire ce que tu gardes." };
   let y = TITLE + 200;
-  AI_SCREENS.forEach(([file, title, build, note, w, h], i) => {
+  [...AI_SCREENS, ...SCREENS_IA_MORE].forEach(([file, title, build, note, w, h], i) => {
     const x = (i % 2) * PAIR;
     add(`${file}.dc.html`, page(title, build(), "light", w, h), { x, y, w, h, title, page: pg, radius: 12 });
     notes[`ia-${file}`] = { x: x + W + GAP, y, w: NOTE, page: pg, fill: "gray", size: "s", text: note };

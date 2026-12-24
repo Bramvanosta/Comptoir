@@ -134,7 +134,7 @@ The facts about Anthropic's API were read on Anthropic's pages on 2026-12-23: Pr
 
 ## Missing mockups
 
-**Drawn on 2026-12-23 after Bram's answers, waiting for his validation.** Each state below is drawn in [`../../design/prune-a/build/screens-ia-missing.mjs`](../../design/prune-a/build/screens-ia-missing.mjs), shown with its note on the canvas page "En cours" through `in-progress.mjs`, and captured into `assets/28.N/` beside the ticket that uses it, which links it. Until Bram validates them, nothing new is drawn by the tickets without saying so: each ticket names its gap in `gaps.md` and builds the state with the components and the words of its neighbours.
+**Drawn on 2026-12-23 after Bram's answers, validated by him on 2026-12-24** ("Ok très bien"), with the fourteen calls made while drawing them ([`../../decisions.md`](../../decisions.md), "The missing mockups of IA"). Each state below is drawn in [`../../design/prune-a/build/screens-ia-missing.mjs`](../../design/prune-a/build/screens-ia-missing.mjs), shown with its note on the canvas page "IA" after the screens of 2026-12-04, and captured into `assets/28.N/` beside the ticket that uses it, which links it. The tickets build them as drawn.
 
 1. Where "Mettre en étapes" and "Réécrire les étapes" open (Q8), and the sheet "Mettre en étapes" before its reading, with the field where the text is typed or pasted (CPT-28.14). Drawn: `IA-recette-menu-plus`, `IA-etapes-texte`.
 2. The sheet "Nouvelle recette depuis un texte" before its reading, the text field empty (CPT-28.16). Drawn: `IA-recette-texte-champ`.
