@@ -33,6 +33,7 @@ export const RECIPES = {
     weigh: [["beurre", "gold", "Beurre doux", "20 g", "pour les moules"], ["citron", "green", "Citron vert", "1 pièce", "zestes"]],
     tools: [["cercle", "12 cercles de 8 cm"], ["plaque-four", "Plaque perforée"], ["poche", "Poche, douille Saint-Honoré"], ["spatule-coudee", "Spatule coudée"], ["chalumeau", "Chalumeau"], ["four", "Four ventilé"]],
     allergens: [["gluten", "pâte sucrée"], ["oeufs", "pâte sucrée, crème citron, meringue"], ["lait", "beurre, crème citron"], ["fruits-a-coque", "amande de la pâte sucrée"]],
+    kinds: { gluten: ["blé"], "fruits-a-coque": ["amandes"] },
     steps: [
       ["Abaisser la pâte sucrée à 2,5 mm entre deux feuilles et la laisser reposer 10 minutes au froid. Détailler douze disques de 10 cm, foncer les cercles de 8 cm, araser et piquer le fond.", [["hand", "Travail 15 min"]], 15, W],
       ["Cuire à blanc à 160 °C, four ventilé, sur plaque perforée, jusqu'à une couleur blonde uniforme. Décercler et laisser refroidir sur grille.", [["four", "Four ventilé 25 min"]], 25, O],
@@ -49,6 +50,7 @@ export const RECIPES = {
     weigh: [["framboise", "rose", "Framboises fraîches", "250 g", "décor"], ["pistache", "green", "Pistaches concassées", "30 g", "décor"]],
     tools: [["cercle", "2 cercles de 16 cm"], ["cercle", "2 cercles de 18 cm, rhodoïd"], ["plaque-four", "Plaque et tapis"], ["thermometer", "Thermomètre"], ["mixeur-plongeant", "Mixeur plongeant"], ["poche", "Poche"], ["spatule-coudee", "Spatule coudée"], ["thermometer-snowflake", "Surgélateur"], ["four", "Four ventilé"]],
     allergens: [["gluten", "sablé, biscuit"], ["oeufs", "sablé, biscuit, crémeux"], ["lait", "sablé, crémeux, mousse"], ["fruits-a-coque", "pistache, amande"]],
+    kinds: { gluten: ["blé"], "fruits-a-coque": ["amandes", "pistaches"] },
     steps: [
       ["Abaisser le sablé breton à 4 mm entre deux feuilles. Détailler deux disques de 16 cm et les poser sur tapis.", [["hand", "Travail 10 min"]], 10, W],
       ["Cuire les disques à 170 °C, four ventilé, jusqu'à une couleur dorée. Laisser refroidir sur grille.", [["four", "Four ventilé 14 min"]], 14, O],
@@ -73,10 +75,14 @@ export const RECIPES = {
     ],
   },
 };
-// More recipes for a sheet of labels: name, icon, hue, allergens.
-const LABELS = [["Flan vanille", "flan", "gold", ["gluten", "oeufs", "lait"]], ["Cookie chocolat noisette", "cookie", "amber", ["gluten", "oeufs", "lait", "fruits-a-coque", "soja"]],
-  ["Financier noisette", "financier", "amber", ["gluten", "oeufs", "lait", "fruits-a-coque"]], ["Sablé breton", "sable", "amber", ["gluten", "oeufs", "lait"]],
-  ["Madeleine au miel", "madeleine", "amber", ["gluten", "oeufs", "lait"]], ["Éclair café", "eclair", "copper", ["gluten", "oeufs", "lait"]]];
+// More recipes for a sheet of labels: name, icon, hue, allergens, the kinds of their gluten and nuts.
+const WHEAT = { gluten: ["blé"] }, HAZEL = { gluten: ["blé"], "fruits-a-coque": ["noisettes"] };
+const LABELS = [["Flan vanille", "flan", "gold", ["gluten", "oeufs", "lait"], WHEAT], ["Cookie chocolat noisette", "cookie", "amber", ["gluten", "oeufs", "lait", "fruits-a-coque", "soja"], HAZEL],
+  ["Financier noisette", "financier", "amber", ["gluten", "oeufs", "lait", "fruits-a-coque"], HAZEL], ["Sablé breton", "sable", "amber", ["gluten", "oeufs", "lait"], WHEAT],
+  ["Madeleine au miel", "madeleine", "amber", ["gluten", "oeufs", "lait"], WHEAT], ["Éclair café", "eclair", "copper", ["gluten", "oeufs", "lait"], WHEAT]];
+// An allergen as the poster and the window labels print it: gluten with its cereals, nuts with their kinds, as Annex II
+// names them ("Gluten (blé)", "Fruits à coque (amandes)"; docs/decisions.md, "The reading of the Code de la consommation and of Annex V").
+const named = (k, kinds = {}) => (kinds[k] ? `${A[k].name} (${kinds[k].join(", ")})` : A[k].name);
 const VENUE = "Pâtisserie exemple", UPDATED = "2 déc. 2026", PRINTED = "3 déc. 2026";
 
 export const PRINT_CSS = `
@@ -121,10 +127,8 @@ export const PRINT_CSS = `
 .pr-a-mark { width: 40px; height: 40px; border-radius: 11px; flex: none; display: flex; align-items: center; justify-content: center; border: 1.5px solid #cdbfc6; color: #a6949f; }
 .pr-a-cell.on .pr-a-mark { background: #3a1f3d; border-color: #3a1f3d; color: #fff; }
 .pr-a-cell .pr-a-name { font-weight: 700; }
-.pr-a-cell:not(.on) .pr-a-name { font-weight: 500; color: #7d6a78; }
 .pr-a-cell small { display: block; font-size: .8em; color: #5e4c5b; font-weight: 400; }
 .pr-a-state { margin-left: auto; font-weight: 800; font-size: .85em; letter-spacing: .04em; text-transform: uppercase; }
-.pr-a-cell:not(.on) .pr-a-state { font-weight: 500; color: #8c7a86; }
 /* fiche */
 .pr-s-head { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid #3a1f3d; flex: none; }
 .pr-s-head .pr-title { flex: 1; min-width: 0; }
@@ -176,8 +180,6 @@ export const PRINT_CSS = `
 .pr-poster .pr-big .pr-a-mark { width: 104px; height: 104px; border-radius: 26px; background: #3a1f3d; border-color: #3a1f3d; color: #fff; }
 .pr-poster .pr-big b { font-family: "Bricolage Grotesque", -apple-system, sans-serif; font-size: 30pt; font-weight: 800; display: block; line-height: 1.1; }
 .pr-poster .pr-big small { font-size: 12pt; color: #5e4c5b; display: block; margin-top: 4px; }
-.pr-poster .pr-none { margin-top: auto; padding-bottom: 8mm; }
-.pr-poster .pr-none .pr-alg .pr-pill { border-color: #cdbfc6; border-width: 1px; color: #7d6a78; font-weight: 500; }
 .pr-labels { padding: 13mm 4.65mm; }
 .pr-labels-grid { display: grid; grid-template-columns: repeat(2, 99.1mm); grid-template-rows: repeat(4, 67.7mm); column-gap: 2.5mm; }
 .pr-label { border: 1px dashed #cdbfc6; border-radius: 3mm; padding: 4.5mm 5mm; display: flex; flex-direction: column; gap: 2.4mm; overflow: hidden; font-size: 9pt; line-height: 1.3; }
@@ -261,8 +263,9 @@ function timeline(r) {
   return runs.map((x) => `<div class="pr-seg-${x.kind}" style="flex:${Math.sqrt(x.min).toFixed(2)}">${x.from === x.to ? x.from + 1 : `${x.from + 1} à ${x.to + 1}`}</div>`).join("");
 }
 
-const allergenGrid = (r) => `<div class="pr-agrid">${ALLERGENS.map(([k, ic, name]) => { const hit = r.allergens.find(([a]) => a === k);
-  return `<div class="pr-a-cell${hit ? " on" : ""}"><span class="pr-a-mark">${icon(ic, 22)}</span><span><span class="pr-a-name">${esc(name)}</span>${hit ? `<small>${esc(hit[1])}</small>` : ""}</span><span class="pr-a-state">${hit ? "Contient" : "Non"}</span></div>`; }).join("")}</div>`;
+// what the recipe contains, each with what brings it; no paper says what a recipe does not contain (decided on 2026-12-24)
+const allergenGrid = (r) => `<div class="pr-agrid">${ALLERGENS.filter(([k]) => r.allergens.some(([a]) => a === k)).map(([k, ic, name]) => { const hit = r.allergens.find(([a]) => a === k);
+  return `<div class="pr-a-cell on"><span class="pr-a-mark">${icon(ic, 22)}</span><span><span class="pr-a-name">${esc(name)}</span><small>${esc(hit[1])}</small></span><span class="pr-a-state">Contient</span></div>`; }).join("")}</div>`;
 
 // The dossier: a cover, then one page per group: the mise en place, the method (on as many pages as it
 // needs), the allergens.
@@ -297,32 +300,31 @@ export function dossier(key, b = false) {
 </section>`;
   const algs = `<section class="${pg}" data-doc="${doc}">
   <div class="pr-kicker">${esc(r.name)}, allergènes</div>
-  <section style="margin-top:6mm">${head("Allergènes", "les 14 de la réglementation")}${allergenGrid(r)}</section>
+  <section style="margin-top:6mm">${head("Allergènes", `${r.allergens.length} sur 14`)}${allergenGrid(r)}</section>
   <p class="pr-muted" style="margin-top:8mm;font-size:10pt">Tirés des ingrédients de la recette et de ses bases. À relire à chaque changement de fournisseur.</p>
   ${foot(r, "dossier")}
 </section>`;
   return `<template id="${doc}-cont">${methodPage("Déroulé, suite", "")}</template>\n${cover}\n${prep}\n${methodPage("Déroulé", r.steps.map(step).join(""))}\n${algs}`;
 }
 
-// The allergens alone, as a poster to put up by the counter.
+// The allergens alone, as a poster to put up by the counter: what the recipe contains, never what it does not.
 export function poster(key, b = false) {
-  const r = RECIPES[key], none = ALLERGENS.filter(([k]) => !r.allergens.some(([a]) => a === k));
+  const r = RECIPES[key];
   return `<section class="${cls(b, " pr-a pr-poster")}" data-doc="affiche-${key}${b ? "-nb" : ""}">
   <div class="pr-cover-top"><span class="pr-kicker">${esc(VENUE)}</span><span class="pr-kicker">Allergènes</span></div>
   <div style="margin-top:14mm;display:flex;align-items:center;gap:16px">${badge(r.hue, r.icon, 72)}<div><div class="pr-kicker">${esc(r.category)}</div><h1 class="pr-display">${esc(r.name)}</h1></div></div>
   <div class="pr-kicker" style="margin-top:14mm">Contient</div>
-  <div class="pr-big${r.allergens.length === 1 ? " pr-one" : ""}">${r.allergens.map(([k, src]) => `<div><span class="pr-a-mark">${icon(A[k].icon, 60)}</span><span><b>${esc(A[k].name)}</b><small>${esc(src)}</small></span></div>`).join("")}</div>
-  <div class="pr-none"><div class="pr-kicker" style="margin-bottom:8px">Ne contient pas</div><div class="pr-alg">${none.map(([, ic, n]) => `<span class="pr-pill">${icon(ic, 13)}${esc(n)}</span>`).join("")}</div></div>
+  <div class="pr-big${r.allergens.length === 1 ? " pr-one" : ""}">${r.allergens.map(([k, src]) => `<div><span class="pr-a-mark">${icon(A[k].icon, 60)}</span><span><b>${esc(named(k, r.kinds))}</b><small>${esc(src)}</small></span></div>`).join("")}</div>
   <div class="pr-foot"><span>${esc(VENUE)}, allergènes de ${esc(r.name)}, à jour du ${esc(UPDATED)}</span><span>Imprimée le ${esc(PRINTED)}</span></div>
 </section>`;
 }
 
 // The allergens as labels: eight to an A4 sheet of 99.1 by 67.7 mm labels, with lines to date by hand.
 export function labels(b = false) {
-  const all = [...Object.values(RECIPES).map((r) => [r.name, r.icon, r.hue, r.allergens.map(([k]) => k)]), ...LABELS];
-  return `<section class="${cls(b, " pr-labels")}" data-doc="etiquettes${b ? "-nb" : ""}"><div class="pr-labels-grid">${all.slice(0, 8).map(([name, ic, hue, ks]) => `<div class="pr-label">
+  const all = [...Object.values(RECIPES).map((r) => [r.name, r.icon, r.hue, r.allergens.map(([k]) => k), r.kinds]), ...LABELS];
+  return `<section class="${cls(b, " pr-labels")}" data-doc="etiquettes${b ? "-nb" : ""}"><div class="pr-labels-grid">${all.slice(0, 8).map(([name, ic, hue, ks, kinds]) => `<div class="pr-label">
   <header>${badge(hue, ic, 34)}<h3 class="pr-display">${esc(name)}</h3></header>
-  <div class="pr-kicker" style="font-size:7pt">Contient</div><div class="pr-alg">${ks.map((k) => `<span class="pr-pill">${icon(A[k].icon, 16)}${esc(A[k].name)}</span>`).join("")}</div>
+  <div class="pr-kicker" style="font-size:7pt">Contient</div><div class="pr-alg">${ks.map((k) => `<span class="pr-pill">${icon(A[k].icon, 16)}${esc(named(k, kinds))}</span>`).join("")}</div>
   <div class="pr-dates"><span>Fait le</span><span>À consommer avant le</span></div>
 </div>`).join("")}</div></section>`;
 }

@@ -251,11 +251,11 @@ const valueFields = (v, hint) => T("div", { style: { display: "flex", flexDirect
     T("span", { style: { fontSize: 13, ...(l.startsWith("dont") ? { paddingLeft: 12, color: "var(--muted)" } : {}) } }, l), tf(x, { numeric: true, align: "end", ...(x ? {} : { placeholder: l === "Énergie" ? "kcal" : "g" }) }))),
   hint ? T("span", { className: "pa-hint" }, hint) : null);
 const MARKS = "Mets entre astérisques les mots à mettre en gras, les allergènes. Un article fait de plusieurs ingrédients recopie la liste que son fournisseur imprime.";
-const editSheet = ({ hue, icon, title, name, nameHint, prev, on, traces, values, valuesHint, source, sourceHint, algHint }) => X("Sheet", { x: 290, width: 940, hue, icon, title, text: "Le nom sur l'étiquette, les allergènes et les valeurs pour 100 g." },
+const editSheet = ({ hue, icon, title, name, nameHint, prev, on, kinds, traces, values, valuesHint, source, sourceHint, algHint }) => X("Sheet", { x: 290, width: 940, hue, icon, title, text: "Le nom sur l'étiquette, les allergènes et les valeurs pour 100 g." },
   X("SheetPart", {}, T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, field("Nom sur l'étiquette", name, nameHint), prev)),
   X("SheetPart", { divided: true }, T("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) 280px", gap: 32, alignItems: "start" } },
     T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
-      field("Allergènes", chips2(on), algHint),
+      field("Allergènes", kinds ? T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, chips2(on), ...kinds) : chips2(on), algHint),
       field("Traces possibles", wrapRow(...traces.map((k) => X("Chip", { hue: "amber", icon: A[k].icon, selected: true }, AN(k))), B("Ajouter", { size: "small", icon: "plus" }))),
       field("D'après", X("PopUpButton", { value: source }), sourceHint)),
     valueFields(values, valuesHint))),
@@ -295,18 +295,18 @@ const ARTS = [
   ["Thé matcha", "green", "matcha", "Ingrédient", "Grossiste exemple", "boîte de 100 g", "130,00 €", "kg", "3 nov.", [], [], "320"],
   ["Thé vert en vrac", "green", "the", "Revendu tel quel", "Grossiste exemple", "sachet de 1 kg", "38,00 €", "kg", "8 sept.", [], [], "290"],
 ];
-const algCell = (a) => a[9] === undefined ? "" : a[9] === null ? { rate: "Pas saisis", tone: "warn" }
-  : a[9].length ? { text: [a[9].map((k, i) => (i ? AN(k).toLowerCase() : AN(k))).join(", "), ...(a[10].length ? ["traces de " + a[10].map((k) => AN(k).toLowerCase()).join(", ")] : [])].join(", "), numeric: false }
+const algCell = (a, nm = AN) => a[9] === undefined ? "" : a[9] === null ? { rate: "Pas saisis", tone: "warn" }
+  : a[9].length ? { text: [a[9].map((k, i) => (i ? nm(k).toLowerCase() : nm(k))).join(", "), ...(a[10].length ? ["traces de " + a[10].map((k) => AN(k).toLowerCase()).join(", ")] : [])].join(", "), numeric: false }
   : a[10].length ? { text: "Traces de " + a[10].map((k) => AN(k).toLowerCase()).join(", "), numeric: false } : { text: "aucun", tone: "muted", numeric: false };
-const artTable2 = (sel, narrow) => X("Table", { columns: ["Article", { label: "Offre retenue", ...(narrow ? { width: "146px" } : {}) }, { label: "Prix", align: "end", ...(narrow ? { width: "100px" } : {}) }, { label: "Allergènes", ...(narrow ? { width: "118px" } : {}) }, { label: "Pour 100 g", align: "end", ...(narrow ? { width: "84px" } : {}) }], rows: ARTS.map((a) => ({
+const artTable2 = (sel, narrow, nm) => X("Table", { columns: ["Article", { label: "Offre retenue", ...(narrow ? { width: "146px" } : {}) }, { label: "Prix", align: "end", ...(narrow ? { width: "100px" } : {}) }, { label: "Allergènes", ...(narrow ? { width: "118px" } : {}) }, { label: "Pour 100 g", align: "end", ...(narrow ? { width: "84px" } : {}) }], rows: ARTS.map((a) => ({
   ...(a[0] === sel ? { selected: true } : {}), ...(a[9] === null ? { flagged: true } : {}),
   cells: [{ name: { hue: a[1], icon: a[2], title: a[0], subtitle: a[3] } }, a[4] ? { offer: a[4], detail: a[5] } : { rate: "Aucune offre", tone: "warn" },
-    a[6] ? { price: a[6], unit: a[7] } : "", algCell(a), a[11] ? { text: a[11] + " kcal", numeric: true } : ""] })) });
+    a[6] ? { price: a[6], unit: a[7] } : "", algCell(a, nm), a[11] ? { text: a[11] + " kcal", numeric: true } : ""] })) });
 const artBar = X("Toolbar", { title: "Articles", subtitle: "17 articles, 1 sans prix, 1 à compléter" }, X("PopUpButton", { value: "Tous les types" }), X("SearchField", { placeholder: "Chercher un article", shortcut: "⌘F", width: 180 }), B("Nouvel article", { variant: "primary", icon: "plus" }));
 const sideArt = X("Sidebar", { venue: VENUE, current: "ach", currentItem: "art", nav: NAV(true).map((g) => (g.id === "ach" ? { ...g, items: g.items.map((it) => (it.id === "art" ? { ...it, count: 17 } : it)) } : g)), status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
 // beside the inspector the five columns close up: tighter cells, the names wrap, the prices never do
 const NARROW_CSS = ".al-narrow .pa-table{table-layout:fixed}.al-narrow .pa-table th,.al-narrow .pa-table td{padding-left:8px;padding-right:8px}.al-narrow .pa-table th:first-child,.al-narrow .pa-table td:first-child{padding-left:14px}.al-narrow .pa-table td:nth-child(3){white-space:nowrap}.al-narrow .pa-row-text>b,.al-narrow .pa-row-text>small{white-space:normal}";
-const artScreen = (sel, inspector, over) => screen({ side: sideArt, toolbar: artBar, content: T("div", { className: "al-narrow" }, T("style", {}, NARROW_CSS), artTable2(sel, true)), inspector, over });
+const artScreen = (sel, inspector, over, nm) => screen({ side: sideArt, toolbar: artBar, content: T("div", { className: "al-narrow" }, T("style", {}, NARROW_CSS), artTable2(sel, true, nm)), inspector, over });
 const per100 = (v) => X("Lines", {}, [["Énergie", "", v[0]], ["Matières grasses", "dont saturées " + v[2], v[1]], ["Glucides", "dont sucres " + v[4], v[3]], ["Protéines", "", v[5]], ["Sel", "", v[6]]].map(([l, d, x]) => X("Line", { label: l, ...(d ? { detail: d } : {}), value: x })));
 const inspLime = [X("InspectorHeader", { hue: "green", icon: "citron", title: "Citron vert", tags: ["Ingrédient", "En grammes", "1 recette"] }),
   isec("Allergènes", "", X("Rate", { tone: "warn" }, "Pas saisis"), T("p", { className: "pa-isec-text", style: { marginTop: 8 } }, "Pas encore dit, ce qui n'est pas « aucun ». La tartelette citron meringuée reste incomplète tant qu'il ne l'est pas.")),
@@ -384,18 +384,19 @@ const ckPoster = printSheet2(R.cookie, FORMATS2, 0, posterOf(R.cookie), "A4, une
   field("Couleur", X("Segmented", { items: ["Couleur", "Noir et blanc"], selected: 1, label: "Couleur" }))]);
 
 // ---------- M6, M8. The sheets of labels: adding a recipe, more than a sheet, a label that does not fit ----------
-const SH2 = { tar: R.tar, cookie: R.cookie, flan: { name: "Flan vanille", hue: "gold", icon: "flan", has: [["gluten"], ["oeufs"]], traces: [] }, long: { name: "Recette longue exemple", hue: "rose", icon: "entremets", has: [], traces: [] } };
+const SH2 = { tar: R.tar, cookie: R.cookie, flan: { name: "Flan vanille", hue: "gold", icon: "flan", has: [["gluten"], ["oeufs"]], traces: [] }, long: { name: "Recette longue exemple", hue: "rose", icon: "entremets", has: [], traces: [] },
+  mid: { name: "Recette mi-longue exemple", hue: "rose", icon: "entremets", has: [], traces: [] } };
 const fill2 = (picks) => picks.flatMap(([k, n]) => Array.from({ length: n }, () => k));
-const winMini = (k) => T("div", { style: { border: "1px dashed #d8cfd5", borderRadius: 3, padding: 6, display: "flex", flexDirection: "column", gap: 3, overflow: "hidden" } }, T("b", { style: { fontSize: 6.5, lineHeight: "8px" } }, SH2[k].name),
-  ...SH2[k].has.map(([a]) => T("span", { style: { display: "flex", alignItems: "center", gap: 3, fontSize: 5.5, fontWeight: 700 } }, X("Icon", { name: A[a].icon, size: 7 }), AN(a))));
-const winSheet2 = (picks) => paperBox({ width: LABEL_W, height: 334, padding: "2px 0 0", display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(4, 1fr)", gap: 0 },
-  [...fill2(picks).map(winMini), ...Array.from({ length: 8 - fill2(picks).length }, () => T("div", { style: { border: "1px dashed #ece6ea", borderRadius: 3 } }))]);
+const winMini = (k, nm = AN) => T("div", { style: { border: "1px dashed #d8cfd5", borderRadius: 3, padding: 6, display: "flex", flexDirection: "column", gap: 3, overflow: "hidden" } }, T("b", { style: { fontSize: 6.5, lineHeight: "8px" } }, SH2[k].name),
+  ...SH2[k].has.map(([a]) => T("span", { style: { display: "flex", alignItems: "center", gap: 3, fontSize: 5.5, fontWeight: 700 } }, X("Icon", { name: A[a].icon, size: 7 }), nm(a))));
+const winSheet2 = (picks, nm) => paperBox({ width: LABEL_W, height: 334, padding: "2px 0 0", display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(4, 1fr)", gap: 0 },
+  [...fill2(picks).map((k) => winMini(k, nm)), ...Array.from({ length: 8 - fill2(picks).length }, () => T("div", { style: { border: "1px dashed #ece6ea", borderRadius: 3 } }))]);
 const prodMini = (k) => T("div", { style: { border: "1px dashed #d8cfd5", borderRadius: 2, padding: "4px 5px", display: "flex", flexDirection: "column", gap: 3, overflow: "hidden" } },
   T("b", { style: { fontSize: 5.5, lineHeight: "7px", whiteSpace: "nowrap", overflow: "hidden" } }, SH2[k].name), bar("100%"), bar("90%"), bar("70%"), bar("80%"));
 const prodSheet2 = (picks) => paperBox({ width: LABEL_W, height: 334, padding: "1px 0 0", display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gridTemplateRows: "repeat(7, 1fr)", gap: 0 }, fill2(picks).slice(0, 21).map(prodMini));
 const picks2 = (picks, count, rows) => T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
   T("div", { style: { display: "flex", justifyContent: "space-between" } }, plabel("Sur la feuille"), muted(count)),
-  X("List", {}, picks.map(([k, n, flag]) => X("ListRow", { hue: SH2[k].hue, icon: SH2[k].icon, badgeSize: 28, title: SH2[k].name, ...(flag ? { subtitle: flag, subtitleTone: "warn", flagged: true } : {}) }, X("Stepper", { value: String(n) })))),
+  X("List", {}, picks.map(([k, n, flag, plain]) => X("ListRow", { hue: SH2[k].hue, icon: SH2[k].icon, badgeSize: 28, title: SH2[k].name, ...(flag ? { subtitle: flag, ...(plain ? {} : { subtitleTone: "warn", flagged: true }) } : {}) }, X("Stepper", { value: String(n) })))),
   T("div", {}, B("Ajouter une recette", { icon: "plus", size: "small" })), ...(rows || []));
 // the popover of "Ajouter une recette": every recipe of the station, those on the sheet left out (choice 32)
 const ADD = [["gold", "flan", "Flan vanille", "Tartes et flans"], ["amber", "cookie", "Cookie chocolat", "Biscuits"], ["amber", "financier", "Financier", "Biscuits"], ["copper", "paris-brest", "Paris-brest individuel", "Choux"],
@@ -418,11 +419,11 @@ const prodLong = printSheet2(R.tar, FORMATS2, 2, prodSheet2([["tar", 12], ["cook
 // 1,22 mm with the system font (0,508 of its size, measured), the least of article 13(2) of Regulation (EU) 1169/2011.
 const PAPER_FONT = "-apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif";
 const mmKick = (t) => T("div", { style: { fontSize: "6.8pt", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: "#5e4c5b" } }, t);
-const mmPill = (k, out) => T("span", { style: { display: "inline-flex", alignItems: "center", gap: "1.6mm", height: "8.4mm", padding: "0 3mm 0 2.2mm", borderRadius: "4.2mm", border: out ? "0.35mm dashed #5e4c5b" : "0.5mm solid " + INK, fontSize: "11.5pt", fontWeight: out ? 500 : 700, boxSizing: "border-box" } },
-  X("Icon", { name: A[k].icon, size: 20 }), AN(k));
-const winLabel = (r, zoom = 1) => T("div", { style: { zoom, width: "105mm", height: "74mm", boxSizing: "border-box", padding: "6mm 6mm 5mm", background: "#fff", color: INK, fontFamily: PAPER_FONT, display: "flex", flexDirection: "column", gap: "2.6mm", boxShadow: "0 0 0 1px #cdbfc6", borderRadius: "2mm", overflow: "hidden" } },
+const mmPill = (k, out, name = AN(k)) => T("span", { style: { display: "inline-flex", alignItems: "center", gap: "1.6mm", height: "8.4mm", padding: "0 3mm 0 2.2mm", borderRadius: "4.2mm", border: out ? "0.35mm dashed #5e4c5b" : "0.5mm solid " + INK, fontSize: "11.5pt", fontWeight: out ? 500 : 700, boxSizing: "border-box" } },
+  X("Icon", { name: A[k].icon, size: 20 }), name);
+const winLabel = (r, zoom = 1, nm = AN) => T("div", { style: { zoom, width: "105mm", height: "74mm", boxSizing: "border-box", padding: "6mm 6mm 5mm", background: "#fff", color: INK, fontFamily: PAPER_FONT, display: "flex", flexDirection: "column", gap: "2.6mm", boxShadow: "0 0 0 1px #cdbfc6", borderRadius: "2mm", overflow: "hidden" } },
   T("div", { style: { display: "flex", alignItems: "center", gap: "2.6mm" } }, X("Badge", { hue: r.hue, icon: r.icon, size: 38 }), T("b", { className: "pa-display", style: { fontSize: "17pt", lineHeight: 1.05 } }, r.name)),
-  mmKick("Contient"), T("div", { style: { display: "flex", flexWrap: "wrap", gap: "2mm" } }, ks(r).map((k) => mmPill(k))),
+  mmKick("Contient"), T("div", { style: { display: "flex", flexWrap: "wrap", gap: "2mm" } }, ks(r).map((k) => mmPill(k, false, nm(k)))),
   r.traces.length ? mmKick("Peut contenir") : null, r.traces.length ? T("div", { style: { display: "flex", flexWrap: "wrap", gap: "2mm" } }, r.traces.map(([k]) => mmPill(k, true))) : null);
 const prodLabel = (r, zoom = 1) => T("div", { style: { zoom, width: "70mm", height: "42.3mm", boxSizing: "border-box", padding: "2.2mm 2.5mm", background: "#fff", color: INK, fontFamily: PAPER_FONT, fontSize: "6.8pt", lineHeight: 1.16, display: "flex", flexDirection: "column", gap: "0.9mm", boxShadow: "0 0 0 1px #cdbfc6", borderRadius: "1.5mm", overflow: "hidden" } },
   T("b", { style: { fontSize: "8.6pt", lineHeight: 1.1 } }, r.name),
@@ -533,5 +534,89 @@ const AL_MORE = [
   ["AL-M13-rendement", "M13. Une recette marquée sans valeurs nutritionnelles", () => theEdit(), "M13, pour CPT-26.23. Le thé vert sencha, marqué dans les données d'exemple : la case cochée dans le formulaire du rendement. Le poids après cuisson reste vide, il ne sert à rien sans valeurs."],
   ["AL-M13-onglet", "M13. L'onglet Étiquette d'une recette sans valeurs", () => theTab(), "M13, pour CPT-26.9. Ses allergènes seuls : le lait, « sur demande », par le lait entier (choix 9). À la place des valeurs, une phrase et « Modifier », qui ouvre le rendement. L'étiquette produit n'a pas de déclaration ; elle dit le lait servi sur demande, hors de la liste des ingrédients."],
 ];
+
+// ======================= The reading of R412 and Annex V: the kinds of gluten and nuts, the paper without "Ne contient pas", the short declaration =======================
+// Drawn on 2026-12-24 on Bram's decisions of that day (docs/decisions.md, "The reading of the Code de la consommation and of
+// Annex V"): an article holding gluten says its cereals and one holding nuts its nuts, from the lists of Annex II points 1 and
+// 8; the poster and the window labels print "Gluten (blé)"; no paper says what a recipe does not contain; a product label
+// that does not fit tries the short declaration of article 30(5)(b) before it stays at 0. Shown on the canvas page "En cours"
+// (in-progress.mjs) until Bram validates them; each row names the screen it replaces.
+const CEREALS = ["Blé", "Seigle", "Orge", "Avoine", "Épeautre", "Kamut"];
+// the kinds of the example data: the farine T55 brings blé, so does every recipe that holds it
+const KINDS = { gluten: ["blé"] };
+const KN = (k) => (KINDS[k] ? `${AN(k)} (${KINDS[k].join(", ")})` : AN(k));
+const kindRow = (lab, items, on) => T("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", padding: "8px 10px", borderRadius: 8, background: "var(--surface-sunken)" } },
+  T("span", { className: "pa-label", style: { marginRight: 4 } }, lab), ...items.map((t) => X("Chip", { selected: on.includes(t) }, t)));
+const FARINE = ["349 kcal", "1,2 g", "0,2 g", "72 g", "1,5 g", "10 g", "0 g"];
+const editFarine = editSheet({ hue: "slate", icon: "farine", title: "Farine T55", name: area("farine de *blé*", { focused: true }), nameHint: MARKS, prev: preview("farine de **blé**"),
+  on: ["gluten"], kinds: [kindRow("Céréales du gluten", CEREALS, ["Blé"])], traces: [], values: FARINE,
+  algHint: "Avec le gluten, au moins une céréale, comme l'annexe II les nomme. L'affiche et les étiquettes vitrine impriment « Gluten (blé) » ; les fruits à coque disent les leurs de la même façon.",
+  source: "Étiquette du fournisseur", sourceHint: "Minoterie exemple, sac de 25 kg, l'offre retenue le jour de l'enregistrement" });
+const inspFarine = [X("InspectorHeader", { hue: "slate", icon: "farine", title: "Farine T55", tags: ["Ingrédient", "En grammes", "6 recettes"] }),
+  isec("Allergènes", "1 sur 14", wrapRow(X("Tag", { icon: A.gluten.icon }, KN("gluten")))),
+  isec("Valeurs pour 100 g", "", per100(FARINE)),
+  isec("D'après", "", X("Lines", {}, X("Line", { label: "Étiquette du fournisseur", detail: "Minoterie exemple, sac de 25 kg", value: DAY })), X("Actions", {}, B("Modifier")))];
+
+// the poster without "Ne contient pas", its allergens named with their kinds, "Peut contenir" only when the recipe has traces
+const bigMark = (k, out) => T("span", { style: { width: 24, height: 24, borderRadius: 6, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", flex: "none", ...(out ? { border: "1.5px dashed " + INK, color: INK } : { background: INK, color: "#fff" }) } }, X("Icon", { name: A[k].icon, size: 14 }));
+const posterKinds = (r, category) => paperBox({ width: 236, height: 334, padding: "12px 12px 8px", display: "flex", flexDirection: "column", fontSize: 8, overflow: "hidden" },
+  T("div", { style: { display: "flex", justifyContent: "space-between" } }, kick(VENUE), kick("Allergènes")),
+  T("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 10 } }, X("Badge", { hue: r.hue, icon: r.icon, size: 28 }),
+    T("div", {}, kick(category), T("b", { className: "pa-display", style: { fontSize: 15, lineHeight: "17px" } }, r.name))),
+  kick("Contient", { marginTop: 12 }),
+  T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 6 } }, r.has.map(([k, from]) => T("div", { style: { display: "flex", alignItems: "center", gap: 6 } }, bigMark(k),
+    T("span", { style: { display: "flex", flexDirection: "column", minWidth: 0 } }, T("b", { style: { fontSize: 8.5, whiteSpace: "nowrap" } }, KN(k)), T("span", { style: { fontSize: 6, color: "#6b5868", lineHeight: "8px" } }, from.split(", par")[0]))))),
+  r.traces.length ? kick("Peut contenir", { marginTop: 12 }) : null,
+  r.traces.length ? T("div", { style: { display: "flex", gap: 6, marginTop: 6 } }, r.traces.map(([k, from]) => T("div", { style: { display: "flex", alignItems: "center", gap: 6 } }, bigMark(k, true),
+    T("span", { style: { display: "flex", flexDirection: "column" } }, T("b", { style: { fontSize: 8.5 } }, AN(k)), T("span", { style: { fontSize: 6, color: "#6b5868" } }, "traces possibles, " + from.split(", par")[0].toLowerCase()))))) : null,
+  T("div", { style: { borderTop: "1px solid #e4dce1", marginTop: "auto", paddingTop: 5, fontSize: 5.5, color: "#6b5868" } }, `${VENUE}, allergènes de ${r.name}, à jour du ${DAY}. Imprimée le ${DAY}`));
+const colour = () => field("Couleur", X("Segmented", { items: ["Couleur", "Noir et blanc"], selected: 1, label: "Couleur" }));
+const tarPoster = printSheet2(R.tar, FORMATS2, 0, posterKinds(R.tar, "Tartes et flans"), "A4, une recette par page", [printer(), narrow("Copies", "1"), colour(),
+  X("Callout", { tone: "info", compact: true }, T("p", {}, "Tartelette : citron vert, allergènes pas saisis. L'affiche imprime les trois allergènes connus."))]);
+const ckPosterKinds = printSheet2(R.cookie, FORMATS2, 0, posterKinds(R.cookie, "Biscuits"), "A4, une recette par page", [printer(), narrow("Copies", "1"), colour()]);
+
+// the window label with its kinds, and the sheet of window labels started on the tartelette
+const winSizeKinds = () => desk("Étiquette vitrine, 105 × 74 mm", "Deux par quatre sur une feuille A4, sans marge sur les côtés, 0,5 mm en haut. Le nom, « Contient » avec chaque allergène par son icône et son nom, la céréale du gluten entre parenthèses, les traces ; pas de lignes de date.",
+  T("div", { style: { display: "flex", gap: 36, alignItems: "flex-start" } },
+    cap("Agrandie 2 fois", winLabel(R.cookie, 2, KN)),
+    T("div", { style: { display: "flex", flexDirection: "column", gap: 18 } }, cap("À sa taille, à l'impression", winLabel(R.cookie, 1, KN)), cap("À sa taille, la tartelette", winLabel(R.tar, 1, KN)))));
+const winAddKinds = printSheet2(R.tar, FORMATS2, 1, winSheet2([["tar", 1]], KN), "A4, 8 étiquettes de 105 × 74 mm", [picks2([["tar", 1]], "1 sur 8"), printer(), narrow("Feuilles", "1")]);
+
+// the product label that tries the short declaration of article 30(5)(b): energy, fat, saturates, sugars, salt
+const MID = { ...SH2.mid,
+  list: "biscuit joconde (poudre d'**amande**, sucre glace, **œufs**, farine de **blé**, **beurre**), mousse au chocolat (chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : lécithine de **soja**, **lait** entier en poudre), crème (**lait**), **œufs**, sucre), insert framboise (framboise, sucre, pectine), praliné (**noisettes**, sucre), glaçage (sucre, crème (**lait**), sirop de glucose, cacao maigre en poudre, gélatine)",
+  decl: "énergie 1 684 kJ / 403 kcal ; matières grasses 24 g, dont acides gras saturés 13 g ; sucres 31 g ; sel 0,11 g" };
+const prodShort = printSheet2(R.tar, FORMATS2, 2, prodSheet2([["tar", 12], ["mid", 9]]), "A4, 21 étiquettes de 70 × 42,3 mm",
+  [picks2([["tar", 12], ["mid", 9, "avec la déclaration courte", true], ["long", 0, "ne tient pas sur l'étiquette"]], "21 sur 21"), field("Fait le", T("div", { style: { width: 160 } }, tf(DAY, { numeric: true }))), printer(),
+    X("Callout", { tone: "info", compact: true }, T("p", {}, "Recette mi-longue exemple : avec toute sa déclaration, elle ne tient pas. Elle s'imprime avec la déclaration courte : énergie, matières grasses, acides gras saturés, sucres et sel."),
+      T("p", {}, "Recette longue exemple : même avec la déclaration courte, son étiquette ne tient pas sans réduire le texte sous 1,2 mm de hauteur de x. Elle n'est pas imprimée."))]);
+const prodSizeShort = () => desk("Étiquette produit, 70 × 42,3 mm : la déclaration courte", "Quand la déclaration complète ne tient pas, l'étiquette essaie la déclaration courte de l'article 30(5)(b) : l'énergie, les matières grasses, les acides gras saturés, les sucres et le sel. Le texte reste à 6,8 pt, jamais réduit.",
+  T("div", { style: { display: "flex", gap: 36, alignItems: "flex-start" } },
+    cap("Agrandie 3 fois", prodLabel(MID, 3)),
+    T("div", { style: { display: "flex", flexDirection: "column", gap: 18 } }, cap("À sa taille, à l'impression", prodLabel(MID)))));
+
+// "Imprimer" on the technical sheet: its callout no longer speaks of what the paper does not contain
+const sheetPrintKinds = (sel) => printSheet2(R.tar, FORMATS_SHEET, sel, sel ? dossierMini : ficheMini, sel ? "A4, 5 pages : la couverture, la mise en place, le déroulé sur deux pages, les allergènes" : "A4, une page",
+  [printer(), narrow("Copies", "1"), colour(),
+    X("Callout", { tone: "info", compact: true }, T("p", {}, sel ? "Citron vert, allergènes pas saisis : la page des allergènes imprime les trois connus." : "Citron vert, allergènes pas saisis : la fiche imprime les trois allergènes connus."))]);
+
+const AL_READING_ROWS = [
+  ["AL-R-modifier-cereales", "R1. Les céréales du gluten, dans « Modifier »", () => artScreen("Farine T55", inspFarine, editFarine, KN), "Pour CPT-26.1 et CPT-26.4, nouvel état de M2. La farine T55 : « Gluten » allumé, une rangée apparaît dessous, « Céréales du gluten », avec les six de l'annexe II (blé, seigle, orge, avoine, épeautre, kamut), « Blé » choisi. Les fruits à coque ont la même rangée, « Fruits à coque » avec les huit (amandes, noisettes, noix, noix de cajou, noix de pécan, noix du Brésil, pistaches, noix de macadamia), qu'aucun article des données d'exemple ne contient. Le gluten ou les fruits à coque allumés sans rien de choisi : « Enregistrer » est refusé sur la rangée. Les traces n'en demandent pas."],
+  ["AL-R-inspecteur-cereales", "R1. Les céréales dans l'inspecteur et le tableau", () => artScreen("Farine T55", inspFarine, undefined, KN), "Pour CPT-26.3, nouvel état de M3 et M11. L'inspecteur de la farine T55 dit « Gluten (blé) » sous « Allergènes », et sa ligne du tableau « Gluten (blé) ». Les écrans d'une recette (fiche, détail, onglet Étiquette) gardent « Gluten » sans parenthèses."],
+  ["AL-R-affiche", "R2. L'affiche, sans « Ne contient pas »", () => tarTab(tarPoster), "Pour CPT-26.10, remplace AL-imprimer-affiche. La tartelette des données d'exemple : « Contient » avec « Gluten (blé) », « Œufs » et « Lait », puis le pied. « Ne contient pas » ne s'imprime plus, la recette complète ou non ; il reste sur les écrans. L'encadré dit encore le citron vert pas saisi."],
+  ["AL-R-affiche-traces", "R2. L'affiche d'une recette avec des traces", () => ckTab(ckPosterKinds), "Pour CPT-26.10, remplace AL-M4-affiche. Le cookie : « Gluten (blé) », « Œufs », « Soja », « Lait », puis « Peut contenir » « Fruits à coque » en pointillés, sans céréale ni sorte pour une trace. Plus de liste des neuf qu'il ne contient pas."],
+  ["AL-R-vitrine", "R3. L'étiquette vitrine, « Gluten (blé) »", () => winSizeKinds(), "Pour CPT-26.11, remplace AL-M7-vitrine. 105 × 74 mm : le cookie et la tartelette, « Gluten (blé) » dans sa pastille ; le reste comme M7."],
+  ["AL-R-ajouter", "R3. Ajouter une recette, l'aperçu avec la céréale", () => tarTab([winAddKinds, addPop]), "Pour CPT-26.11 et CPT-26.12, remplace AL-M6-ajouter. Seul l'aperçu change : l'étiquette de la tartelette dit « Gluten (blé) »."],
+  ["AL-R-declaration-courte", "R4. Une étiquette produit qui tient avec la déclaration courte", () => tarTab(prodShort), "Pour CPT-26.12, remplace AL-M8-ne-tient-pas. « Recette mi-longue exemple », une recette des tests : avec toute sa déclaration elle ne tient pas, avec la déclaration courte de l'article 30(5)(b) elle tient ; sa ligne le dit sans être signalée, son compteur à 9. « Recette longue exemple » ne tient même pas ainsi : signalée, à 0, comme avant. L'encadré dit les deux."],
+  ["AL-R-produit-court", "R4. L'étiquette produit avec la déclaration courte, à sa taille", () => prodSizeShort(), "Pour CPT-26.12, nouvel état de M7. « Pour 100 g : énergie 1 684 kJ / 403 kcal ; matières grasses 24 g, dont acides gras saturés 13 g ; sucres 31 g ; sel 0,11 g. », les mots de l'annexe XV, « sucres » seul sans les glucides. Sa déclaration complète, « glucides 40 g, dont sucres 31 g ; protéines 6,8 g » en plus, ne tient pas avec cette liste."],
+  ["AL-R-fiche", "R5. Imprimer la fiche technique, l'encadré", () => tarSheet(sheetPrintKinds(0)), "Pour CPT-26.13, remplace AL-M12-fiche. Seul l'encadré change : « la fiche imprime les trois allergènes connus ». Aucun papier ne dit ce qu'une recette ne contient pas."],
+  ["AL-R-dossier", "R5. Imprimer le dossier, l'encadré", () => tarSheet(sheetPrintKinds(1)), "Pour CPT-26.21, remplace AL-M12-dossier. L'encadré : « la page des allergènes imprime les trois connus ». La page des allergènes du dossier ne donne plus les quatorze avec « Non » : elle donne ceux que la recette contient, comme l'affiche (page « Impression »)."],
+];
+export const AL_READING = {
+  id: "al-lecture-r412",
+  title: "AL. La lecture de R412 et de l'annexe V : les écrans à valider",
+  intro: "Dessinés le 24 déc. sur tes décisions du jour (« Oui, tes recos ») : le gluten dit ses céréales et les fruits à coque leurs sortes, « Gluten (blé) » sur l'affiche et les étiquettes vitrine ; « Ne contient pas » quitte le papier et reste à l'écran ; une étiquette produit qui ne tient pas essaie la déclaration courte avant de rester à 0. Chaque écran dit celui qu'il remplace. La page « Impression » porte l'affiche, les étiquettes vitrine et la page des allergènes du dossier redessinées. Une fois validés, ils remplacent ceux de la référence d'AL.",
+  rows: AL_READING_ROWS,
+};
 
 export const SCREENS_AL = [...SCREENS_AL_FIRST, ...AL_MORE.map(([key, title, build]) => [key, A_, title, build, "AL"])];
