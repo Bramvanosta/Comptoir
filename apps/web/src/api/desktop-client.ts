@@ -371,6 +371,9 @@ const KINDS_OF_THE_CORE = {
   unknown_scenario: "unknown_scenario",
   nothing_to_change: "nothing_to_change",
   already_changed: "already_changed",
+  unknown_document: "unknown_document",
+  unknown_printer: "unknown_printer",
+  print_failed: "print_failed",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

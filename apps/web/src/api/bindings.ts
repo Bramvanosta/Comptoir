@@ -608,6 +608,15 @@ export const commands = {
 	 *  that says it is done is shown, or the save dialog cancelled.
 	 */
 	exportForecastDossier: (choice: ForecastDossierChoice, options?: InvokeOptions) => typedError<ForecastExported, ErrorDto>(__TAURI_INVOKE("export_forecast_dossier", { choice }, options)),
+	/**  The printers of the system, the default one first. */
+	listPrinters: (options?: InvokeOptions) => typedError<PrinterShown[], ErrorDto>(__TAURI_INVOKE("list_printers", undefined, options)),
+	/**  The document sent to the printer chosen with its copies, without the system's print sheet. */
+	printDocument: (document: string, printer: string, copies: number, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("print_document", { document, printer, copies }, options)),
+	/**
+	 *  The document written where the save dialog says; answers once the dialog that says it is
+	 *  done is shown, or the save dialog cancelled.
+	 */
+	saveDocument: (document: string, options?: InvokeOptions) => typedError<DocumentSaved, ErrorDto>(__TAURI_INVOKE("save_document", { document }, options)),
 };
 
 /* Types */
@@ -1607,6 +1616,12 @@ export type DifferenceWay = "less" | "more" | "same";
 export type Dimension = "mass" | "volume" | "piece";
 
 /**
+ *  How "Enregistrer en PDF" ended: the file written whole, the save dialog cancelled and nothing
+ *  written, or the writing failed and nothing left, which the dialog of the system has said.
+ */
+export type DocumentSaved = { outcome: "written"; file: string } | { outcome: "cancelled" } | { outcome: "failed"; reason: string };
+
+/**
  *  What becomes of a row: in the new unit already, converting as typed, rewritten in the new unit,
  *  or left without a value.
  */
@@ -2194,7 +2209,13 @@ export type ErrorDto =
  */
 { kind: "nothing_to_change"; message: string } | 
 /**  Another change of the scenario changes the same value already. */
-{ kind: "already_changed"; message: string };
+{ kind: "already_changed"; message: string } | 
+/**  The core holds no document of the identifier: it wrote none, or let it go (CPT-26.20). */
+{ kind: "unknown_document"; message: string } | 
+/**  The system no longer lists the printer chosen: the field it is on, `printer`. */
+{ kind: "unknown_printer"; message: string; data: RefusedField } | 
+/**  The system did not send the print: what it said goes to the log. */
+{ kind: "print_failed"; message: string };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -3737,6 +3758,15 @@ export type PricedLineOnItsPage = {
 	componentId: string,
 	outcome: Priced,
 	costShown: string,
+};
+
+/**
+ *  A printer the system lists: its name, and whether it is the default one, which comes first and
+ *  which the field chooses when the sheet opens.
+ */
+export type PrinterShown = {
+	name: string,
+	isDefault: boolean,
 };
 
 /**  What a product is: a recipe, or an article resold as it is. */

@@ -942,3 +942,28 @@ fn cpt_27_16_the_bindings_carry_the_export_of_the_dossier() {
         );
     }
 }
+
+/// CPT-26.20 AC4: the bindings type every argument and answer of the printing of a document.
+#[test]
+fn cpt_26_20_the_bindings_type_the_printing_of_a_document() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "listPrinters: (options?: InvokeOptions) => typedError<PrinterShown[], ErrorDto>(__TAURI_INVOKE(\"list_printers\", undefined, options))",
+        "printDocument: (document: string, printer: string, copies: number, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"print_document\", { document, printer, copies }, options))",
+        "saveDocument: (document: string, options?: InvokeOptions) => typedError<DocumentSaved, ErrorDto>(__TAURI_INVOKE(\"save_document\", { document }, options))",
+        "export type PrinterShown = {\n\tname: string,\n\tisDefault: boolean,\n};",
+        "export type DocumentSaved = { outcome: \"written\"; file: string } | { outcome: \"cancelled\" } | { outcome: \"failed\"; reason: string };",
+        "{ kind: \"unknown_printer\"; message: string; data: RefusedField }",
+        "{ kind: \"unknown_document\"; message: string }",
+        "{ kind: \"print_failed\"; message: string }",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

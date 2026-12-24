@@ -230,6 +230,12 @@ export {
 export { Popover, type PopoverProps } from "./popover/popover.tsx";
 export { PriceChart, type PriceChartProps, type PricePoint } from "./price-chart/price-chart.tsx";
 export {
+  PrinterField,
+  type PrinterFieldProps,
+  type PrinterOffered,
+  printerChosen,
+} from "./printer-field/printer-field.tsx";
+export {
   type Proposal,
   ProposalField,
   type ProposalFieldProps,

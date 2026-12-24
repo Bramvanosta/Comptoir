@@ -31,6 +31,7 @@ use crate::commands::{ChosenInvoiceFiles, PhotoReader, ReadingsOfTheStation};
 use crate::forecast::ForecastOfTheStation;
 use crate::invoice_reading::{InvoiceReadings, NETWORK_WAIT_INTERVAL};
 use crate::journal::Journal;
+use crate::printing::WrittenDocuments;
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 use crate::updates::UpdatesInBackground;
@@ -42,7 +43,10 @@ pub use assistant::{
     JourneysPreparation, JourneysSheetReading, NO_NETWORK_MARK, NOT_A_RECIPE_MARK,
     NOT_AN_INVOICE_MARK, REFUSED_KEY_MARK, the_cake_of_the_mockup, the_invoice_ex_2041,
 };
-pub use dispatch::{ARGUMENTS, EXPORTS_FOLDER, Failure, SERVED, dispatch, key_of};
+pub use dispatch::{
+    ARGUMENTS, EXPORTS_FOLDER, Failure, JOURNEYS_PRINTER, PRINTS_FOLDER, SERVED, dispatch, key_of,
+    print_file_name,
+};
 
 /// What the operations of the shell are given: the database of its data folder, Purchasing,
 /// Recipes, the venue with its settings, the forecast and the journal composed on it as the application composes them, and the time, the system's or that of
@@ -71,6 +75,8 @@ pub struct Shell {
     /// The readings by AI kept in its database, which its reading of a photo, without the
     /// provider, never adds to.
     pub readings: ReadingsOfTheStation<SqliteReadingLedger>,
+    /// The documents the core wrote, held until printed or saved, as the application holds them.
+    pub documents: WrittenDocuments,
 }
 
 impl Shell {
@@ -154,6 +160,7 @@ impl Shell {
                     .unwrap_or_else(|_| semver::Version::new(0, 0, 0)),
             ),
             readings,
+            documents: WrittenDocuments::new(Arc::new(UuidV7Generator)),
         })
     }
 }
