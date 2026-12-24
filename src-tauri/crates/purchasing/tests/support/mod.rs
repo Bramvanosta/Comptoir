@@ -1,14 +1,14 @@
 //! What the tests of Purchasing share: the stores holding the example data set. Every name and
 //! figure is an example of a fictional pastry shop.
 
-use comptoir_example_data::{ExampleArticleType, ExampleData, example_data};
-use comptoir_purchasing::ArticleType;
+use comptoir_example_data::{ExampleAllergens, ExampleArticleType, ExampleData, example_data};
 use comptoir_purchasing::testing::{
     InMemoryPurchasing, a_purchase_price, a_supplier, an_article, an_offer,
 };
+use comptoir_purchasing::{Allergen, Allergens, ArticleType, Cereal, Nut};
 
-/// The stores of Purchasing holding the example data set, its suppliers, articles, offers and
-/// prices, as the loading command keeps them.
+/// The stores of Purchasing holding the example data set, its suppliers, articles with their
+/// allergens, offers and prices, as the loading command keeps them.
 pub fn the_example_data() -> InMemoryPurchasing {
     holding(&example_data())
 }
@@ -40,6 +40,10 @@ fn holding(set: &ExampleData) -> InMemoryPurchasing {
             Some(weight) => built.with_piece_weight(weight.clone()),
             None => built,
         };
+        let built = match &article.allergens {
+            Some(allergens) => built.with_allergens(allergens_of(allergens)),
+            None => built,
+        };
         stores = stores.holding_article(built.build());
     }
     for offer in &set.offers {
@@ -65,4 +69,22 @@ fn holding(set: &ExampleData) -> InMemoryPurchasing {
         stores = stores.holding_purchase_price(built.build());
     }
     stores
+}
+
+/// The allergens of an article of the set, read by their keys.
+fn allergens_of(allergens: &ExampleAllergens) -> Allergens {
+    let allergen = |key: &str| Allergen::of_key(key).expect("an allergen of the set");
+    Allergens::typed(
+        allergens.contained.iter().map(|a| allergen(a.key())),
+        allergens
+            .cereals
+            .iter()
+            .map(|c| Cereal::of_key(c.key()).expect("a cereal of the set")),
+        allergens
+            .nuts
+            .iter()
+            .map(|n| Nut::of_key(n.key()).expect("a nut of the set")),
+        allergens.traces.iter().map(|a| allergen(a.key())),
+    )
+    .unwrap_or_else(|refusal| panic!("the allergens of the set: {}", refusal.message))
 }

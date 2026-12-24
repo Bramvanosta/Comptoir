@@ -457,6 +457,7 @@ where
             article_type: change.article_type.map(Into::into),
             unit: change.unit.map(Into::into),
             icon: change.icon,
+            ..purchasing::ArticleChange::default()
         },
         actor: ports.actor.clone(),
     };
@@ -499,6 +500,14 @@ where
             ChangeArticleOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
             ChangeArticleOutcome::UnitChangesThroughItsDose => {
                 ErrorDto::invalid_input("unit", &refusal.message)
+            }
+            // No command gives allergens yet: CPT-26.17 gives these refusals their codes.
+            ChangeArticleOutcome::InvalidAllergen { .. }
+            | ChangeArticleOutcome::InvalidTraces { .. }
+            | ChangeArticleOutcome::KindsMissing { .. }
+            | ChangeArticleOutcome::KindsWithoutAllergen { .. }
+            | ChangeArticleOutcome::NotAFood => {
+                ErrorDto::invalid_input("allergens", &refusal.message)
             }
         }
     })

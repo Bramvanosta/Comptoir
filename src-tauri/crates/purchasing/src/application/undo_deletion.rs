@@ -3,6 +3,7 @@ use comptoir_journal::{
     UnitOfADeletion, ValuesBefore, WriteFailure, WriteUnit, nothing_to_undo, undo_refused,
 };
 use comptoir_kernel::{Amount, Refusal, Unit};
+use serde_json::Value;
 
 use super::article_ports::{ArticleAddition, ArticleRepository};
 use super::article_writes::{ARTICLE_OBJECT_KIND, JOURNALED_ARTICLE};
@@ -17,7 +18,8 @@ use super::purchase_price_writes::{
 use super::supplier_ports::{SupplierAddition, SupplierRepository};
 use super::supplier_writes::{JOURNALED_SUPPLIER, SUPPLIER_OBJECT_KIND};
 use super::variant_writes::{VARIANT_OBJECT_KIND, write_variants_with_their_entries};
-use crate::domain::article::{Article, ArticleDescription, ArticleField, ArticleId, ArticleType};
+use crate::domain::allergen::{Allergens, AllergensChange};
+use crate::domain::article::{Article, ArticleDescription, ArticleId, ArticleType};
 use crate::domain::offer::{
     Offer, OfferDescription, OfferId, OfferVariant, VariantsOutcome, VariantsToWrite,
 };
@@ -187,7 +189,7 @@ pub(super) fn article_of(before: &ValuesBefore<'_>) -> Result<Article, Refusal<U
         .into_iter()
         .find(|kind| kind.word() == word)
         .ok_or_else(|| said_unreadable("the type of the article is none"))?;
-    Article::define(ArticleDescription {
+    let article = Article::define(ArticleDescription {
         id: before.id()?.into(),
         name: before.text("name")?.to_string(),
         article_type,
@@ -196,7 +198,49 @@ pub(super) fn article_of(before: &ValuesBefore<'_>) -> Result<Article, Refusal<U
         litre_weight: before.optional_quantity("litreWeight")?,
         icon: before.optional_text("icon")?.map(str::to_string),
     })
-    .map_err(unreadable)
+    .map_err(unreadable)?;
+    article
+        .with_allergens(allergens_of(before)?)
+        .map_err(unreadable)
+}
+
+/// The allergens of an article as an entry holds them: not typed when it holds neither its
+/// allergens nor its traces, as an entry written before CPT-26.1 does.
+fn allergens_of(before: &ValuesBefore<'_>) -> Result<Allergens, Refusal<UndoOutcome>> {
+    let (allergens, traces) = (
+        before.optional_value("allergens"),
+        before.optional_value("traces"),
+    );
+    if allergens.is_none() && traces.is_none() {
+        return Ok(Allergens::NotTyped);
+    }
+    let unreadable_field = |field: &str| {
+        said_unreadable(format!(
+            "the {field} of the article {} are not as they are journaled",
+            before.object_id()
+        ))
+    };
+    let keys = |value: Option<&Value>, field: &str| -> Result<Vec<String>, Refusal<UndoOutcome>> {
+        let Some(value) = value else {
+            return Ok(Vec::new());
+        };
+        value
+            .as_array()
+            .and_then(|keys| {
+                keys.iter()
+                    .map(|key| key.as_str().map(str::to_string))
+                    .collect::<Option<Vec<String>>>()
+            })
+            .ok_or_else(|| unreadable_field(field))
+    };
+    let part = |name: &str| allergens.map(|value| value.get(name).unwrap_or(&Value::Null));
+    let change = AllergensChange {
+        allergens: Some(keys(part("contained"), "allergens")?),
+        cereals: Some(keys(part("cereals"), "allergens")?),
+        nut_kinds: Some(keys(part("nuts"), "allergens")?),
+        traces: Some(keys(traces, "traces")?),
+    };
+    Allergens::NotTyped.changed_by(&change).map_err(unreadable)
 }
 
 pub(super) fn variant_of(before: &ValuesBefore<'_>) -> Result<Variant, Refusal<UndoOutcome>> {
@@ -294,7 +338,8 @@ where
         return Ok(Err(name_taken("article")));
     }
     let id = article.id().to_string();
-    entries.record(JOURNALED_ARTICLE.created(id, &ArticleField::ALL, &article));
+    let fields = &article.journaled_fields();
+    entries.record(JOURNALED_ARTICLE.created(id, fields, &article));
     let to_write = VariantsToWrite {
         to_add: variants
             .into_iter()

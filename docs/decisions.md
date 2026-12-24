@@ -3246,6 +3246,16 @@ Claude's calls of 2026-12-24, made while building CPT-26.23 where choices 13 and
 - **The words of a refused weight.** A weight the core refuses says "Écris un poids plus grand que zéro, comme 70 ou 1,5, ou vide le champ.", as the weight of a piece of an article does; emptied, the field takes the weight away.
 - **Sent when changed.** The form sends the weight and the mark only when they differ from what the recipe holds, so that a change of the yield alone journals the yield alone; a weight kept in kilograms is shown and sent in kilograms.
 
+### The allergens of an article in the core
+
+Claude's calls of 2026-12-25, made while building CPT-26.1 where choices 1 and 2 of "The choices of the tickets of AL" and the reading of 2026-12-24 leave a detail open; Bram can reverse each.
+
+- **An ingredient made packaging gives up its allergens.** An article whose type becomes packaging takes its allergens and its traces away, back to not typed, journaled with its type and given back by the undo of that write, as a yield that leaves pieces gives up the weight after baking. Allergens given in the change that makes it packaging are refused `not_a_food`.
+- **A change gives the parts it changes.** `change_article` takes `allergens`, `cereals`, `nut_kinds` and `traces` apart: a part given replaces what was typed, a part not given keeps it, and the article is typed from the first part given on. A kind left once its allergen is taken away is refused `kinds_without_allergen`, never taken away by itself.
+- **A kind that is none of its list** is refused `invalid_allergen`, as an allergen's key is, its message naming the cereal or the nut.
+- **The journal.** The field `allergens` holds `{"contained": [...], "cereals": [...], "nuts": [...]}` and `traces` the keys of the traces, each in the order of Annex II, both `null` while the article is not typed. A creation journals neither, an article being created not typed; a deletion journals both once typed, so that its undo gives the article back whole, and the entries written before CPT-26.1 read as not typed.
+- **The contract cases on their own.** The cases of the allergens are a suite of their own, `article_allergens_contract!`, run in memory; CPT-26.16 runs it on SQLite once its tables keep them.
+
 ### The reading of the Code de la consommation and of Annex V
 
 Decided by Bram on 2026-12-24 ("Oui, tes recos"), on the three questions of the reading of R412-11 to R412-14 of the Code de la consommation and of Regulation (EU) 1169/2011 made that day, which answers choice 26 of "The choices of the tickets of AL". It is a reading of the texts against the tickets, not legal advice.

@@ -43,7 +43,7 @@ use super::undo_deletion::{
 use super::variant_writes::{
     JOURNALED_VARIANT, VARIANT_OBJECT_KIND, write_variants_with_their_entries,
 };
-use crate::domain::article::{Article, ArticleChange, ArticleField, ArticleId};
+use crate::domain::article::{Article, ArticleField, ArticleId};
 use crate::domain::invoice::{InvoiceId, InvoiceState};
 use crate::domain::invoice_line_link::{LabelConfirmed, LabelLink};
 use crate::domain::offer::{
@@ -656,14 +656,7 @@ where
             };
             let (values, _) = as_it_was(&JOURNALED_ARTICLE, &now, &ArticleField::ALL, entry);
             let was = read_or_refuse!(article_of(&ValuesBefore::of(kind, object_id, &values)));
-            let change = ArticleChange {
-                name: Some(was.name().value().to_string()),
-                article_type: Some(was.article_type()),
-                unit: Some(was.unit()),
-                piece_weight: Some(was.piece_weight().cloned()),
-                litre_weight: Some(was.litre_weight().cloned()),
-                icon: Some(was.icon().as_str().to_string()),
-            };
+            let back = change_article::Asked::Back(was);
             let ports = (uses, sales);
             let units = change_article::UnitChange::Undone;
             let changing = change_article::change_with_its_entry(
@@ -671,7 +664,7 @@ where
                 entries,
                 ports,
                 (id.into(), units),
-                change,
+                back,
             )
             .await?;
             let (Outcome::Commit(changing) | Outcome::Undo(changing)) = changing;

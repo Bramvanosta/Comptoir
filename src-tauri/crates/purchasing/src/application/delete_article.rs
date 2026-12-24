@@ -9,7 +9,7 @@ use super::purchase_price_ports::PurchasePriceRepository;
 use super::purchase_price_writes::remove_prices_of_offer_with_their_entries;
 use super::sale_ports::ArticleSales;
 use super::variant_writes::write_variants_with_their_entries;
-use crate::domain::article::{Article, ArticleField, ArticleId};
+use crate::domain::article::{Article, ArticleId};
 use crate::domain::channel::{NamedChannel, channels_in_the_order_of_their_names, said_channels};
 use crate::domain::offer::{Offer, OffersToWrite, VariantsToWrite};
 
@@ -145,7 +145,7 @@ where
     if !stores.remove_article(id).await? {
         return Ok(Outcome::Undo(Err(unknown_article(id))));
     }
-    let fields = &ArticleField::ALL;
+    let fields = &before.journaled_fields();
     entries.record_lead(JOURNALED_ARTICLE.deleted(id.to_string(), fields, &before));
     Ok(Outcome::Commit(Ok(())))
 }

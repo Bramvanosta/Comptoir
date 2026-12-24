@@ -231,9 +231,12 @@ pub use application::undo_write::{
     undo_recording_entries,
 };
 pub use application::variant_writes::VARIANT_OBJECT_KIND;
+pub use domain::allergen::{
+    Allergen, Allergens, AllergensChange, AllergensOutcome, Cereal, Nut, TypedAllergens,
+};
 pub use domain::article::{
-    Article, ArticleChange, ArticleChanging, ArticleDefinitionOutcome, ArticleDescription,
-    ArticleField, ArticleId, ArticleType, WeightField,
+    Article, ArticleChange, ArticleChangeOutcome, ArticleChanging, ArticleDefinitionOutcome,
+    ArticleDescription, ArticleField, ArticleId, ArticleType, WeightField,
 };
 /// How the names of what Purchasing names are called in a refusal, for an adapter that reads a
 /// name alone through `Name::parse`.

@@ -4,6 +4,7 @@ use comptoir_icons::{IconKey, suggested_for};
 use comptoir_kernel::{Conversion, Dimension, Name, Quantity, Refusal, Sign, Unit};
 use uuid::Uuid;
 
+use super::allergen::{Allergens, AllergensChange, AllergensOutcome};
 use super::named;
 use super::variant::Variant;
 
@@ -71,11 +72,29 @@ pub enum ArticleField {
     PieceWeight,
     LitreWeight,
     Icon,
+    /// The allergens it contains, with the cereals of its gluten and the nuts of its fruits à
+    /// coque.
+    Allergens,
+    /// Its traces.
+    Traces,
 }
 
 impl ArticleField {
     /// Every field, in the order a change lists those that differ.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
+        Self::Name,
+        Self::Type,
+        Self::Unit,
+        Self::PieceWeight,
+        Self::LitreWeight,
+        Self::Icon,
+        Self::Allergens,
+        Self::Traces,
+    ];
+
+    /// The fields an article is defined with, which its creation journals: an article is created
+    /// with its allergens not typed.
+    pub const OF_A_DEFINITION: [Self; 6] = [
         Self::Name,
         Self::Type,
         Self::Unit,
@@ -160,6 +179,45 @@ pub struct ArticleChange {
     pub litre_weight: Option<Option<Quantity>>,
     /// The key of its icon in the catalogue.
     pub icon: Option<String>,
+    /// The keys of the allergens it contains, `gluten` or `milk`: given, it is typed from then on,
+    /// none meaning it contains none. Only an ingredient or a product resold holds them.
+    pub allergens: Option<Vec<String>>,
+    /// The keys of the cereals of its gluten, `wheat` or `spelt`.
+    pub cereals: Option<Vec<String>>,
+    /// The keys of the nuts of its fruits à coque, `hazelnuts`: named apart from the allergen
+    /// `nuts`.
+    pub nut_kinds: Option<Vec<String>>,
+    /// The keys of its traces, the "peut contenir" its supplier prints.
+    pub traces: Option<Vec<String>>,
+}
+
+impl ArticleChange {
+    fn allergens_change(&self) -> AllergensChange {
+        AllergensChange {
+            allergens: self.allergens.clone(),
+            cereals: self.cereals.clone(),
+            nut_kinds: self.nut_kinds.clone(),
+            traces: self.traces.clone(),
+        }
+    }
+}
+
+/// Why a change of an article is refused: as a definition is, or for its allergens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ArticleChangeOutcome {
+    Definition(ArticleDefinitionOutcome),
+    Allergens(AllergensOutcome),
+}
+
+impl ArticleChangeOutcome {
+    /// The field the refusal is about.
+    pub fn field(&self) -> ArticleField {
+        match self {
+            Self::Definition(outcome) => outcome.field(),
+            Self::Allergens(AllergensOutcome::InvalidTraces { .. }) => ArticleField::Traces,
+            Self::Allergens(_) => ArticleField::Allergens,
+        }
+    }
 }
 
 /// The article once changed, with the fields whose value differs.
@@ -198,8 +256,9 @@ fn conversion_of(weight: Option<&Quantity>, weighed: Unit) -> Option<Conversion>
 /// Anything bought: an ingredient, a packaging or a product resold as it is, dosed in a unit, with
 /// what a piece and what a litre of it weigh when they are known. Both weights mean something
 /// whatever the unit: a fruit dosed in grams has a weight per piece. It has an icon of the
-/// catalogue, which its name suggests when it is defined without one. Never changed: a change gives
-/// another article.
+/// catalogue, which its name suggests when it is defined without one. An ingredient or a product
+/// resold has its allergens and its traces, not typed until they are; a packaging never has them
+/// (AL, choice 1). Never changed: a change gives another article.
 #[derive(Debug, Clone)]
 pub struct Article {
     id: ArticleId,
@@ -209,6 +268,7 @@ pub struct Article {
     piece_weight: Option<Quantity>,
     litre_weight: Option<Quantity>,
     icon: IconKey,
+    allergens: Allergens,
 }
 
 /// Two articles are equal when every field is, the name as it is written: `Name` alone is equal
@@ -254,7 +314,17 @@ impl Article {
             piece_weight: description.piece_weight,
             litre_weight: description.litre_weight,
             icon,
+            allergens: Allergens::NotTyped,
         })
+    }
+
+    /// This article with these allergens, refused `not_a_food` for a packaging that would be given
+    /// them typed.
+    pub fn with_allergens(self, allergens: Allergens) -> Result<Self, Refusal<AllergensOutcome>> {
+        if allergens.is_typed() && self.article_type == ArticleType::Packaging {
+            return Err(not_a_food(&self.name));
+        }
+        Ok(Self { allergens, ..self })
     }
 
     pub fn id(&self) -> ArticleId {
@@ -289,13 +359,33 @@ impl Article {
         self.icon
     }
 
+    /// Its allergens and its traces, not typed while they are not, always for a packaging.
+    pub fn allergens(&self) -> &Allergens {
+        &self.allergens
+    }
+
+    /// The fields its creation or its deletion journals: those of its definition, and its
+    /// allergens and its traces once typed.
+    pub fn journaled_fields(&self) -> Vec<ArticleField> {
+        let typed = self.allergens.is_typed();
+        ArticleField::ALL
+            .into_iter()
+            .filter(|&field| {
+                typed || !matches!(field, ArticleField::Allergens | ArticleField::Traces)
+            })
+            .collect()
+    }
+
     /// This article with the fields a change gives, and which of them differ: none when every
     /// field given has the value it had, and the article is then this one. A new name keeps the
-    /// icon. Refused as a definition is.
+    /// icon. Refused as a definition is, then as its allergens are (`Allergens::changed_by`), and
+    /// `not_a_food` when allergens are given to a packaging. An article that becomes packaging
+    /// gives up its allergens, which are then not typed.
     pub fn changed_by(
         &self,
         change: ArticleChange,
-    ) -> Result<ArticleChanging, Refusal<ArticleDefinitionOutcome>> {
+    ) -> Result<ArticleChanging, Refusal<ArticleChangeOutcome>> {
+        let allergens_change = change.allergens_change();
         let article = Self::define(ArticleDescription {
             id: self.id,
             name: change.name.unwrap_or_else(|| self.name.value().to_string()),
@@ -312,19 +402,47 @@ impl Article {
                     .icon
                     .unwrap_or_else(|| self.icon.as_str().to_string()),
             ),
+        })
+        .map_err(|refusal| Refusal {
+            outcome: ArticleChangeOutcome::Definition(refusal.outcome),
+            message: refusal.message,
         })?;
+        let refused_allergens = |refusal: Refusal<AllergensOutcome>| Refusal {
+            outcome: ArticleChangeOutcome::Allergens(refusal.outcome),
+            message: refusal.message,
+        };
+        let allergens = if article.article_type == ArticleType::Packaging {
+            if Allergens::changed_by_any(&allergens_change) {
+                return Err(refused_allergens(not_a_food(&article.name)));
+            }
+            Allergens::NotTyped
+        } else {
+            self.allergens
+                .changed_by(&allergens_change)
+                .map_err(refused_allergens)?
+        };
+        let article = Self {
+            allergens,
+            ..article
+        };
+        Ok(self.changed_to(article))
+    }
+
+    /// This article as another, with the fields whose value differs: none when every field has
+    /// the value it had, and the article is then this one.
+    pub fn changed_to(&self, article: Self) -> ArticleChanging {
         let changed_fields: Vec<ArticleField> = ArticleField::ALL
             .into_iter()
             .filter(|&field| !self.has_same(field, &article))
             .collect();
-        Ok(ArticleChanging {
+        ArticleChanging {
             article: if changed_fields.is_empty() {
                 self.clone()
             } else {
                 article
             },
             changed_fields,
-        })
+        }
     }
 
     /// The conversions the article holds, for what is computed from it: a piece to its mass, a
@@ -363,6 +481,31 @@ impl Article {
             ArticleField::PieceWeight => self.piece_weight == other.piece_weight,
             ArticleField::LitreWeight => self.litre_weight == other.litre_weight,
             ArticleField::Icon => self.icon == other.icon,
+            ArticleField::Allergens => {
+                match (self.allergens.as_typed(), other.allergens.as_typed()) {
+                    (None, None) => true,
+                    (Some(mine), Some(theirs)) => {
+                        mine.contained() == theirs.contained()
+                            && mine.cereals() == theirs.cereals()
+                            && mine.nuts() == theirs.nuts()
+                    }
+                    _ => false,
+                }
+            }
+            ArticleField::Traces => {
+                let traces = |allergens: &Allergens| allergens.as_typed().map(|t| t.traces());
+                traces(&self.allergens) == traces(&other.allergens)
+            }
         }
+    }
+}
+
+fn not_a_food(name: &Name) -> Refusal<AllergensOutcome> {
+    Refusal {
+        outcome: AllergensOutcome::NotAFood,
+        message: format!(
+            "the article \"{}\" is packaging, which holds no allergens",
+            name.value()
+        ),
     }
 }

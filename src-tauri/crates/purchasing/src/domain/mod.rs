@@ -1,3 +1,4 @@
+pub mod allergen;
 pub mod article;
 pub mod article_dose;
 pub mod channel;

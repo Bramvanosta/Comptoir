@@ -3,6 +3,7 @@ use comptoir_kernel::{Name, Refusal};
 use serde_json::{Value, json};
 
 use super::article_ports::{ArticleReading, ArticleUse};
+use crate::domain::allergen::Allergens;
 use crate::domain::article::{Article, ArticleDefinitionOutcome, ArticleField, ArticleId};
 
 /// The kind of object an article is in the change journal.
@@ -16,12 +17,17 @@ fn name_of(field: ArticleField) -> &'static str {
         ArticleField::PieceWeight => "pieceWeight",
         ArticleField::LitreWeight => "litreWeight",
         ArticleField::Icon => "icon",
+        ArticleField::Allergens => "allergens",
+        ArticleField::Traces => "traces",
     }
 }
 
 /// The value of a field of an article as the change journal keeps it: the name as it is written,
 /// the type and the unit by their word, a weight in the exact wire form of a quantity, or `null`
-/// when the article has none, the icon by its key.
+/// when the article has none, the icon by its key; its allergens as the keys of those it contains,
+/// of the cereals of its gluten and of the nuts of its fruits à coque, `{"contained": ["gluten"],
+/// "cereals": ["wheat"], "nuts": []}`, and its traces as their keys, `["nuts"]`, each in the order
+/// of Annex II, both `null` while they are not typed.
 fn value_of(article: &Article, field: ArticleField) -> Value {
     match field {
         ArticleField::Name => json!(article.name().value()),
@@ -30,7 +36,25 @@ fn value_of(article: &Article, field: ArticleField) -> Value {
         ArticleField::PieceWeight => journaled_quantity(article.piece_weight()),
         ArticleField::LitreWeight => journaled_quantity(article.litre_weight()),
         ArticleField::Icon => json!(article.icon().as_str()),
+        ArticleField::Allergens => journaled_allergens(article.allergens()),
+        ArticleField::Traces => journaled_traces(article.allergens()),
     }
+}
+
+fn journaled_allergens(allergens: &Allergens) -> Value {
+    allergens.as_typed().map_or(Value::Null, |typed| {
+        let contained: Vec<&str> = typed.contained().iter().map(|a| a.key()).collect();
+        let cereals: Vec<&str> = typed.cereals().iter().map(|c| c.key()).collect();
+        let nuts: Vec<&str> = typed.nuts().iter().map(|n| n.key()).collect();
+        json!({ "contained": contained, "cereals": cereals, "nuts": nuts })
+    })
+}
+
+fn journaled_traces(allergens: &Allergens) -> Value {
+    allergens.as_typed().map_or(Value::Null, |typed| {
+        let traces: Vec<&str> = typed.traces().iter().map(|a| a.key()).collect();
+        json!(traces)
+    })
 }
 
 /// How the change journal tells the changes of an article.
