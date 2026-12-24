@@ -9,8 +9,8 @@ use uuid::Uuid;
 use crate::day;
 use crate::identifiers::{article_id, offer_id, purchase_price_id, supplier_id};
 use crate::shapes::{
-    ExampleAllergen, ExampleAllergens, ExampleArticle, ExampleArticleType, ExampleNutrition,
-    ExampleOffer, ExamplePurchasePrice, ExampleSupplier, ExampleValuesSource,
+    ExampleAllergen, ExampleAllergens, ExampleArticle, ExampleArticleType, ExampleCereal,
+    ExampleNutrition, ExampleOffer, ExamplePurchasePrice, ExampleSupplier, ExampleValuesSource,
 };
 
 pub(crate) fn suppliers() -> Vec<ExampleSupplier> {
@@ -43,6 +43,9 @@ pub(crate) fn suppliers() -> Vec<ExampleSupplier> {
 struct Facts {
     contained: &'static [ExampleAllergen],
     traces: &'static [ExampleAllergen],
+    /// The cereals that bring its gluten, if it contains any. No article of the set contains
+    /// nuts: the chocolate may only, a trace, whose kind its label does not say.
+    cereals: &'static [ExampleCereal],
     /// None for its name.
     label_name: Option<&'static str>,
     /// Energy in kcal, then fat, saturates, carbohydrate, sugars, protein and salt in grams, each
@@ -66,6 +69,12 @@ fn typed(article: ExampleArticle, facts: Facts) -> ExampleArticle {
         allergens: Some(ExampleAllergens {
             contained: facts.contained.to_vec(),
             traces: facts.traces.to_vec(),
+            cereals: if facts.contained.contains(&ExampleAllergen::Gluten) {
+                facts.cereals.to_vec()
+            } else {
+                Vec::new()
+            },
+            nuts: Vec::new(),
         }),
         nutrition: Some(ExampleNutrition {
             energy,
@@ -119,6 +128,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: &[Milk],
                 traces: NONE,
+                cereals: &[],
                 label_name: Some("*beurre*"),
                 per_100_g: ["745", "82", "52", "0,7", "0,7", "0,7", "0,02"],
                 offer_id: Some(offer_id::BEURRE_LAITERIE),
@@ -129,6 +139,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: &[Gluten],
                 traces: NONE,
+                cereals: &[ExampleCereal::Wheat],
                 label_name: Some("farine de *blé*"),
                 per_100_g: ["349", "1,2", "0,2", "72", "1,5", "10", "0"],
                 offer_id: Some(offer_id::FARINE),
@@ -139,6 +150,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: NONE,
                 traces: NONE,
+                cereals: &[],
                 label_name: Some("sucre"),
                 per_100_g: ["400", "0", "0", "100", "100", "0", "0"],
                 offer_id: Some(offer_id::SUCRE),
@@ -149,6 +161,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: &[Eggs],
                 traces: NONE,
+                cereals: &[],
                 label_name: Some("*œufs*"),
                 per_100_g: ["140", "9,8", "2,8", "0,8", "0,8", "12,5", "0,35"],
                 offer_id: Some(offer_id::OEUFS),
@@ -159,6 +172,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: NONE,
                 traces: NONE,
+                cereals: &[],
                 label_name: Some("jus de citron"),
                 per_100_g: ["29", "0,3", "0", "3", "2,5", "1,1", "0"],
                 offer_id: Some(offer_id::CITRON_JAUNE),
@@ -169,6 +183,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: &[Soybeans, Milk],
                 traces: &[Nuts],
+                cereals: &[],
                 label_name: Some(
                     "chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : \
                      lécithine de *soja*, *lait* entier en poudre)",
@@ -193,6 +208,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: NONE,
                 traces: NONE,
+                cereals: &[],
                 label_name: None,
                 per_100_g: ["290", "2", "0,3", "40", "0", "25", "0,01"],
                 offer_id: Some(offer_id::THE_VERT),
@@ -205,6 +221,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: NONE,
                 traces: NONE,
+                cereals: &[],
                 label_name: Some("framboise"),
                 per_100_g: ["50", "0,3", "0", "10", "10", "1", "0"],
                 offer_id: None,
@@ -226,6 +243,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: NONE,
                 traces: NONE,
+                cereals: &[],
                 label_name: None,
                 per_100_g: ["40", "0", "0", "10", "10", "0", "0"],
                 offer_id: Some(offer_id::LIMONADE),
@@ -243,6 +261,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: &[Milk],
                 traces: NONE,
+                cereals: &[],
                 label_name: Some("*lait* entier"),
                 per_100_g: ["65", "3,6", "2,3", "4,8", "4,8", "3,2", "0,1"],
                 offer_id: Some(offer_id::LAIT_ENTIER),
@@ -259,6 +278,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: NONE,
                 traces: NONE,
+                cereals: &[],
                 label_name: None,
                 per_100_g: ["350", "15", "6", "30", "7", "13", "0,01"],
                 offer_id: Some(offer_id::CAFE),
@@ -269,6 +289,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: NONE,
                 traces: &[Milk],
+                cereals: &[],
                 label_name: None,
                 per_100_g: ["400", "6", "3,5", "75", "70", "6", "0,1"],
                 offer_id: Some(offer_id::CHOCOLAT_EN_POUDRE),
@@ -279,6 +300,7 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             Facts {
                 contained: NONE,
                 traces: NONE,
+                cereals: &[],
                 label_name: None,
                 per_100_g: ["320", "5", "1", "40", "0", "30", "0,01"],
                 offer_id: Some(offer_id::MATCHA),

@@ -1120,11 +1120,11 @@ Cost rate of an amount on Commande: at least 103383083/4389000 %
 Each case of this fifth part is a recipe of the example data set (`src/recipes.rs` and `src/purchases.rs` of this crate): its allergens with what brings each, its traces, what is still to complete, its values for a batch component by component, its energy by Annex XIV, its values per 100 g and per piece as the screens and the labels write them, and its list of ingredients, computed by hand from the facts of its articles, typed on 30 November 2026 from their supplier's label. The allergens, the values and the list of ingredients of a recipe are proven against it (docs/decisions.md, "A recipe's allergens and nutrition values, in milestone AL", "One product label" and "The choices of the tickets of AL"; CPT-26.5, CPT-26.6 and CPT-26.8). The articles of the set and their facts, per 100 g in the order energy typed (kcal), fat, saturates, carbohydrate, sugars, protein, salt (g):
 
 - Beurre doux 82 %: lait; "\*beurre\*"; 745, 82, 52, 0,7, 0,7, 0,7, 0,02.
-- Farine T55: gluten; "farine de \*blé\*"; 349, 1,2, 0,2, 72, 1,5, 10, 0.
+- Farine T55: gluten, from blé; "farine de \*blé\*"; 349, 1,2, 0,2, 72, 1,5, 10, 0.
 - Sucre semoule: none; "sucre"; 400, 0, 0, 100, 100, 0, 0.
 - Oeufs entiers liquides: œufs; "\*œufs\*"; 140, 9,8, 2,8, 0,8, 0,8, 12,5, 0,35.
 - Citron jaune: none; "jus de citron"; 29, 0,3, 0, 3, 2,5, 1,1, 0.
-- Chocolat noir 64 %: soja, lait, traces of fruits à coque; "chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : lécithine de \*soja\*, \*lait\* entier en poudre)"; 565, 41, 25, 38, 34, 8,1, 0,02.
+- Chocolat noir 64 %: soja, lait, traces of fruits à coque, its label naming no nut; "chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : lécithine de \*soja\*, \*lait\* entier en poudre)"; 565, 41, 25, 38, 34, 8,1, 0,02.
 - Purée de framboise: none; "framboise"; 50, 0,3, 0, 10, 10, 1, 0.
 - Lait entier: lait; "\*lait\* entier"; 65, 3,6, 2,3, 4,8, 4,8, 3,2, 0,1.
 - Thé vert en vrac, Café en grains, Thé matcha: none; their names; 290, 2, 0,3, 40, 0, 25, 0,01; 350, 15, 6, 30, 7, 13, 0,01; 320, 5, 1, 40, 0, 30, 0,01.
@@ -1132,6 +1132,8 @@ Each case of this fifth part is a recipe of the example data set (`src/recipes.r
 - Limonade 33 cl, resold as it is: none; its name; 40, 0, 0, 10, 10, 0, 0.
 - Citron vert: neither allergens nor values typed, no name on the label.
 - The packagings hold none.
+
+The cereal that brings a gluten and the nut a fruit à coque names are recorded on the article (decided by Bram on 2026-12-24): the farine T55 records blé, and no article of the set contains nuts. The tables of the cases below name the allergen alone; the poster and the window labels, proven by their own tickets, print it with its kind, "Gluten (blé)".
 
 How a case is computed:
 

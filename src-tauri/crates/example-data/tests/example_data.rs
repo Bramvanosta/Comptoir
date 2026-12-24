@@ -6,12 +6,12 @@
 
 use comptoir_example_data::{
     Counted, ExampleAllergen, ExampleArticle, ExampleArticleType, ExampleCalendarMonth,
-    ExampleChargeKind, ExampleChargePeriod, ExampleComponent, ExampleData, ExampleEstimate,
-    ExampleForecast, ExampleForecastCharge, ExampleInvoice, ExampleInvoiceLine,
-    ExampleInvoiceLineLink, ExampleMonth, ExampleNutrition, ExampleOffer, ExampleProduct,
-    ExamplePurchasePrice, ExampleRecipe, ExampleSaleWay, ExampleScenarioChange, ExampleSeason,
-    ExampleSharedSales, Nutrients, Per, REFERENCE_CASES_FILE, ReferenceCase, ReferenceLine,
-    example_data, label_cases, reference_cases, rounded,
+    ExampleCereal, ExampleChargeKind, ExampleChargePeriod, ExampleComponent, ExampleData,
+    ExampleEstimate, ExampleForecast, ExampleForecastCharge, ExampleInvoice, ExampleInvoiceLine,
+    ExampleInvoiceLineLink, ExampleMonth, ExampleNut, ExampleNutrition, ExampleOffer,
+    ExampleProduct, ExamplePurchasePrice, ExampleRecipe, ExampleSaleWay, ExampleScenarioChange,
+    ExampleSeason, ExampleSharedSales, Nutrients, Per, REFERENCE_CASES_FILE, ReferenceCase,
+    ReferenceLine, example_data, label_cases, reference_cases, rounded,
 };
 use comptoir_kernel::{
     Amount, BigInt, CalendarDay, Duration, Quantity, Ratio, Sign, Unit, UnitPrice,
@@ -3278,6 +3278,75 @@ fn cpt_26_15_ac1_types_thirteen_articles_of_the_fourteen_ingredients_or_resold_f
             .as_ref()
             .map(|nutrition| nutrition.offer_id),
         Some(None)
+    );
+}
+
+#[test]
+fn cpt_26_15_records_blé_as_the_cereal_of_the_gluten_of_the_farine_t55_and_no_nut_nor_cereal_elsewhere()
+ {
+    let data = example_data();
+    let kinds: Vec<(&str, Vec<&str>, Vec<&str>)> = data
+        .articles
+        .iter()
+        .filter_map(|article| {
+            let allergens = article.allergens.as_ref()?;
+            (!allergens.cereals.is_empty() || !allergens.nuts.is_empty()).then(|| {
+                (
+                    article.name,
+                    allergens
+                        .cereals
+                        .iter()
+                        .map(|cereal| cereal.name())
+                        .collect(),
+                    allergens.nuts.iter().map(|nut| nut.name()).collect(),
+                )
+            })
+        })
+        .collect();
+    assert_eq!(kinds, vec![("Farine T55", vec!["blé"], vec![])]);
+    let farine = data
+        .articles
+        .iter()
+        .find(|article| article.name == "Farine T55")
+        .unwrap();
+    assert_eq!(
+        farine.allergens.as_ref().unwrap().cereals,
+        vec![ExampleCereal::Wheat]
+    );
+    assert_eq!(
+        [
+            ExampleCereal::Wheat,
+            ExampleCereal::Rye,
+            ExampleCereal::Barley,
+            ExampleCereal::Oats,
+            ExampleCereal::Spelt,
+            ExampleCereal::Kamut
+        ]
+        .map(ExampleCereal::name),
+        ["blé", "seigle", "orge", "avoine", "épeautre", "kamut"]
+    );
+    assert_eq!(
+        [
+            ExampleNut::Almonds,
+            ExampleNut::Hazelnuts,
+            ExampleNut::Walnuts,
+            ExampleNut::Cashews,
+            ExampleNut::Pecans,
+            ExampleNut::BrazilNuts,
+            ExampleNut::Pistachios,
+            ExampleNut::Macadamia
+        ]
+        .map(ExampleNut::name),
+        [
+            "amandes",
+            "noisettes",
+            "noix",
+            "cajou",
+            "pécan",
+            "Brésil",
+            "pistaches",
+            "macadamia"
+        ]
     );
 }
 

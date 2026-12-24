@@ -54,18 +54,19 @@ pub use reference_cases::{
 pub use shapes::{
     ExampleAid, ExampleAllergen, ExampleAllergens, ExampleAppliance, ExampleArticle,
     ExampleArticleType, ExampleBasketLine, ExampleCalendarMonth, ExampleCategory,
-    ExampleCategoryColour, ExampleCategoryIcon, ExampleChangeOfAScenario, ExampleChannel,
-    ExampleChargeChange, ExampleChargeKind, ExampleChargePeriod, ExampleComponent,
+    ExampleCategoryColour, ExampleCategoryIcon, ExampleCereal, ExampleChangeOfAScenario,
+    ExampleChannel, ExampleChargeChange, ExampleChargeKind, ExampleChargePeriod, ExampleComponent,
     ExampleContributionBase, ExampleData, ExampleEstimate, ExampleFinancing, ExampleFixedCharge,
     ExampleFixedChargeAmount, ExampleForecast, ExampleForecastCharge, ExampleForecastSale,
     ExampleForecastSettings, ExampleHelper, ExampleIngredient, ExampleInvestment, ExampleInvoice,
     ExampleInvoiceAsRead, ExampleInvoiceLine, ExampleInvoiceLineLink, ExampleInvoiceToRead,
     ExampleKwhPrice, ExampleLabelConfirmed, ExampleLineAsRead, ExampleLoan, ExampleMarketPieces,
-    ExampleMonth, ExampleNestedRecipe, ExampleNutrition, ExampleOffer, ExamplePackaging,
-    ExampleProduct, ExampleProductionHours, ExampleProposal, ExamplePurchasePrice, ExampleRecipe,
-    ExampleSale, ExampleSaleWay, ExampleScenario, ExampleScenarioChange, ExampleSeason,
-    ExampleSharedSales, ExampleSource, ExampleStaff, ExampleStep, ExampleSupplier,
-    ExampleTargetHourlyRate, ExampleValuesSource, ExampleVatAtRate, ExampleVenue, ExampleYield,
+    ExampleMonth, ExampleNestedRecipe, ExampleNut, ExampleNutrition, ExampleOffer,
+    ExamplePackaging, ExampleProduct, ExampleProductionHours, ExampleProposal,
+    ExamplePurchasePrice, ExampleRecipe, ExampleSale, ExampleSaleWay, ExampleScenario,
+    ExampleScenarioChange, ExampleSeason, ExampleSharedSales, ExampleSource, ExampleStaff,
+    ExampleStep, ExampleSupplier, ExampleTargetHourlyRate, ExampleValuesSource, ExampleVatAtRate,
+    ExampleVenue, ExampleYield,
 };
 
 /// A day the set writes, which is one: a day of the calendar written by hand.

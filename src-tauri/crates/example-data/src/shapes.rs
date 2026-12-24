@@ -199,6 +199,90 @@ impl ExampleAllergen {
 pub struct ExampleAllergens {
     pub contained: Vec<ExampleAllergen>,
     pub traces: Vec<ExampleAllergen>,
+    /// For an article containing gluten, the cereals that bring it, in the order of Annex II.
+    pub cereals: Vec<ExampleCereal>,
+    /// For an article containing nuts, which nuts, in the order of Annex II.
+    pub nuts: Vec<ExampleNut>,
+}
+
+/// A cereal containing gluten, as point 1 of Annex II lists them (decided by Bram on 2026-12-24):
+/// the poster and the window labels print "Gluten (blé)".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ExampleCereal {
+    Wheat,
+    Rye,
+    Barley,
+    Oats,
+    Spelt,
+    Kamut,
+}
+
+impl ExampleCereal {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Wheat => "wheat",
+            Self::Rye => "rye",
+            Self::Barley => "barley",
+            Self::Oats => "oats",
+            Self::Spelt => "spelt",
+            Self::Kamut => "kamut",
+        }
+    }
+
+    /// Its name as the papers print it: `blé`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Wheat => "blé",
+            Self::Rye => "seigle",
+            Self::Barley => "orge",
+            Self::Oats => "avoine",
+            Self::Spelt => "épeautre",
+            Self::Kamut => "kamut",
+        }
+    }
+}
+
+/// A nut, as point 8 of Annex II lists them (decided by Bram on 2026-12-24): the poster and the
+/// window labels print "Fruits à coque (noisettes)".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ExampleNut {
+    Almonds,
+    Hazelnuts,
+    Walnuts,
+    Cashews,
+    Pecans,
+    BrazilNuts,
+    Pistachios,
+    Macadamia,
+}
+
+impl ExampleNut {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Almonds => "almonds",
+            Self::Hazelnuts => "hazelnuts",
+            Self::Walnuts => "walnuts",
+            Self::Cashews => "cashews",
+            Self::Pecans => "pecans",
+            Self::BrazilNuts => "brazil_nuts",
+            Self::Pistachios => "pistachios",
+            Self::Macadamia => "macadamia",
+        }
+    }
+
+    /// Its name as the papers print it: `noisettes`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Almonds => "amandes",
+            Self::Hazelnuts => "noisettes",
+            Self::Walnuts => "noix",
+            Self::Cashews => "cajou",
+            Self::Pecans => "pécan",
+            Self::BrazilNuts => "Brésil",
+            Self::Pistachios => "pistaches",
+            Self::Macadamia => "macadamia",
+        }
+    }
 }
 
 /// Where the values of an article come from: the keys of the values sources of Purchasing
