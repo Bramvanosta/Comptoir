@@ -3237,3 +3237,11 @@ Claude's calls of 2026-12-24, made while building CPT-26.18 where choices 13, 15
 - **A copy keeps both.** A recipe duplicated keeps the weight after baking and the mark of its original, as it keeps its yield.
 - **The sheet writes the weight too.** The batch of the technical sheet, whose subtitle the mockups write "Tartes et flans, 12 pièces de 100 g par fournée", writes the weight as the page of the recipe does; the tile of the list of recipes keeps "12 pièces".
 - **A deletion keeps both.** The entry of the deletion of a recipe holds its weight after baking and its mark, so that undoing it gives the recipe back whole; its creation records neither, a recipe being created without them.
+
+### The weight after baking and the mark in the yield's form
+
+Claude's calls of 2026-12-24, made while building CPT-26.23 where choices 13 and 16 of "The choices of the tickets of AL" and the mockups M1 and M13 leave a detail open; Bram can reverse each.
+
+- **The mark for every yield.** "Sans valeurs nutritionnelles" shows whatever the unit of the yield, a base in kilograms included, as choice 16 lets any recipe be marked; the weight after baking shows for a yield in pieces alone.
+- **The words of a refused weight.** A weight the core refuses says "Écris un poids plus grand que zéro, comme 70 ou 1,5, ou vide le champ.", as the weight of a piece of an article does; emptied, the field takes the weight away.
+- **Sent when changed.** The form sends the weight and the mark only when they differ from what the recipe holds, so that a change of the yield alone journals the yield alone; a weight kept in kilograms is shown and sent in kilograms.

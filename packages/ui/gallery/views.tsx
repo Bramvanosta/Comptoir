@@ -25,6 +25,7 @@ import { SHEET_VIEWS } from "./views/sheet.tsx";
 import { TABS_VIEWS } from "./views/tabs.tsx";
 import { TAG_VIEWS } from "./views/tag.tsx";
 import { CHANGE_VIEWS } from "./views/change.tsx";
+import { CHECKBOX_VIEWS } from "./views/checkbox.tsx";
 import { SEGMENTED_VIEWS, TWO_WAY_SWITCH_VIEWS } from "./views/two-way-switch.tsx";
 
 /** A view of the gallery: what it shows, alone on the page, under its name. */
@@ -62,6 +63,7 @@ export const VIEWS: readonly View[] = [
   ...PANEL_VIEWS,
   ...TAG_VIEWS,
   ...CHANGE_VIEWS,
+  ...CHECKBOX_VIEWS,
   ...BADGE_VIEWS,
   ...ICON_VIEWS,
   ...MARK_VIEWS,

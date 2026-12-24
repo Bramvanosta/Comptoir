@@ -1,0 +1,72 @@
+/* Prune A's box to check: the square 10 points before its label, a hint under the label, as the
+   form of the yield of a recipe draws "Sans valeurs nutritionnelles" (AL-M13-rendement). The gaps
+   are margins: Safari 13.1 has no gap in a flex container. */
+.ui-checkbox {
+  display: flex;
+  align-items: flex-start;
+}
+
+.ui-checkbox-box {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  margin-right: var(--space-10);
+}
+
+.ui-checkbox-box > input {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-4);
+  background: var(--surface);
+  -webkit-appearance: none;
+}
+
+.ui-checkbox-box > input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ui-checkbox-box > svg {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  color: var(--on-accent);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.ui-checkbox-box > input:checked + svg {
+  visibility: visible;
+}
+
+.ui-checkbox-box > input:focus {
+  outline: 0;
+}
+
+.ui-keys-focus .ui-checkbox-box > input:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ui-checkbox-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ui-checkbox-label {
+  font-size: var(--body-size);
+  font-weight: 600;
+  line-height: var(--body-leading);
+}
+
+.ui-checkbox-text > .ui-hint {
+  margin-top: 2px;
+}
