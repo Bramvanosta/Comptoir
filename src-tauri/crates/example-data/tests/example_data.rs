@@ -3678,6 +3678,97 @@ fn written_as_table_4(values: &Six) -> [String; 8] {
 }
 
 /// The articles a recipe reaches through its bases at any depth, in the order they are reached.
+/// What brings an allergen into a recipe, as the detail of its allergens writes it: each own
+/// ingredient named by its article alone when only own ingredients bring it ("Farine T55",
+/// call 1 of "The missing mockups of AL"); otherwise each component that brings it, named as the
+/// recipe holds it with its note, one on demand said "sur demande", then after "par" the
+/// articles that carry it in the order they are reached. Every name but the first is lowered,
+/// unless its second letter is a capital too (choice 23).
+fn brought_by(data: &ExampleData, recipe: &ExampleRecipe, allergen: ExampleAllergen) -> String {
+    let carries = |article: &ExampleArticle| {
+        article
+            .allergens
+            .as_ref()
+            .is_some_and(|allergens| allergens.contained.contains(&allergen))
+    };
+    let mut bringers: Vec<(&ExampleComponent, String)> = Vec::new();
+    for component in &recipe.components {
+        let brings = match component {
+            ExampleComponent::Ingredient(ingredient) => carries(found(
+                data.articles
+                    .iter()
+                    .find(|article| article.id == ingredient.article_id),
+                "article",
+            )),
+            ExampleComponent::Recipe(nested) => {
+                articles_reached(data, recipe_of(data, nested.nested_recipe_id))
+                    .into_iter()
+                    .any(carries)
+            }
+        };
+        if !brings {
+            continue;
+        }
+        let named = match component {
+            ExampleComponent::Ingredient(ingredient) if ingredient.on_demand => {
+                "Sur demande".to_string()
+            }
+            ExampleComponent::Ingredient(ingredient) => match ingredient.note {
+                Some(note) => format!("{} {note}", component_name(data, component)),
+                None => component_name(data, component).to_string(),
+            },
+            ExampleComponent::Recipe(_) => component_name(data, component).to_string(),
+        };
+        bringers.push((component, named));
+    }
+    let own_alone = bringers.iter().all(|(component, _)| {
+        matches!(component, ExampleComponent::Ingredient(ingredient) if !ingredient.on_demand)
+    });
+    let mut names: Vec<String> = Vec::new();
+    if own_alone {
+        for (component, _) in &bringers {
+            let article = component_name(data, component).to_string();
+            if !names.contains(&article) {
+                names.push(article);
+            }
+        }
+    } else {
+        names.extend(bringers.into_iter().map(|(_, named)| named));
+        let carriers: Vec<&str> = articles_reached(data, recipe)
+            .into_iter()
+            .filter(|article| carries(article))
+            .map(|article| article.name)
+            .collect();
+        let last = names.pop().expect("a component brings it");
+        names.push(format!("{last}, par {}", lowered(carriers[0])));
+        names.extend(carriers[1..].iter().map(|carrier| carrier.to_string()));
+    }
+    names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| {
+            if index == 0 {
+                name.clone()
+            } else {
+                lowered(name)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A name with its first letter lowered, unless its second is a capital too (choice 23).
+fn lowered(name: &str) -> String {
+    let mut letters = name.chars();
+    let first = letters.next().expect("a name");
+    let second = letters.next();
+    if second.is_some_and(char::is_uppercase) {
+        name.to_string()
+    } else {
+        first.to_lowercase().chain(name.chars().skip(1)).collect()
+    }
+}
+
 fn articles_reached<'set>(
     data: &'set ExampleData,
     recipe: &ExampleRecipe,
@@ -3775,6 +3866,18 @@ fn cpt_26_15_writes_each_case_of_the_fifth_part_from_the_set_allergens_values_an
             "{name}"
         );
         assert_eq!(case.to_complete, to_complete, "{name}");
+        for line in &case.allergens {
+            let allergen = ExampleAllergen::ALL
+                .into_iter()
+                .find(|allergen| allergen.name() == line.allergen)
+                .expect("an allergen of Annex II");
+            assert_eq!(
+                line.brought_by,
+                brought_by(&data, recipe, allergen),
+                "{name}: {}",
+                line.allergen
+            );
+        }
 
         // Its values, line by line, its batch and what it writes.
         if recipe.without_nutrition_values {

@@ -3513,7 +3513,7 @@ fn a_label_case() -> Vec<&'static str> {
         "",
         "| Allergen | Brought by |",
         "| --- | --- |",
-        "| Gluten | Farine T55, par farine T55 |",
+        "| Gluten | Farine T55 |",
         "",
         "Traces: none",
         "",
@@ -3577,7 +3577,7 @@ fn cpt_26_15_reads_a_case_of_a_label_its_allergens_its_values_and_its_list() {
         case.allergens,
         [BroughtBy {
             allergen: "Gluten".to_string(),
-            brought_by: "Farine T55, par farine T55".to_string(),
+            brought_by: "Farine T55".to_string(),
         }]
     );
     assert!(case.traces.is_empty());

@@ -13,7 +13,8 @@ use crate::reference_cases::{
 };
 
 /// An allergen of the recipe, or a trace, and what brings it, as the detail of the allergens
-/// writes it: `Crème citron, pâte sucrée, par farine T55`.
+/// writes it: `Crème citron, pâte sucrée, par farine T55` through a base, `Farine T55` for an own
+/// ingredient alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BroughtBy {
     /// Its name, as Annex II writes it: `Œufs`.

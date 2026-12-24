@@ -1137,7 +1137,7 @@ The cereal that brings a gluten and the nut a fruit à coque names are recorded 
 
 How a case is computed:
 
-- The allergens of a recipe are those of the articles it reaches, through its bases at any depth, in the order of Annex II of Regulation (EU) 1169/2011. Each is brought by the components of the recipe that reach it, in its order, each named as the recipe holds it, with its note, a component on demand said "sur demande", then, after "par", the articles that carry it, in the order they are reached. A name is written with its first letter lowered, unless its second is a capital too, and the line with a capital (choice 23).
+- The allergens of a recipe are those of the articles it reaches, through its bases at any depth, in the order of Annex II of Regulation (EU) 1169/2011. When only the recipe's own ingredients bring it, each is named by its article alone ("Farine T55"; decided by Bram on 2026-12-24, docs/decisions.md, "The missing mockups of AL", call 1). Otherwise, through a base, it is brought by the components of the recipe that reach it, in its order, each named as the recipe holds it, with its note, a component on demand said "sur demande", then, after "par", the articles that carry it, in the order they are reached. A name is written with its first letter lowered, unless its second is a capital too, and the line with a capital (choice 23).
 - Its traces are those of the articles it reaches, less what it contains (choice 10). What is to complete is each article it reaches whose allergens are not typed.
 - The weight a component puts into the bowl is its quantity in a mass, its loss not applied; in pieces, converted with the weight of a piece of the article (125 g for a citron jaune, 80 g for a citron vert); in millilitres, none, the set giving no weight of a litre. A base in a mass weighs its quantity; a base in pieces weighs the weight of its own ingredients for its yield times the pieces taken, none when one of its own has none ("The total weight of the ingredients of a recipe").
 - What a component brings to a batch: an article, its weight times its values per 100 g, divided by 100; a base, its values for a batch times the share of its batch the recipe takes, its quantity divided by its yield. A component counts for nothing when its article has no values typed, when its weight is unknown, or when it is a recipe marked without nutrition values; a component on demand is left out (choice 9).
@@ -1162,8 +1162,8 @@ Allergens: 2 of 14
 
 | Allergen | Brought by |
 | --- | --- |
-| Gluten | Farine T55, par farine T55 |
-| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
+| Gluten | Farine T55 |
+| Œufs | Oeufs entiers liquides |
 
 Traces: none
 
@@ -1204,9 +1204,9 @@ Allergens: 3 of 14
 
 | Allergen | Brought by |
 | --- | --- |
-| Gluten | Farine T55, par farine T55 |
-| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
-| Lait | Beurre doux 82 %, par beurre doux 82 % |
+| Gluten | Farine T55 |
+| Œufs | Oeufs entiers liquides |
+| Lait | Beurre doux 82 % |
 
 Traces: none
 
@@ -1251,7 +1251,7 @@ Allergens: 3 of 14
 | --- | --- |
 | Gluten | Crème pâtissière vanille, par farine T55 |
 | Œufs | Crème pâtissière vanille, oeufs entiers liquides, par oeufs entiers liquides |
-| Lait | Beurre doux 82 %, par beurre doux 82 % |
+| Lait | Beurre doux 82 % |
 
 Traces: none
 
@@ -1299,7 +1299,7 @@ Allergens: 1 of 14
 
 | Allergen | Brought by |
 | --- | --- |
-| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
+| Œufs | Oeufs entiers liquides |
 
 Traces: none
 
@@ -1454,14 +1454,14 @@ Allergens: 4 of 14
 
 | Allergen | Brought by |
 | --- | --- |
-| Gluten | Farine T55, par farine T55 |
-| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
-| Soja | Chocolat noir 64 %, par chocolat noir 64 % |
-| Lait | Beurre doux 82 %, chocolat noir 64 %, par beurre doux 82 %, chocolat noir 64 % |
+| Gluten | Farine T55 |
+| Œufs | Oeufs entiers liquides |
+| Soja | Chocolat noir 64 % |
+| Lait | Beurre doux 82 %, chocolat noir 64 % |
 
 | Trace | Brought by |
 | --- | --- |
-| Fruits à coque | Chocolat noir 64 %, par chocolat noir 64 % |
+| Fruits à coque | Chocolat noir 64 % |
 
 To complete: none
 
@@ -1505,9 +1505,9 @@ Allergens: 3 of 14
 
 | Allergen | Brought by |
 | --- | --- |
-| Gluten | Farine T55, par farine T55 |
-| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
-| Lait | Beurre doux 82 %, par beurre doux 82 % |
+| Gluten | Farine T55 |
+| Œufs | Oeufs entiers liquides |
+| Lait | Beurre doux 82 % |
 
 Traces: none
 
@@ -1553,7 +1553,7 @@ Allergens: 3 of 14
 | --- | --- |
 | Gluten | Crème pâtissière vanille, farine T55, par farine T55 |
 | Œufs | Crème pâtissière vanille, oeufs entiers liquides, par oeufs entiers liquides |
-| Lait | Beurre doux 82 %, par beurre doux 82 % |
+| Lait | Beurre doux 82 % |
 
 Traces: none
 
@@ -1599,14 +1599,14 @@ Allergens: 4 of 14
 
 | Allergen | Brought by |
 | --- | --- |
-| Gluten | Farine T55, par farine T55 |
-| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
-| Soja | Chocolat noir 64 %, par chocolat noir 64 % |
-| Lait | Chocolat noir 64 %, par chocolat noir 64 % |
+| Gluten | Farine T55 |
+| Œufs | Oeufs entiers liquides |
+| Soja | Chocolat noir 64 % |
+| Lait | Chocolat noir 64 % |
 
 | Trace | Brought by |
 | --- | --- |
-| Fruits à coque | Chocolat noir 64 %, par chocolat noir 64 % |
+| Fruits à coque | Chocolat noir 64 % |
 
 To complete: none
 
@@ -1677,7 +1677,7 @@ Allergens: 1 of 14
 
 | Allergen | Brought by |
 | --- | --- |
-| Lait | Lait entier, par lait entier |
+| Lait | Lait entier |
 
 Traces: none
 
@@ -1704,7 +1704,7 @@ Allergens: 1 of 14
 
 | Allergen | Brought by |
 | --- | --- |
-| Lait | Lait entier, par lait entier |
+| Lait | Lait entier |
 
 Traces: none
 
@@ -1731,7 +1731,7 @@ Allergens: 1 of 14
 
 | Allergen | Brought by |
 | --- | --- |
-| Lait | Lait entier, par lait entier |
+| Lait | Lait entier |
 
 Traces: none
 
