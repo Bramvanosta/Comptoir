@@ -3488,3 +3488,467 @@ fn refuses_a_case_of_the_forecast_without_a_figure_or_a_line_of_a_table_naming_i
         )
     );
 }
+
+// The fifth part, the allergens, the values and the labels (CPT-26.15): the parser reads a case and
+// refuses what it cannot read, naming the line; the cases of the ticket read as it writes them.
+
+use comptoir_example_data::{
+    BroughtBy, Counted, LABEL_PART, LabelCase, ListPart, Per, WrittenValues, label_cases,
+};
+
+/// A case of a label, valid, as the lines of a file: the tests change one line and read it.
+fn a_label_case() -> Vec<&'static str> {
+    vec![
+        LABEL_PART,
+        "",
+        "## Sablé exemple",
+        "",
+        "Yield: 10 pieces",
+        "",
+        "Weight after baking: 20 g",
+        "",
+        "Nutrition values: drawn from the components",
+        "",
+        "Allergens: 1 of 14",
+        "",
+        "| Allergen | Brought by |",
+        "| --- | --- |",
+        "| Gluten | Farine T55, par farine T55 |",
+        "",
+        "Traces: none",
+        "",
+        "To complete: Citron vert",
+        "",
+        "| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Farine T55 | 200 g | 2,4 g | 0,4 g | 144 g | 3 g | 20 g | 0 g | 677,6 kcal |",
+        "| Citron vert | 80 g | not typed | not typed | not typed | not typed | not typed | not typed | not typed |",
+        "| Batch | 280 g | 2,4 g | 0,4 g | 144 g | 3 g | 20 g | 0 g | 677,6 kcal |",
+        "",
+        "Energy of a batch: 2 876,8 kJ, 677,6 kcal",
+        "",
+        "| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| 100 g | 1 438 kJ | 339 kcal | 1,2 g | 0,2 g | 72 g | 1,5 g | 10 g | 0 g |",
+        "| piece | 288 kJ | 68 kcal | < 0,5 g | < 0,1 g | 14 g | < 0,5 g | 2,0 g | 0 g |",
+        "",
+        "List: farine de **blé**, citron vert",
+        "",
+        "| Part | Within | Weight |",
+        "| --- | --- | --- |",
+        "| farine de blé |  | 200 g |",
+        "| citron vert |  | 80 g |",
+    ]
+}
+
+const LABEL_HEADING: usize = 3;
+const LABEL_ALLERGEN_ROW: usize = 15;
+const LABEL_COMPONENT_ROW: usize = 23;
+const LABEL_BATCH_ROW: usize = 25;
+const LABEL_ENERGY: usize = 27;
+const LABEL_WRITTEN_ROW: usize = 31;
+const LABEL_PART_ROW: usize = 39;
+
+fn label_with_line(number: usize, text: Option<&'static str>) -> String {
+    let mut lines = a_label_case();
+    match text {
+        Some(text) => lines[number - 1] = text,
+        None => {
+            lines.remove(number - 1);
+        }
+    }
+    lines.join("\n")
+}
+
+#[test]
+fn cpt_26_15_reads_a_case_of_a_label_its_allergens_its_values_and_its_list() {
+    let read = parse_reference_file(&a_label_case().join("\n")).expect("the case is read");
+
+    let [case] = read.labels.as_slice() else {
+        panic!("one case: {read:?}");
+    };
+    assert!(read.material_costs.is_empty() && read.forecasts.is_empty());
+    assert_eq!(case.recipe, "Sablé exemple");
+    assert_eq!(case.r#yield, Quantity::of(10, Unit::Piece));
+    assert_eq!(case.weight_after_baking, Some(Quantity::of(20, Unit::Gram)));
+    assert!(!case.without_nutrition_values);
+    assert_eq!(case.allergen_count, 1);
+    assert_eq!(
+        case.allergens,
+        [BroughtBy {
+            allergen: "Gluten".to_string(),
+            brought_by: "Farine T55, par farine T55".to_string(),
+        }]
+    );
+    assert!(case.traces.is_empty());
+    assert_eq!(case.to_complete, ["Citron vert"]);
+    let Counted::Values(flour) = &case.components[0].counted else {
+        panic!("the flour counts: {case:?}");
+    };
+    assert_eq!(flour.fat, Ratio::of(12, 5));
+    assert_eq!(flour.energy, Ratio::of(3388, 5));
+    assert_eq!(case.components[1].counted, Counted::NotTyped);
+    assert_eq!(
+        case.batch.as_ref().map(|batch| batch.weight.clone()),
+        Some(Quantity::of(280, Unit::Gram))
+    );
+    assert_eq!(case.batch_energy_kj, Some(Ratio::of(14384, 5)));
+    assert_eq!(case.written[1].per, Per::Piece);
+    assert_eq!(case.written[1].fat, "< 0,5 g");
+    assert_eq!(case.list, "farine de **blé**, citron vert");
+    assert_eq!(
+        case.parts[1],
+        ListPart {
+            part: "citron vert".to_string(),
+            within: None,
+            weight: Some(Quantity::of(80, Unit::Gram)),
+        }
+    );
+}
+
+#[test]
+fn cpt_26_15_refuses_each_malformed_line_of_a_label_naming_its_line() {
+    let cases = [
+        (LABEL_ALLERGEN_ROW, "| Gluten |"),
+        (
+            LABEL_COMPONENT_ROW,
+            "| Farine T55 | 200 g | 2,4 kg | 0,4 g | 144 g | 3 g | 20 g | 0 g | 677,6 kcal |",
+        ),
+        (
+            LABEL_COMPONENT_ROW,
+            "| Farine T55 | 200 g | not typed | 0,4 g | 144 g | 3 g | 20 g | 0 g | 677,6 kcal |",
+        ),
+        (
+            LABEL_BATCH_ROW,
+            "| Batch | no weight | 2,4 g | 0,4 g | 144 g | 3 g | 20 g | 0 g | 677,6 kcal |",
+        ),
+        (LABEL_ENERGY, "Energy of a batch: 2 876,8 kJ"),
+        (
+            LABEL_WRITTEN_ROW,
+            "| 50 g | 1 438 kJ | 339 kcal | 1,2 g | 0,2 g | 72 g | 1,5 g | 10 g | 0 g |",
+        ),
+        (
+            LABEL_WRITTEN_ROW,
+            "| 100 g | 1 438 kcal | 339 kcal | 1,2 g | 0,2 g | 72 g | 1,5 g | 10 g | 0 g |",
+        ),
+        (LABEL_PART_ROW, "| farine de blé |  | beaucoup |"),
+        (11, "Allergens: 15 of 14"),
+        (9, "Nutrition values: some"),
+        (18, "| Trace | Brought by |"),
+    ];
+
+    for (line, text) in cases {
+        let refusal = refusal_of(&label_with_line(line, Some(text)));
+        assert!(
+            refusal.starts_with(&format!("reference-cases.md, line {line}: ")),
+            "{text}: {refusal}"
+        );
+    }
+}
+
+#[test]
+fn cpt_26_15_refuses_a_case_of_a_label_that_misses_a_line_or_holds_values_it_is_marked_without_naming_its_heading()
+ {
+    let heading = format!("reference-cases.md, line {LABEL_HEADING}: the case of Sablé exemple");
+    for line in [5, 7, 9, 11, 17, 19, 34] {
+        let refusal = refusal_of(&label_with_line(line, None));
+        assert!(refusal.starts_with(&heading), "line {line}: {refusal}");
+    }
+    let marked = label_with_line(9, Some("Nutrition values: none, marked without them"));
+    assert!(refusal_of(&marked).starts_with(&heading));
+    let another_kcal = label_with_line(
+        LABEL_ENERGY,
+        Some("Energy of a batch: 2 876,8 kJ, 600 kcal"),
+    );
+    assert!(refusal_of(&another_kcal).starts_with(&heading));
+}
+
+/// An exact figure as the file writes it: `5 925,675`.
+fn exact(text: &str) -> Ratio {
+    Ratio::parse(text).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+fn label_case(recipe: &str) -> LabelCase {
+    label_cases()
+        .into_iter()
+        .find(|case| case.recipe == recipe)
+        .unwrap_or_else(|| panic!("reference-cases.md has no label of {recipe}"))
+}
+
+fn brought(lines: &[BroughtBy]) -> Vec<(&str, &str)> {
+    lines
+        .iter()
+        .map(|line| (line.allergen.as_str(), line.brought_by.as_str()))
+        .collect()
+}
+
+/// The values written for 100 g or a piece: energy in kJ and kcal, fat, saturates, carbohydrate,
+/// sugars, protein and salt.
+fn written_for(case: &LabelCase, per: Per) -> Option<[&str; 8]> {
+    case.written.iter().find(|written| written.per == per).map(
+        |WrittenValues {
+             energy_kj,
+             energy_kcal,
+             fat,
+             saturates,
+             carbohydrate,
+             sugars,
+             protein,
+             salt,
+             ..
+         }| {
+            [
+                energy_kj.as_str(),
+                energy_kcal.as_str(),
+                fat.as_str(),
+                saturates.as_str(),
+                carbohydrate.as_str(),
+                sugars.as_str(),
+                protein.as_str(),
+                salt.as_str(),
+            ]
+        },
+    )
+}
+
+fn kcal_of(case: &LabelCase, component: &str) -> Ratio {
+    let line = case
+        .components
+        .iter()
+        .find(|line| line.component == component)
+        .unwrap_or_else(|| panic!("{} has no line {component}", case.recipe));
+    match &line.counted {
+        Counted::Values(nutrients) => nutrients.energy.clone(),
+        counted => panic!("{component} counts for nothing: {counted:?}"),
+    }
+}
+
+#[test]
+fn cpt_26_15_ac2_the_tart_has_3_allergens_no_trace_the_citron_vert_to_type_and_2_065_kj_494_kcal_per_100_g_and_per_piece()
+ {
+    let tart = label_case("Tartelette citron meringuée");
+    let batch = tart.batch.clone().expect("the tart's batch").nutrients;
+
+    assert_eq!(tart.allergen_count, 3);
+    assert_eq!(
+        brought(&tart.allergens),
+        [
+            ("Gluten", "Crème citron, pâte sucrée, par farine T55"),
+            (
+                "Œufs",
+                "Crème citron, pâte sucrée, meringue italienne, par oeufs entiers liquides"
+            ),
+            (
+                "Lait",
+                "Crème citron, pâte sucrée, beurre doux 82 % pour les moules, par beurre doux 82 %"
+            ),
+        ]
+    );
+    assert!(tart.traces.is_empty());
+    assert_eq!(tart.to_complete, ["Citron vert"]);
+    assert_eq!(
+        (batch.fat, batch.carbohydrate, batch.protein),
+        (exact("322,493"), exact("679,649"), exact("76,1605"))
+    );
+    assert_eq!(batch.energy, exact("5 925,675"));
+    assert_eq!(tart.batch_energy_kj, Some(exact("24 781,0025")));
+    assert_eq!(
+        [
+            "Crème citron",
+            "Pâte sucrée",
+            "Meringue italienne",
+            "Beurre doux 82 %"
+        ]
+        .map(|component| kcal_of(&tart, component)),
+        ["2 622,76", "1 889,07", "1 265,125", "148,72"].map(exact)
+    );
+    let citron_vert = tart
+        .components
+        .iter()
+        .find(|line| line.component == "Citron vert")
+        .expect("the citron vert's line");
+    assert_eq!(citron_vert.counted, Counted::NotTyped);
+    let expected = [
+        "2 065 kJ", "494 kcal", "27 g", "16 g", "57 g", "47 g", "6,3 g", "0,13 g",
+    ];
+    assert_eq!(written_for(&tart, Per::HundredGrams), Some(expected));
+    assert_eq!(written_for(&tart, Per::Piece), Some(expected));
+    assert_eq!(
+        tart.weight_after_baking,
+        Some(Quantity::of(100, Unit::Gram))
+    );
+}
+
+/// The parts of a list inside a base, none for the top of the list, and their weights.
+fn parts_within<'case>(case: &'case LabelCase, within: Option<&str>) -> Vec<(&'case str, Ratio)> {
+    case.parts
+        .iter()
+        .filter(|part| part.within.as_deref() == within)
+        .map(|part| {
+            let weight = part.weight.as_ref().expect("a weight");
+            assert_eq!(weight.unit(), Unit::Gram, "{}", part.part);
+            (part.part.as_str(), weight.value().clone())
+        })
+        .collect()
+}
+
+fn grams(values: &[i64]) -> Vec<Ratio> {
+    values.iter().map(|value| Ratio::from(*value)).collect()
+}
+
+#[test]
+fn cpt_26_15_ac3_the_tarts_list_gives_each_part_by_the_weight_it_puts_into_the_bowl_each_base_with_its_own_in_brackets()
+ {
+    let tart = label_case("Tartelette citron meringuée");
+
+    assert_eq!(
+        tart.list,
+        "crème citron (jus de citron, **beurre**, sucre, crème pâtissière vanille (**œufs**, \
+         sucre, farine de **blé**), **œufs**), pâte sucrée (farine de **blé**, **beurre**, sucre, \
+         **œufs**), meringue italienne (sucre, **œufs**), citron vert, **beurre**"
+    );
+    let top = parts_within(&tart, None);
+    assert_eq!(
+        top.iter().map(|(part, _)| *part).collect::<Vec<_>>(),
+        [
+            "crème citron",
+            "pâte sucrée",
+            "meringue italienne",
+            "citron vert",
+            "beurre"
+        ]
+    );
+    assert_eq!(
+        top.into_iter()
+            .map(|(_, weight)| weight)
+            .collect::<Vec<_>>(),
+        grams(&[600, 360, 300, 80, 20])
+    );
+    assert_eq!(
+        parts_within(&tart, Some("crème citron"))
+            .into_iter()
+            .map(|(_, weight)| weight)
+            .collect::<Vec<_>>(),
+        grams(&[1250, 460, 400, 360, 225])
+    );
+}
+
+#[test]
+fn cpt_26_15_ac4_the_cookie_the_flan_and_the_entremets_read_their_allergens_their_traces_their_values_and_the_cookies_list()
+ {
+    let cookie = label_case("Cookie chocolat");
+    let flan = label_case("Flan vanille");
+    let entremets = label_case("Entremets framboise");
+    let names = |case: &LabelCase| -> Vec<String> {
+        case.allergens
+            .iter()
+            .map(|line| line.allergen.clone())
+            .collect()
+    };
+    let traces = |case: &LabelCase| -> Vec<String> {
+        case.traces
+            .iter()
+            .map(|line| line.allergen.clone())
+            .collect()
+    };
+
+    assert_eq!(names(&cookie), ["Gluten", "Œufs", "Soja", "Lait"]);
+    assert_eq!(traces(&cookie), ["Fruits à coque"]);
+    assert_eq!(
+        written_for(&cookie, Per::HundredGrams),
+        Some([
+            "2 157 kJ", "517 kcal", "33 g", "20 g", "47 g", "25 g", "7,2 g", "0,06 g"
+        ])
+    );
+    assert_eq!(
+        written_for(&cookie, Per::Piece),
+        Some([
+            "1 186 kJ", "285 kcal", "18 g", "11 g", "26 g", "14 g", "4,0 g", "0,03 g"
+        ])
+    );
+    assert_eq!(
+        cookie.list,
+        "farine de **blé**, chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, \
+         émulsifiant : lécithine de **soja**, **lait** entier en poudre), **beurre**, sucre, \
+         **œufs**"
+    );
+    // The chocolate is 350 g of the cookie's 1 480 g: 23,6 % of it, to the tenth.
+    let parts = parts_within(&cookie, None);
+    let whole = parts
+        .iter()
+        .fold(Ratio::zero(), |sum, (_, weight)| sum.plus(weight));
+    let chocolate = parts
+        .iter()
+        .find(|(part, _)| part.starts_with("chocolat noir 64 %"))
+        .map(|(_, weight)| weight.clone())
+        .expect("the chocolate's part");
+    let share = chocolate
+        .times(&Ratio::from(100))
+        .divided_by(&whole)
+        .expect("a weight");
+    assert_eq!(rounded(&share, 10), exact("23,6"));
+
+    assert_eq!(names(&flan), ["Gluten", "Œufs"]);
+    assert!(flan.traces.is_empty());
+    assert_eq!(
+        written_for(&flan, Per::HundredGrams),
+        Some([
+            "1 104 kJ", "262 kcal", "8,6 g", "2,4 g", "35 g", "30 g", "12 g", "0,30 g"
+        ])
+    );
+    assert_eq!(
+        written_for(&flan, Per::Piece),
+        Some([
+            "1 546 kJ", "367 kcal", "12 g", "3,4 g", "49 g", "42 g", "16 g", "0,42 g"
+        ])
+    );
+
+    assert_eq!(names(&entremets), ["Gluten", "Œufs", "Soja", "Lait"]);
+    assert_eq!(traces(&entremets), ["Fruits à coque"]);
+    assert_eq!(
+        written_for(&entremets, Per::HundredGrams).map(|written| [written[0], written[1]]),
+        Some(["1 399 kJ", "335 kcal"])
+    );
+    assert_eq!(
+        written_for(&entremets, Per::Piece).map(|written| [written[0], written[1]]),
+        Some(["18 183 kJ", "4 349 kcal"])
+    );
+    assert_eq!(
+        entremets.weight_after_baking,
+        Some(Quantity::of(1300, Unit::Gram))
+    );
+}
+
+#[test]
+fn cpt_26_15_ac5_the_paris_brest_gives_2_577_kj_and_621_kcal_a_piece_and_no_value_per_100_g_and_the_tea_lait_sur_demande_and_no_values()
+ {
+    let paris_brest = label_case("Paris-brest individuel");
+    let tea = label_case("Thé vert sencha");
+
+    assert_eq!(paris_brest.weight_after_baking, None);
+    assert_eq!(
+        written_for(&paris_brest, Per::Piece).map(|written| [written[0], written[1]]),
+        Some(["2 577 kJ", "621 kcal"])
+    );
+    assert_eq!(written_for(&paris_brest, Per::HundredGrams), None);
+
+    assert_eq!(
+        brought(&tea.allergens),
+        [("Lait", "Sur demande, par lait entier")]
+    );
+    assert!(tea.without_nutrition_values);
+    assert!(tea.components.is_empty() && tea.batch.is_none() && tea.written.is_empty());
+    assert_eq!(tea.list, "sucre, thé vert en vrac");
+}
+
+#[test]
+fn cpt_26_15_the_fifth_part_writes_one_case_per_recipe_of_the_set_in_its_order() {
+    let cases: Vec<String> = label_cases().into_iter().map(|case| case.recipe).collect();
+    let recipes: Vec<&str> = example_data()
+        .recipes
+        .iter()
+        .map(|recipe| recipe.name)
+        .collect();
+
+    assert_eq!(cases, recipes);
+}

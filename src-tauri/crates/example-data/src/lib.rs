@@ -5,8 +5,9 @@
 //! (M5); its forecast over three years (M4); and the reference cases of its costs, written by hand
 //! in `reference-cases.md` beside this crate's sources, the material cost of each recipe then the
 //! full cost and the margin of the products of M2, then the costs and the margins a price that changes
-//! changes (M3), then the forecast worked out line by line (M4), with their parser. No name, price
-//! or recipe in it is real.
+//! changes (M3), then the forecast worked out line by line (M4), then the allergens, the values
+//! and the label of each recipe (AL), with their parser. No name, price, recipe or label in it is
+//! real.
 //!
 //! Test and development code: no production crate depends on it (tests/dependency_rules.rs).
 
@@ -16,6 +17,7 @@ mod full_cost_cases;
 mod identifiers;
 mod invoice_files;
 mod invoices;
+mod label_cases;
 mod price_change_cases;
 mod profitability;
 mod purchases;
@@ -39,11 +41,15 @@ pub use identifiers::{
     supplier_id, target_hourly_rate_id,
 };
 pub use invoice_files::{ExampleInvoiceFile, INVOICES_FOLDER, invoice_files};
+pub use label_cases::{
+    BatchValues, BroughtBy, Counted, LabelCase, ListPart, Nutrients, Per, ValuesLine, WrittenValues,
+};
 pub use price_change_cases::{MarginChangeLine, PriceChangeCase, RecipeChangeLine, SidePrice};
 pub use reference_cases::{
-    FORECAST_PART, FULL_COST_PART, MalformedCase, PRICE_CHANGE_PART, PerUnit, REFERENCE_CASES_FILE,
-    ReferenceCase, ReferenceFile, ReferenceLine, forecast_cases, full_cost_cases,
-    parse_reference_cases, parse_reference_file, price_change_cases, reference_cases,
+    FORECAST_PART, FULL_COST_PART, LABEL_PART, MalformedCase, PRICE_CHANGE_PART, PerUnit,
+    REFERENCE_CASES_FILE, ReferenceCase, ReferenceFile, ReferenceLine, forecast_cases,
+    full_cost_cases, label_cases, parse_reference_cases, parse_reference_file, price_change_cases,
+    reference_cases,
 };
 pub use shapes::{
     ExampleAid, ExampleAllergen, ExampleAllergens, ExampleAppliance, ExampleArticle,

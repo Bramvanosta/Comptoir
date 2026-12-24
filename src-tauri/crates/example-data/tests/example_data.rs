@@ -5,12 +5,13 @@
 //! AC1, the facts of the labels.
 
 use comptoir_example_data::{
-    ExampleAllergen, ExampleArticle, ExampleArticleType, ExampleCalendarMonth, ExampleChargeKind,
-    ExampleChargePeriod, ExampleComponent, ExampleData, ExampleEstimate, ExampleForecast,
-    ExampleForecastCharge, ExampleInvoice, ExampleInvoiceLine, ExampleInvoiceLineLink,
-    ExampleMonth, ExampleNutrition, ExampleOffer, ExampleProduct, ExamplePurchasePrice,
-    ExampleRecipe, ExampleSaleWay, ExampleScenarioChange, ExampleSeason, ExampleSharedSales,
-    REFERENCE_CASES_FILE, ReferenceCase, ReferenceLine, example_data, reference_cases,
+    Counted, ExampleAllergen, ExampleArticle, ExampleArticleType, ExampleCalendarMonth,
+    ExampleChargeKind, ExampleChargePeriod, ExampleComponent, ExampleData, ExampleEstimate,
+    ExampleForecast, ExampleForecastCharge, ExampleInvoice, ExampleInvoiceLine,
+    ExampleInvoiceLineLink, ExampleMonth, ExampleNutrition, ExampleOffer, ExampleProduct,
+    ExamplePurchasePrice, ExampleRecipe, ExampleSaleWay, ExampleScenarioChange, ExampleSeason,
+    ExampleSharedSales, Nutrients, Per, REFERENCE_CASES_FILE, ReferenceCase, ReferenceLine,
+    example_data, label_cases, reference_cases, rounded,
 };
 use comptoir_kernel::{
     Amount, BigInt, CalendarDay, Duration, Quantity, Ratio, Sign, Unit, UnitPrice,
@@ -3260,11 +3261,7 @@ fn cpt_26_15_ac1_types_thirteen_articles_of_the_fourteen_ingredients_or_resold_f
             continue;
         };
         assert_eq!(
-            (
-                nutrition.source.key(),
-                nutrition.date.clone(),
-                nutrition.offer_id
-            ),
+            (nutrition.source.key(), nutrition.date, nutrition.offer_id),
             (
                 "supplier_label",
                 day("2026-11-30"),
@@ -3434,6 +3431,422 @@ fn cpt_26_15_ac1_renames_the_three_recipes_whose_names_call_a_nut_they_do_not_ho
         assert!(
             !REFERENCE_CASES_FILE.contains(name),
             "reference-cases.md still names {name}"
+        );
+    }
+}
+
+// CPT-26.15 AC1 to AC5: every case of the fifth part of reference-cases.md is worked out from the
+// set: its allergens, its traces, what is to complete, each line of its values, its batch, its
+// energy by Annex XIV, its values written by table 4, and the order of its list.
+
+/// What a component puts into the bowl, in grams: its quantity in a mass, its loss not applied; in
+/// pieces, with the weight of a piece of its article; none in millilitres. A nested recipe weighs
+/// its quantity in a mass, or the weight of its own ingredients for its yield times the pieces
+/// taken, none when one of its own has none.
+fn grams_into_the_bowl(data: &ExampleData, component: &ExampleComponent) -> Option<Ratio> {
+    let quantity = component.quantity();
+    if quantity.unit() == Unit::Gram || quantity.unit() == Unit::Kilogram {
+        return Some(
+            quantity
+                .in_unit(Unit::Gram, None)
+                .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+                .value()
+                .clone(),
+        );
+    }
+    match component {
+        ExampleComponent::Ingredient(ingredient) => {
+            let article = data
+                .articles
+                .iter()
+                .find(|article| article.id == ingredient.article_id)?;
+            let piece = article.piece_weight.as_ref()?;
+            (quantity.unit() == Unit::Piece).then(|| quantity.value().times(piece.value()))
+        }
+        ExampleComponent::Recipe(nested) => {
+            let held = recipe_of(data, nested.nested_recipe_id);
+            Some(weight_of_its_ingredients(data, held)?.times(&share_of(data, held.id, quantity)))
+        }
+    }
+}
+
+fn weight_of_its_ingredients(data: &ExampleData, recipe: &ExampleRecipe) -> Option<Ratio> {
+    counted_components(recipe)
+        .map(|component| grams_into_the_bowl(data, component))
+        .try_fold(Ratio::zero(), |sum, grams| Some(sum.plus(&grams?)))
+}
+
+/// The components that count, those on demand left out (choice 9).
+fn counted_components(recipe: &ExampleRecipe) -> impl Iterator<Item = &ExampleComponent> {
+    recipe.components.iter().filter(|component| {
+        !matches!(component, ExampleComponent::Ingredient(ingredient) if ingredient.on_demand)
+    })
+}
+
+/// Fat, saturates, carbohydrate, sugars, protein and salt, in grams.
+type Six = [Ratio; 6];
+
+fn zero_six() -> Six {
+    std::array::from_fn(|_| Ratio::zero())
+}
+
+/// What a component brings to a batch, none when it counts for nothing, with why: `not typed`,
+/// `no weight` or `without values`.
+fn brought_to_a_batch(
+    data: &ExampleData,
+    component: &ExampleComponent,
+) -> Result<Six, &'static str> {
+    match component {
+        ExampleComponent::Ingredient(ingredient) => {
+            let article = data
+                .articles
+                .iter()
+                .find(|article| article.id == ingredient.article_id)
+                .expect("an article of the set");
+            let nutrition = article.nutrition.as_ref().ok_or("not typed")?;
+            let grams = grams_into_the_bowl(data, component).ok_or("no weight")?;
+            let [_, values @ ..] = values_of(nutrition);
+            Ok(values.map(|value| {
+                value
+                    .times(&grams)
+                    .divided_by(&Ratio::from(100))
+                    .expect("a hundred")
+            }))
+        }
+        ExampleComponent::Recipe(nested) => {
+            let held = recipe_of(data, nested.nested_recipe_id);
+            if held.without_nutrition_values {
+                return Err("without values");
+            }
+            let share = share_of(data, held.id, &nested.quantity);
+            Ok(batch_values(data, held).map(|value| value.times(&share)))
+        }
+    }
+}
+
+fn batch_values(data: &ExampleData, recipe: &ExampleRecipe) -> Six {
+    counted_components(recipe).fold(zero_six(), |sum, component| {
+        match brought_to_a_batch(data, component) {
+            Ok(values) => std::array::from_fn(|index| sum[index].plus(&values[index])),
+            Err(_) => sum,
+        }
+    })
+}
+
+/// The energy by the factors of Annex XIV from the fat, the carbohydrate and the protein.
+fn energy_by_annex_xiv(values: &Six, per_gram_of_fat: i64, per_gram_of_the_others: i64) -> Ratio {
+    values[0].times(&Ratio::from(per_gram_of_fat)).plus(
+        &values[2]
+            .plus(&values[4])
+            .times(&Ratio::from(per_gram_of_the_others)),
+    )
+}
+
+/// A figure rounded to its decimals, written in French: `2 065`, `6,3`, `0,30`.
+fn in_french(value: &Ratio, decimals: u32) -> String {
+    let scale = 10_i64.pow(decimals);
+    let whole = rounded(value, decimals).times(&Ratio::from(scale));
+    assert_eq!(whole.denominator(), &BigInt::from(1));
+    let digits = whole.numerator().to_string();
+    let decimals = usize::try_from(decimals).expect("a few decimals");
+    let digits = format!("{digits:0>width$}", width = decimals + 1);
+    let (integer, fraction) = digits.split_at(digits.len() - decimals);
+    let mut grouped = String::new();
+    for (index, digit) in integer.chars().enumerate() {
+        if index > 0 && (integer.len() - index) % 3 == 0 {
+            grouped.push(' ');
+        }
+        grouped.push(digit);
+    }
+    if fraction.is_empty() {
+        grouped
+    } else {
+        format!("{grouped},{fraction}")
+    }
+}
+
+/// A value in grams as table 4 writes it, a half up: to the gram from 10 g, to the tenth under it
+/// and above the threshold, `< threshold` at or under it, `0 g` for zero alone.
+fn written_grams(value: &Ratio, threshold: &str) -> String {
+    if value.is_zero() {
+        return "0 g".to_string();
+    }
+    if value.compare(&Ratio::from(10)) != Sign::Negative {
+        return format!("{} g", in_french(value, 0));
+    }
+    if value.compare(&ratio(threshold)) != Sign::Positive {
+        return format!("< {threshold} g");
+    }
+    format!("{} g", in_french(value, 1))
+}
+
+/// Salt as table 4 writes it: to 0,1 g from 1 g, to 0,01 g under it and above 0,0125 g,
+/// `< 0,01 g` at or under it.
+fn written_salt(value: &Ratio) -> String {
+    if value.is_zero() {
+        return "0 g".to_string();
+    }
+    if value.compare(&Ratio::one()) != Sign::Negative {
+        return format!("{} g", in_french(value, 1));
+    }
+    if value.compare(&ratio("0,0125")) != Sign::Positive {
+        return "< 0,01 g".to_string();
+    }
+    format!("{} g", in_french(value, 2))
+}
+
+fn written_as_table_4(values: &Six) -> [String; 8] {
+    [
+        format!("{} kJ", in_french(&energy_by_annex_xiv(values, 37, 17), 0)),
+        format!("{} kcal", in_french(&energy_by_annex_xiv(values, 9, 4), 0)),
+        written_grams(&values[0], "0,5"),
+        written_grams(&values[1], "0,1"),
+        written_grams(&values[2], "0,5"),
+        written_grams(&values[3], "0,5"),
+        written_grams(&values[4], "0,5"),
+        written_salt(&values[5]),
+    ]
+}
+
+/// The articles a recipe reaches through its bases at any depth, in the order they are reached.
+fn articles_reached<'set>(
+    data: &'set ExampleData,
+    recipe: &ExampleRecipe,
+) -> Vec<&'set ExampleArticle> {
+    let mut reached: Vec<&ExampleArticle> = Vec::new();
+    for component in &recipe.components {
+        let more = match component {
+            ExampleComponent::Ingredient(ingredient) => vec![found(
+                data.articles
+                    .iter()
+                    .find(|article| article.id == ingredient.article_id),
+                "article",
+            )],
+            ExampleComponent::Recipe(nested) => {
+                articles_reached(data, recipe_of(data, nested.nested_recipe_id))
+            }
+        };
+        for article in more {
+            if !reached.iter().any(|known| known.id == article.id) {
+                reached.push(article);
+            }
+        }
+    }
+    reached
+}
+
+#[test]
+fn cpt_26_15_writes_each_case_of_the_fifth_part_from_the_set_allergens_values_and_list() {
+    let data = example_data();
+    for case in label_cases() {
+        let recipe = recipe_named(&data, &case.recipe);
+        let name = recipe.name;
+        assert_eq!(case.r#yield, recipe.r#yield.quantity, "{name}");
+        assert_eq!(
+            case.weight_after_baking, recipe.piece_weight_after_baking,
+            "{name}"
+        );
+        assert_eq!(
+            case.without_nutrition_values, recipe.without_nutrition_values,
+            "{name}"
+        );
+
+        // Its allergens, its traces and what is to complete.
+        let reached = articles_reached(&data, recipe);
+        let contains = |allergen: ExampleAllergen| {
+            reached.iter().any(|article| {
+                article
+                    .allergens
+                    .as_ref()
+                    .is_some_and(|allergens| allergens.contained.contains(&allergen))
+            })
+        };
+        let may_contain = |allergen: ExampleAllergen| {
+            reached.iter().any(|article| {
+                article
+                    .allergens
+                    .as_ref()
+                    .is_some_and(|allergens| allergens.traces.contains(&allergen))
+            })
+        };
+        let contained: Vec<&str> = ExampleAllergen::ALL
+            .into_iter()
+            .filter(|allergen| contains(*allergen))
+            .map(ExampleAllergen::name)
+            .collect();
+        let traces: Vec<&str> = ExampleAllergen::ALL
+            .into_iter()
+            .filter(|allergen| !contains(*allergen) && may_contain(*allergen))
+            .map(ExampleAllergen::name)
+            .collect();
+        let to_complete: Vec<&str> = reached
+            .iter()
+            .filter(|article| article.allergens.is_none())
+            .map(|article| article.name)
+            .collect();
+        assert_eq!(
+            case.allergen_count,
+            u32::try_from(contained.len()).expect("fourteen at most"),
+            "{name}"
+        );
+        assert_eq!(
+            case.allergens
+                .iter()
+                .map(|line| line.allergen.as_str())
+                .collect::<Vec<_>>(),
+            contained,
+            "{name}"
+        );
+        assert_eq!(
+            case.traces
+                .iter()
+                .map(|line| line.allergen.as_str())
+                .collect::<Vec<_>>(),
+            traces,
+            "{name}"
+        );
+        assert_eq!(case.to_complete, to_complete, "{name}");
+
+        // Its values, line by line, its batch and what it writes.
+        if recipe.without_nutrition_values {
+            assert!(
+                case.components.is_empty() && case.written.is_empty(),
+                "{name}"
+            );
+        } else {
+            let counted: Vec<&ExampleComponent> = counted_components(recipe).collect();
+            assert_eq!(case.components.len(), counted.len(), "{name}");
+            for (line, component) in case.components.iter().zip(&counted) {
+                assert_eq!(line.component, component_name(&data, component), "{name}");
+                assert_eq!(
+                    line.weight.as_ref().map(|weight| weight.value().clone()),
+                    grams_into_the_bowl(&data, component),
+                    "{name}, {}",
+                    line.component
+                );
+                let expected = match brought_to_a_batch(&data, component) {
+                    Ok(values) => Counted::Values(Box::new(Nutrients {
+                        energy: energy_by_annex_xiv(&values, 9, 4),
+                        fat: values[0].clone(),
+                        saturates: values[1].clone(),
+                        carbohydrate: values[2].clone(),
+                        sugars: values[3].clone(),
+                        protein: values[4].clone(),
+                        salt: values[5].clone(),
+                    })),
+                    Err("not typed") => Counted::NotTyped,
+                    Err("no weight") => Counted::NoWeight,
+                    Err(_) => Counted::WithoutValues,
+                };
+                assert_eq!(line.counted, expected, "{name}, {}", line.component);
+            }
+            let batch = batch_values(&data, recipe);
+            let written_batch = case.batch.clone().expect("a batch");
+            let weighed = counted
+                .iter()
+                .filter_map(|component| grams_into_the_bowl(&data, component))
+                .fold(Ratio::zero(), |sum, grams| sum.plus(&grams));
+            assert_eq!(written_batch.weight.value(), &weighed, "{name}");
+            let Nutrients {
+                fat,
+                saturates,
+                carbohydrate,
+                sugars,
+                protein,
+                salt,
+                energy,
+            } = written_batch.nutrients;
+            assert_eq!(
+                [fat, saturates, carbohydrate, sugars, protein, salt],
+                batch,
+                "{name}"
+            );
+            assert_eq!(energy, energy_by_annex_xiv(&batch, 9, 4), "{name}");
+            assert_eq!(
+                case.batch_energy_kj,
+                Some(energy_by_annex_xiv(&batch, 37, 17)),
+                "{name}"
+            );
+            let divided = |by: &Ratio| -> Six {
+                std::array::from_fn(|index| batch[index].divided_by(by).expect("a weight"))
+            };
+            let pieces = recipe.r#yield.quantity.value();
+            let per_100_g = if recipe.r#yield.quantity.unit() == Unit::Piece {
+                recipe.piece_weight_after_baking.as_ref().map(|weight| {
+                    pieces
+                        .times(weight.value())
+                        .divided_by(&Ratio::from(100))
+                        .expect("a hundred")
+                })
+            } else {
+                Some(
+                    recipe
+                        .r#yield
+                        .quantity
+                        .in_unit(Unit::Gram, None)
+                        .expect("a mass")
+                        .value()
+                        .divided_by(&Ratio::from(100))
+                        .expect("a hundred"),
+                )
+            };
+            let mut expected = Vec::new();
+            if let Some(hundreds) = per_100_g {
+                expected.push((Per::HundredGrams, written_as_table_4(&divided(&hundreds))));
+            }
+            if recipe.r#yield.quantity.unit() == Unit::Piece {
+                expected.push((Per::Piece, written_as_table_4(&divided(pieces))));
+            }
+            let written: Vec<(Per, [String; 8])> = case
+                .written
+                .iter()
+                .map(|values| {
+                    (
+                        values.per,
+                        [
+                            values.energy_kj.clone(),
+                            values.energy_kcal.clone(),
+                            values.fat.clone(),
+                            values.saturates.clone(),
+                            values.carbohydrate.clone(),
+                            values.sugars.clone(),
+                            values.protein.clone(),
+                            values.salt.clone(),
+                        ],
+                    )
+                })
+                .collect();
+            assert_eq!(written, expected, "{name}");
+        }
+
+        // Its list, at its top: each part by the weight it puts into the bowl, decreasing, equal
+        // weights in the order of the recipe, those without a weight last.
+        let mut weights: Vec<(usize, Option<Ratio>)> = counted_components(recipe)
+            .enumerate()
+            .map(|(place, component)| (place, grams_into_the_bowl(&data, component)))
+            .collect();
+        weights.sort_by(|(first_place, first), (second_place, second)| {
+            match (first, second) {
+                (Some(first), Some(second)) => second.compare(first).into(),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (None, None) => std::cmp::Ordering::Equal,
+            }
+            .then(first_place.cmp(second_place))
+        });
+        let top: Vec<Option<Ratio>> = case
+            .parts
+            .iter()
+            .filter(|part| part.within.is_none())
+            .map(|part| part.weight.as_ref().map(|weight| weight.value().clone()))
+            .collect();
+        assert_eq!(
+            top,
+            weights
+                .into_iter()
+                .map(|(_, weight)| weight)
+                .collect::<Vec<_>>(),
+            "{name}"
         );
     }
 }

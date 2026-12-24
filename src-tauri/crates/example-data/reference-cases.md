@@ -2,7 +2,7 @@
 
 Example data, fictional from end to end: the pastry shop of the mockups (`mockups/m1.html` and the Prune A mockups of M2). No name, price or recipe here is real.
 
-The file has four parts: the material cost of each recipe, then the full cost and the margin of the products of M2, then the costs and the margins a price that changes changes, then the forecast, below. Each case of this first part is the material cost of one recipe of the example data set (`src/recipes.rs` and `src/purchases.rs` of this crate), computed by hand from the figures of the set, on the day of the set, 30 November 2026. A program reads this file too: the cost computation is proven against it (docs/decisions.md, Q-501 and Q-509).
+The file has five parts: the material cost of each recipe, then the full cost and the margin of the products of M2, then the costs and the margins a price that changes changes, then the forecast, then the allergens, the values and the label of each recipe, below. Each case of this first part is the material cost of one recipe of the example data set (`src/recipes.rs` and `src/purchases.rs` of this crate), computed by hand from the figures of the set, on the day of the set, 30 November 2026. A program reads this file too: the cost computation is proven against it (docs/decisions.md, Q-501 and Q-509).
 
 How a line is computed:
 
@@ -1114,3 +1114,698 @@ Cost rate of an amount on Commande: at least 103383083/4389000 %
 | Sales at 110 % | 60 075,29 € | 10 453,48 € | 7 809,79 € | 22 004,96 € | 1 833,75 € | 6 285,13 € | March 2027 | 28 458,68 € | 59 493,44 € |
 | Sales at 120 % | 65 536,68 € | 11 403,79 € | 8 519,77 € | 25 806,06 € | 2 150,50 € | 6 735,33 € | February 2027 | 28 458,68 € | 59 493,44 € |
 | With Commandes de fêtes | 58 213,90 € | at least 10 450,14 € | 7 567,81 € | at most 20 388,89 € | at most 1 699,07 € | at most 5 972,40 € | March 2027 | at least 28 685,64 € | at least 59 967,90 € |
+
+# Reference cases of the allergens, the values and the labels
+
+Each case of this fifth part is a recipe of the example data set (`src/recipes.rs` and `src/purchases.rs` of this crate): its allergens with what brings each, its traces, what is still to complete, its values for a batch component by component, its energy by Annex XIV, its values per 100 g and per piece as the screens and the labels write them, and its list of ingredients, computed by hand from the facts of its articles, typed on 30 November 2026 from their supplier's label. The allergens, the values and the list of ingredients of a recipe are proven against it (docs/decisions.md, "A recipe's allergens and nutrition values, in milestone AL", "One product label" and "The choices of the tickets of AL"; CPT-26.5, CPT-26.6 and CPT-26.8). The articles of the set and their facts, per 100 g in the order energy typed (kcal), fat, saturates, carbohydrate, sugars, protein, salt (g):
+
+- Beurre doux 82 %: lait; "\*beurre\*"; 745, 82, 52, 0,7, 0,7, 0,7, 0,02.
+- Farine T55: gluten; "farine de \*blé\*"; 349, 1,2, 0,2, 72, 1,5, 10, 0.
+- Sucre semoule: none; "sucre"; 400, 0, 0, 100, 100, 0, 0.
+- Oeufs entiers liquides: œufs; "\*œufs\*"; 140, 9,8, 2,8, 0,8, 0,8, 12,5, 0,35.
+- Citron jaune: none; "jus de citron"; 29, 0,3, 0, 3, 2,5, 1,1, 0.
+- Chocolat noir 64 %: soja, lait, traces of fruits à coque; "chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : lécithine de \*soja\*, \*lait\* entier en poudre)"; 565, 41, 25, 38, 34, 8,1, 0,02.
+- Purée de framboise: none; "framboise"; 50, 0,3, 0, 10, 10, 1, 0.
+- Lait entier: lait; "\*lait\* entier"; 65, 3,6, 2,3, 4,8, 4,8, 3,2, 0,1.
+- Thé vert en vrac, Café en grains, Thé matcha: none; their names; 290, 2, 0,3, 40, 0, 25, 0,01; 350, 15, 6, 30, 7, 13, 0,01; 320, 5, 1, 40, 0, 30, 0,01.
+- Chocolat en poudre: none, traces of lait; its name; 400, 6, 3,5, 75, 70, 6, 0,1.
+- Limonade 33 cl, resold as it is: none; its name; 40, 0, 0, 10, 10, 0, 0.
+- Citron vert: neither allergens nor values typed, no name on the label.
+- The packagings hold none.
+
+How a case is computed:
+
+- The allergens of a recipe are those of the articles it reaches, through its bases at any depth, in the order of Annex II of Regulation (EU) 1169/2011. Each is brought by the components of the recipe that reach it, in its order, each named as the recipe holds it, with its note, a component on demand said "sur demande", then, after "par", the articles that carry it, in the order they are reached. A name is written with its first letter lowered, unless its second is a capital too, and the line with a capital (choice 23).
+- Its traces are those of the articles it reaches, less what it contains (choice 10). What is to complete is each article it reaches whose allergens are not typed.
+- The weight a component puts into the bowl is its quantity in a mass, its loss not applied; in pieces, converted with the weight of a piece of the article (125 g for a citron jaune, 80 g for a citron vert); in millilitres, none, the set giving no weight of a litre. A base in a mass weighs its quantity; a base in pieces weighs the weight of its own ingredients for its yield times the pieces taken, none when one of its own has none ("The total weight of the ingredients of a recipe").
+- What a component brings to a batch: an article, its weight times its values per 100 g, divided by 100; a base, its values for a batch times the share of its batch the recipe takes, its quantity divided by its yield. A component counts for nothing when its article has no values typed, when its weight is unknown, or when it is a recipe marked without nutrition values; a component on demand is left out (choice 9).
+- The energy is calculated from the fat, the carbohydrate and the protein by the factors of Annex XIV, article 31(1): 9 kcal or 37 kJ a gram of fat, 4 kcal or 17 kJ a gram of carbohydrate or of protein. What each component brings is written in kcal; the batch in kJ and in kcal.
+- Per piece divides the batch by the pieces of the yield. Per 100 g divides it by the pieces times the weight of a piece after baking, then multiplies by 100, or by the yield when it is a weight; without a weight after baking, per 100 g waits (choice 14). A recipe marked without nutrition values has none (choice 16).
+- The values written are rounded by table 4 of the guidance of the Commission of December 2012, a half up: the energy to the unit; the fat, the carbohydrate, the sugars and the protein to the gram from 10 g, to 0,1 g under it and above 0,5 g, "< 0,5 g" at or under 0,5 g; the saturates the same with 0,1 g as the threshold; the salt to 0,1 g from 1 g, to 0,01 g under it and above 0,0125 g, "< 0,01 g" at or under 0,0125 g; "0 g" only for zero (choice 17).
+- The list of ingredients gives the parts of the recipe in decreasing weight, equal weights in the order of the recipe, those whose weight is unknown last, a component on demand left out (article 18(1)). Each article is named by its name on the label, its name by default, the words it marks set in bold, here between double asterisks (article 21(1)); a base is followed by its own list in brackets, at any depth (Annex VII, part E; choice 24). The table of the parts gives each part, the base it is inside, and the weight it puts into the bowl of that base.
+
+Every figure of a batch is exact, none rounded: a figure without a finite decimal writing is written as a fraction of whole numbers. Only the values per 100 g and per piece are rounded, as a screen and a label write them.
+
+## Crème pâtissière vanille
+
+A base whose yield is a weight: its values are per 100 g of its 1,8 kg, and it has no piece (choice 15). Its 2 160 g into the bowl give 1,8 kg once cooked.
+
+Yield: 1,8 kg
+
+Weight after baking: none
+
+Nutrition values: drawn from the components
+
+Allergens: 2 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Farine T55, par farine T55 |
+| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
+
+Traces: none
+
+To complete: none
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Oeufs entiers liquides | 1 400 g | 137,2 g | 39,2 g | 11,2 g | 11,2 g | 175 g | 4,9 g | 1 979,6 kcal |
+| Sucre semoule | 560 g | 0 g | 0 g | 560 g | 560 g | 0 g | 0 g | 2 240 kcal |
+| Farine T55 | 200 g | 2,4 g | 0,4 g | 144 g | 3 g | 20 g | 0 g | 677,6 kcal |
+| Batch | 2 160 g | 139,6 g | 39,6 g | 715,2 g | 574,2 g | 195 g | 4,9 g | 4 897,2 kcal |
+
+Energy of a batch: 20 638,6 kJ, 4 897,2 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 g | 1 147 kJ | 272 kcal | 7,8 g | 2,2 g | 40 g | 32 g | 11 g | 0,27 g |
+
+List: **œufs**, sucre, farine de **blé**
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| œufs |  | 1 400 g |
+| sucre |  | 560 g |
+| farine de blé |  | 200 g |
+
+## Pâte sucrée
+
+A base whose yield is a weight, its values per 100 g of its 1,2 kg.
+
+Yield: 1,2 kg
+
+Weight after baking: none
+
+Nutrition values: drawn from the components
+
+Allergens: 3 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Farine T55, par farine T55 |
+| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
+| Lait | Beurre doux 82 %, par beurre doux 82 % |
+
+Traces: none
+
+To complete: none
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Beurre doux 82 % | 450 g | 369 g | 234 g | 3,15 g | 3,15 g | 3,15 g | 0,09 g | 3 346,2 kcal |
+| Sucre semoule | 300 g | 0 g | 0 g | 300 g | 300 g | 0 g | 0 g | 1 200 kcal |
+| Oeufs entiers liquides | 100 g | 9,8 g | 2,8 g | 0,8 g | 0,8 g | 12,5 g | 0,35 g | 141,4 kcal |
+| Farine T55 | 475 g | 5,7 g | 0,95 g | 342 g | 7,125 g | 47,5 g | 0 g | 1 609,3 kcal |
+| Batch | 1 325 g | 384,5 g | 237,75 g | 645,95 g | 311,075 g | 63,15 g | 0,44 g | 6 296,9 kcal |
+
+Energy of a batch: 26 281,2 kJ, 6 296,9 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 g | 2 190 kJ | 525 kcal | 32 g | 20 g | 54 g | 26 g | 5,3 g | 0,04 g |
+
+List: farine de **blé**, **beurre**, sucre, **œufs**
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| farine de blé |  | 475 g |
+| beurre |  | 450 g |
+| sucre |  | 300 g |
+| œufs |  | 100 g |
+
+## Crème citron
+
+A base holding a base: its 360 g of crème pâtissière vanille are a fifth of that cream's batch of 1,8 kg, and bring a fifth of its values; its list holds the cream's own in brackets. The 10 citrons jaunes weigh 10 × 125 g = 1 250 g into the bowl, their loss of 50 % not applied. 6 556,9 kcal for 1,5 kg are 437 kcal per 100 g, which the mockup `AL-M9-base` draws.
+
+Yield: 1,5 kg
+
+Weight after baking: none
+
+Nutrition values: drawn from the components
+
+Allergens: 3 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Crème pâtissière vanille, par farine T55 |
+| Œufs | Crème pâtissière vanille, oeufs entiers liquides, par oeufs entiers liquides |
+| Lait | Beurre doux 82 %, par beurre doux 82 % |
+
+Traces: none
+
+To complete: none
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Citron jaune | 1 250 g | 3,75 g | 0 g | 37,5 g | 31,25 g | 13,75 g | 0 g | 238,75 kcal |
+| Crème pâtissière vanille | 360 g | 27,92 g | 7,92 g | 143,04 g | 114,84 g | 39 g | 0,98 g | 979,44 kcal |
+| Beurre doux 82 % | 460 g | 377,2 g | 239,2 g | 3,22 g | 3,22 g | 3,22 g | 0,092 g | 3 420,56 kcal |
+| Sucre semoule | 400 g | 0 g | 0 g | 400 g | 400 g | 0 g | 0 g | 1 600 kcal |
+| Oeufs entiers liquides | 225 g | 22,05 g | 6,3 g | 1,8 g | 1,8 g | 28,125 g | 0,7875 g | 318,15 kcal |
+| Batch | 2 695 g | 430,92 g | 253,42 g | 585,56 g | 551,11 g | 84,095 g | 1,8595 g | 6 556,9 kcal |
+
+Energy of a batch: 27 328,175 kJ, 6 556,9 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 g | 1 822 kJ | 437 kcal | 29 g | 17 g | 39 g | 37 g | 5,6 g | 0,12 g |
+
+List: jus de citron, **beurre**, sucre, crème pâtissière vanille (**œufs**, sucre, farine de **blé**), **œufs**
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| jus de citron |  | 1 250 g |
+| beurre |  | 460 g |
+| sucre |  | 400 g |
+| crème pâtissière vanille |  | 360 g |
+| œufs | crème pâtissière vanille | 1 400 g |
+| sucre | crème pâtissière vanille | 560 g |
+| farine de blé | crème pâtissière vanille | 200 g |
+| œufs |  | 225 g |
+
+## Meringue italienne
+
+A base whose yield is a weight, its values per 100 g of its 600 g.
+
+Yield: 600 g
+
+Weight after baking: none
+
+Nutrition values: drawn from the components
+
+Allergens: 1 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
+
+Traces: none
+
+To complete: none
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sucre semoule | 500 g | 0 g | 0 g | 500 g | 500 g | 0 g | 0 g | 2 000 kcal |
+| Oeufs entiers liquides | 375 g | 36,75 g | 10,5 g | 3 g | 3 g | 46,875 g | 1,3125 g | 530,25 kcal |
+| Batch | 875 g | 36,75 g | 10,5 g | 503 g | 503 g | 46,875 g | 1,3125 g | 2 530,25 kcal |
+
+Energy of a batch: 10 707,625 kJ, 2 530,25 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 g | 1 785 kJ | 422 kcal | 6,1 g | 1,8 g | 84 g | 84 g | 7,8 g | 0,22 g |
+
+List: sucre, **œufs**
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| sucre |  | 500 g |
+| œufs |  | 375 g |
+
+## Tartelette citron meringuée
+
+The case of every screen of AL. Three allergens of the fourteen, the gluten of the crème citron reached through the crème pâtissière vanille two levels down; each component named as its recipe holds it, the butter with its note (gap G-26.5-1). The citron vert has no allergens typed: the recipe is to complete, and its eleven others are said "sous réserve de Citron vert" on the screens (choice 11). Its values count it for nothing, and its 80 g weigh in the list, though only its zest is used.
+
+Each base brings its share of its batch: 600 g of the 1,5 kg of crème citron are 2/5 of it, 2/5 × 6 556,9 kcal = 2 622,76 kcal; 360 g of the 1,2 kg of pâte sucrée are 3/10 of it, 3/10 × 6 296,9 kcal = 1 889,07 kcal; 300 g of the 600 g of meringue italienne are half of it, 1 265,125 kcal; the butter's 20 g are 20 × 82 ÷ 100 = 16,4 g of fat and 0,14 g of carbohydrate and of protein, 9 × 16,4 + 4 × (0,14 + 0,14) = 148,72 kcal.
+
+The batch holds 322,493 g of fat, 679,649 g of carbohydrate and 76,1605 g of protein: by Annex XIV, 9 × 322,493 + 4 × (679,649 + 76,1605) = 2 902,437 + 3 023,238 = 5 925,675 kcal, and 37 × 322,493 + 17 × (679,649 + 76,1605) = 11 932,241 + 12 848,7615 = 24 781,0025 kJ. Its 12 pieces of 100 g after baking weigh 1 200 g: per 100 g and per piece are the same, the batch divided by 12, 493,80625 kcal written 494 kcal and 2 065,0835 kJ written 2 065 kJ; 26,874 g of fat written 27 g, 15,695 g of saturates written 16 g, 56,637 g of carbohydrate written 57 g, 47,117 g of sugars written 47 g, 6,3467 g of protein written 6,3 g, 0,128 g of salt written 0,13 g.
+
+The list puts each part by the weight it puts into the bowl: 600, 360, 300, 80 and 20 g; in the crème citron 1 250, 460, 400, 360 and 225 g; in the crème pâtissière vanille 1 400, 560 and 200 g.
+
+Yield: 12 pieces
+
+Weight after baking: 100 g
+
+Nutrition values: drawn from the components
+
+Allergens: 3 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Crème citron, pâte sucrée, par farine T55 |
+| Œufs | Crème citron, pâte sucrée, meringue italienne, par oeufs entiers liquides |
+| Lait | Crème citron, pâte sucrée, beurre doux 82 % pour les moules, par beurre doux 82 % |
+
+Traces: none
+
+To complete: Citron vert
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Crème citron | 600 g | 172,368 g | 101,368 g | 234,224 g | 220,444 g | 33,638 g | 0,7438 g | 2 622,76 kcal |
+| Pâte sucrée | 360 g | 115,35 g | 71,325 g | 193,785 g | 93,3225 g | 18,945 g | 0,132 g | 1 889,07 kcal |
+| Meringue italienne | 300 g | 18,375 g | 5,25 g | 251,5 g | 251,5 g | 23,4375 g | 0,65625 g | 1 265,125 kcal |
+| Beurre doux 82 % | 20 g | 16,4 g | 10,4 g | 0,14 g | 0,14 g | 0,14 g | 0,004 g | 148,72 kcal |
+| Citron vert | 80 g | not typed | not typed | not typed | not typed | not typed | not typed | not typed |
+| Batch | 1 360 g | 322,493 g | 188,343 g | 679,649 g | 565,4065 g | 76,1605 g | 1,53605 g | 5 925,675 kcal |
+
+Energy of a batch: 24 781,0025 kJ, 5 925,675 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 g | 2 065 kJ | 494 kcal | 27 g | 16 g | 57 g | 47 g | 6,3 g | 0,13 g |
+| piece | 2 065 kJ | 494 kcal | 27 g | 16 g | 57 g | 47 g | 6,3 g | 0,13 g |
+
+List: crème citron (jus de citron, **beurre**, sucre, crème pâtissière vanille (**œufs**, sucre, farine de **blé**), **œufs**), pâte sucrée (farine de **blé**, **beurre**, sucre, **œufs**), meringue italienne (sucre, **œufs**), citron vert, **beurre**
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| crème citron |  | 600 g |
+| jus de citron | crème citron | 1 250 g |
+| beurre | crème citron | 460 g |
+| sucre | crème citron | 400 g |
+| crème pâtissière vanille | crème citron | 360 g |
+| œufs | crème pâtissière vanille | 1 400 g |
+| sucre | crème pâtissière vanille | 560 g |
+| farine de blé | crème pâtissière vanille | 200 g |
+| œufs | crème citron | 225 g |
+| pâte sucrée |  | 360 g |
+| farine de blé | pâte sucrée | 475 g |
+| beurre | pâte sucrée | 450 g |
+| sucre | pâte sucrée | 300 g |
+| œufs | pâte sucrée | 100 g |
+| meringue italienne |  | 300 g |
+| sucre | meringue italienne | 500 g |
+| œufs | meringue italienne | 375 g |
+| citron vert |  | 80 g |
+| beurre |  | 20 g |
+
+## Flan vanille
+
+Its 720 g of crème pâtissière vanille are 2/5 of that cream's batch. Its 8 parts of 140 g after baking weigh 1 120 g: per 100 g divides the batch by 11,2, per piece by 8, 367,3275 kcal written 367 kcal and 0,424375 g of salt written 0,42 g.
+
+Yield: 8 pieces
+
+Weight after baking: 140 g
+
+Nutrition values: drawn from the components
+
+Allergens: 2 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Crème pâtissière vanille, par farine T55 |
+| Œufs | Crème pâtissière vanille, oeufs entiers liquides, par oeufs entiers liquides |
+
+Traces: none
+
+To complete: none
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Crème pâtissière vanille | 720 g | 55,84 g | 15,84 g | 286,08 g | 229,68 g | 78 g | 1,96 g | 1 958,88 kcal |
+| Oeufs entiers liquides | 410 g | 40,18 g | 11,48 g | 3,28 g | 3,28 g | 51,25 g | 1,435 g | 579,74 kcal |
+| Sucre semoule | 100 g | 0 g | 0 g | 100 g | 100 g | 0 g | 0 g | 400 kcal |
+| Batch | 1 230 g | 96,02 g | 27,32 g | 389,36 g | 332,96 g | 129,25 g | 3,395 g | 2 938,62 kcal |
+
+Energy of a batch: 12 369,11 kJ, 2 938,62 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 g | 1 104 kJ | 262 kcal | 8,6 g | 2,4 g | 35 g | 30 g | 12 g | 0,30 g |
+| piece | 1 546 kJ | 367 kcal | 12 g | 3,4 g | 49 g | 42 g | 16 g | 0,42 g |
+
+List: crème pâtissière vanille (**œufs**, sucre, farine de **blé**), **œufs**, sucre
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| crème pâtissière vanille |  | 720 g |
+| œufs | crème pâtissière vanille | 1 400 g |
+| sucre | crème pâtissière vanille | 560 g |
+| farine de blé | crème pâtissière vanille | 200 g |
+| œufs |  | 410 g |
+| sucre |  | 100 g |
+
+## Cookie chocolat
+
+The chocolat noir 64 % brings soja and lait, which its name on the label marks, and the trace of fruits à coque, which the cookie does not contain: "Peut contenir" (choice 10). The lait is brought by the butter too. The sucre and the oeufs weigh 200 g each and keep the order of the recipe in the list. The chocolate is 350 g of the 1 480 g, 23,6 % of the cookie, a compound ingredient above 2 % listed with its own ingredients.
+
+Its 24 pieces of 55 g after baking weigh 1 320 g: per 100 g divides the batch by 13,2, per piece by 24, 284,5325 kcal written 285 kcal, rounded up from the half, and 3,98583 g of protein written 4,0 g.
+
+Yield: 24 pieces
+
+Weight after baking: 55 g
+
+Nutrition values: drawn from the components
+
+Allergens: 4 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Farine T55, par farine T55 |
+| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
+| Soja | Chocolat noir 64 %, par chocolat noir 64 % |
+| Lait | Beurre doux 82 %, chocolat noir 64 %, par beurre doux 82 %, chocolat noir 64 % |
+
+| Trace | Brought by |
+| --- | --- |
+| Fruits à coque | Chocolat noir 64 %, par chocolat noir 64 % |
+
+To complete: none
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Beurre doux 82 % | 330 g | 270,6 g | 171,6 g | 2,31 g | 2,31 g | 2,31 g | 0,066 g | 2 453,88 kcal |
+| Sucre semoule | 200 g | 0 g | 0 g | 200 g | 200 g | 0 g | 0 g | 800 kcal |
+| Farine T55 | 400 g | 4,8 g | 0,8 g | 288 g | 6 g | 40 g | 0 g | 1 355,2 kcal |
+| Oeufs entiers liquides | 200 g | 19,6 g | 5,6 g | 1,6 g | 1,6 g | 25 g | 0,7 g | 282,8 kcal |
+| Chocolat noir 64 % | 350 g | 143,5 g | 87,5 g | 133 g | 119 g | 28,35 g | 0,07 g | 1 936,9 kcal |
+| Batch | 1 480 g | 438,5 g | 265,5 g | 624,91 g | 328,91 g | 95,66 g | 0,836 g | 6 828,78 kcal |
+
+Energy of a batch: 28 474,19 kJ, 6 828,78 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 g | 2 157 kJ | 517 kcal | 33 g | 20 g | 47 g | 25 g | 7,2 g | 0,06 g |
+| piece | 1 186 kJ | 285 kcal | 18 g | 11 g | 26 g | 14 g | 4,0 g | 0,03 g |
+
+List: farine de **blé**, chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : lécithine de **soja**, **lait** entier en poudre), **beurre**, sucre, **œufs**
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| farine de blé |  | 400 g |
+| chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : lécithine de soja, lait entier en poudre) |  | 350 g |
+| beurre |  | 330 g |
+| sucre |  | 200 g |
+| œufs |  | 200 g |
+
+## Financier
+
+Its 30 pieces of 55 g after baking weigh 1 650 g: per 100 g divides the batch by 16,5, per piece by 30. The formula of the brunch holds two of them.
+
+Yield: 30 pieces
+
+Weight after baking: 55 g
+
+Nutrition values: drawn from the components
+
+Allergens: 3 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Farine T55, par farine T55 |
+| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
+| Lait | Beurre doux 82 %, par beurre doux 82 % |
+
+Traces: none
+
+To complete: none
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Beurre doux 82 % | 500 g | 410 g | 260 g | 3,5 g | 3,5 g | 3,5 g | 0,1 g | 3 718 kcal |
+| Sucre semoule | 560 g | 0 g | 0 g | 560 g | 560 g | 0 g | 0 g | 2 240 kcal |
+| Farine T55 | 200 g | 2,4 g | 0,4 g | 144 g | 3 g | 20 g | 0 g | 677,6 kcal |
+| Oeufs entiers liquides | 600 g | 58,8 g | 16,8 g | 4,8 g | 4,8 g | 75 g | 2,1 g | 848,4 kcal |
+| Batch | 1 860 g | 471,2 g | 277,2 g | 712,3 g | 571,3 g | 98,5 g | 2,2 g | 7 484 kcal |
+
+Energy of a batch: 31 218 kJ, 7 484 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 g | 1 892 kJ | 454 kcal | 29 g | 17 g | 43 g | 35 g | 6,0 g | 0,13 g |
+| piece | 1 041 kJ | 249 kcal | 16 g | 9,2 g | 24 g | 19 g | 3,3 g | 0,07 g |
+
+List: **œufs**, sucre, **beurre**, farine de **blé**
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| œufs |  | 600 g |
+| sucre |  | 560 g |
+| beurre |  | 500 g |
+| farine de blé |  | 200 g |
+
+## Paris-brest individuel
+
+Its weight after baking is still to type: its values per piece are given, its batch divided by its 10 pieces, 620,514 kcal written 621 kcal and 2 576,857 kJ written 2 577 kJ, and per 100 g waits for "Poids après cuisson" (choice 14).
+
+Yield: 10 pieces
+
+Weight after baking: none
+
+Nutrition values: drawn from the components
+
+Allergens: 3 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Crème pâtissière vanille, farine T55, par farine T55 |
+| Œufs | Crème pâtissière vanille, oeufs entiers liquides, par oeufs entiers liquides |
+| Lait | Beurre doux 82 %, par beurre doux 82 % |
+
+Traces: none
+
+To complete: none
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Crème pâtissière vanille | 360 g | 27,92 g | 7,92 g | 143,04 g | 114,84 g | 39 g | 0,98 g | 979,44 kcal |
+| Beurre doux 82 % | 450 g | 369 g | 234 g | 3,15 g | 3,15 g | 3,15 g | 0,09 g | 3 346,2 kcal |
+| Farine T55 | 200 g | 2,4 g | 0,4 g | 144 g | 3 g | 20 g | 0 g | 677,6 kcal |
+| Oeufs entiers liquides | 850 g | 83,3 g | 23,8 g | 6,8 g | 6,8 g | 106,25 g | 2,975 g | 1 201,9 kcal |
+| Batch | 1 860 g | 482,62 g | 266,12 g | 296,99 g | 127,79 g | 168,4 g | 4,045 g | 6 205,14 kcal |
+
+Energy of a batch: 25 768,57 kJ, 6 205,14 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| piece | 2 577 kJ | 621 kcal | 48 g | 27 g | 30 g | 13 g | 17 g | 0,40 g |
+
+List: **œufs**, **beurre**, crème pâtissière vanille (**œufs**, sucre, farine de **blé**), farine de **blé**
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| œufs |  | 850 g |
+| beurre |  | 450 g |
+| crème pâtissière vanille |  | 360 g |
+| œufs | crème pâtissière vanille | 1 400 g |
+| sucre | crème pâtissière vanille | 560 g |
+| farine de blé | crème pâtissière vanille | 200 g |
+| farine de blé |  | 200 g |
+
+## Entremets framboise
+
+The purée de framboise has values though no offer: its cost is incomplete, its values are not. The chocolat noir 64 % brings soja, lait and the trace of fruits à coque. Its 2 cakes of 1 300 g after baking weigh 2 600 g: per 100 g divides the batch by 26, per piece by 2, a cake of 1 300 g giving 18 182,83 kJ written 18 183 kJ and 4 349,46 kcal written 4 349 kcal.
+
+Yield: 2 pieces
+
+Weight after baking: 1 300 g
+
+Nutrition values: drawn from the components
+
+Allergens: 4 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Farine T55, par farine T55 |
+| Œufs | Oeufs entiers liquides, par oeufs entiers liquides |
+| Soja | Chocolat noir 64 %, par chocolat noir 64 % |
+| Lait | Chocolat noir 64 %, par chocolat noir 64 % |
+
+| Trace | Brought by |
+| --- | --- |
+| Fruits à coque | Chocolat noir 64 %, par chocolat noir 64 % |
+
+To complete: none
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Chocolat noir 64 % | 980 g | 401,8 g | 245 g | 372,4 g | 333,2 g | 79,38 g | 0,196 g | 5 423,32 kcal |
+| Sucre semoule | 320 g | 0 g | 0 g | 320 g | 320 g | 0 g | 0 g | 1 280 kcal |
+| Farine T55 | 200 g | 2,4 g | 0,4 g | 144 g | 3 g | 20 g | 0 g | 677,6 kcal |
+| Oeufs entiers liquides | 800 g | 78,4 g | 22,4 g | 6,4 g | 6,4 g | 100 g | 2,8 g | 1 131,2 kcal |
+| Purée de framboise | 400 g | 1,2 g | 0 g | 40 g | 40 g | 4 g | 0 g | 186,8 kcal |
+| Batch | 2 700 g | 483,8 g | 267,8 g | 882,8 g | 702,6 g | 203,38 g | 2,996 g | 8 698,92 kcal |
+
+Energy of a batch: 36 365,66 kJ, 8 698,92 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 g | 1 399 kJ | 335 kcal | 19 g | 10 g | 34 g | 27 g | 7,8 g | 0,12 g |
+| piece | 18 183 kJ | 4 349 kcal | 242 g | 134 g | 441 g | 351 g | 102 g | 1,5 g |
+
+List: chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : lécithine de **soja**, **lait** entier en poudre), **œufs**, framboise, sucre, farine de **blé**
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| chocolat noir 64 % (pâte de cacao, sucre, beurre de cacao, émulsifiant : lécithine de soja, lait entier en poudre) |  | 980 g |
+| œufs |  | 800 g |
+| framboise |  | 400 g |
+| sucre |  | 320 g |
+| farine de blé |  | 200 g |
+
+## Thé vert sencha
+
+Marked without nutrition values (choice 16): its allergens alone. Its lait entier is offered on demand: it brings its lait, said "sur demande" (choice 9), and is left out of the list, the sucre's 5 g before the tea's 4 g.
+
+Yield: 1 piece
+
+Weight after baking: none
+
+Nutrition values: none, marked without them
+
+Allergens: 1 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Lait | Sur demande, par lait entier |
+
+Traces: none
+
+To complete: none
+
+List: sucre, thé vert en vrac
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| sucre |  | 5 g |
+| thé vert en vrac |  | 4 g |
+
+## Café crème
+
+Marked without nutrition values. Its lait entier is in millilitres and the set gives no weight of a litre: it comes last in the list, its weight unknown, and would count for nothing in values.
+
+Yield: 1 piece
+
+Weight after baking: none
+
+Nutrition values: none, marked without them
+
+Allergens: 1 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Lait | Lait entier, par lait entier |
+
+Traces: none
+
+To complete: none
+
+List: café en grains, **lait** entier
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| café en grains |  | 8 g |
+| lait entier |  | no weight |
+
+## Chocolat chaud
+
+Marked without nutrition values. The chocolat en poudre may contain lait, which the lait entier brings: the lait is contained, and no trace (choice 10).
+
+Yield: 1 piece
+
+Weight after baking: none
+
+Nutrition values: none, marked without them
+
+Allergens: 1 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Lait | Lait entier, par lait entier |
+
+Traces: none
+
+To complete: none
+
+List: chocolat en poudre, **lait** entier
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| chocolat en poudre |  | 25 g |
+| lait entier |  | no weight |
+
+## Matcha latte
+
+Marked without nutrition values, its lait entier without a weight, last in the list.
+
+Yield: 1 piece
+
+Weight after baking: none
+
+Nutrition values: none, marked without them
+
+Allergens: 1 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Lait | Lait entier, par lait entier |
+
+Traces: none
+
+To complete: none
+
+List: thé matcha, **lait** entier
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| thé matcha |  | 3 g |
+| lait entier |  | no weight |
+
+## Formule brunch
+
+Three recipes in pieces at the first level, the tart's bases three levels down. A recipe in pieces counts its share of its batch: one tart of 12 is a twelfth of its batch and weighs 1 360 g ÷ 12 = 340/3 g; two financiers of 30 are a fifteenth of theirs and weigh 2 × 1 860 g ÷ 30 = 124 g. The café crème weighs nothing known, its lait having no weight: it comes last in the list. Marked without nutrition values, it counts for nothing in the values (Claude's call, docs/decisions.md, "The example data of AL"), nor does the citron vert of the tart, not typed, which leaves the formula to complete. It has no weight after baking: its values per piece are given, per 100 g waits.
+
+Yield: 1 piece
+
+Weight after baking: none
+
+Nutrition values: drawn from the components
+
+Allergens: 3 of 14
+
+| Allergen | Brought by |
+| --- | --- |
+| Gluten | Tartelette citron meringuée, financier, par farine T55 |
+| Œufs | Tartelette citron meringuée, financier, par oeufs entiers liquides |
+| Lait | Tartelette citron meringuée, café crème, financier, par beurre doux 82 %, lait entier |
+
+Traces: none
+
+To complete: Citron vert
+
+| Component | Weight | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt | Energy |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tartelette citron meringuée | 340/3 g | 322493/12000 g | 15,69525 g | 679649/12000 g | 1130813/24000 g | 152321/24000 g | 30721/240000 g | 493,80625 kcal |
+| Café crème | no weight | without values | without values | without values | without values | without values | without values | without values |
+| Financier | 124 g | 2356/75 g | 18,48 g | 7123/150 g | 5713/150 g | 197/30 g | 11/75 g | 7484/15 kcal |
+| Batch | 712/3 g | 58,28775 g | 34,17525 g | 1249489/12000 g | 85,203875 g | 12,913375 g | 65921/240000 g | 95303/96 kcal |
+
+Energy of a batch: 19902161/4800 kJ, 95303/96 kcal
+
+| Per | Energy | Energy | Fat | Saturates | Carbohydrate | Sugars | Protein | Salt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| piece | 4 146 kJ | 993 kcal | 58 g | 34 g | 104 g | 85 g | 13 g | 0,27 g |
+
+List: financier (**œufs**, sucre, **beurre**, farine de **blé**), tartelette citron meringuée (crème citron (jus de citron, **beurre**, sucre, crème pâtissière vanille (**œufs**, sucre, farine de **blé**), **œufs**), pâte sucrée (farine de **blé**, **beurre**, sucre, **œufs**), meringue italienne (sucre, **œufs**), citron vert, **beurre**), café crème (café en grains, **lait** entier)
+
+| Part | Within | Weight |
+| --- | --- | --- |
+| financier |  | 124 g |
+| œufs | financier | 600 g |
+| sucre | financier | 560 g |
+| beurre | financier | 500 g |
+| farine de blé | financier | 200 g |
+| tartelette citron meringuée |  | 340/3 g |
+| crème citron | tartelette citron meringuée | 600 g |
+| jus de citron | crème citron | 1 250 g |
+| beurre | crème citron | 460 g |
+| sucre | crème citron | 400 g |
+| crème pâtissière vanille | crème citron | 360 g |
+| œufs | crème pâtissière vanille | 1 400 g |
+| sucre | crème pâtissière vanille | 560 g |
+| farine de blé | crème pâtissière vanille | 200 g |
+| œufs | crème citron | 225 g |
+| pâte sucrée | tartelette citron meringuée | 360 g |
+| farine de blé | pâte sucrée | 475 g |
+| beurre | pâte sucrée | 450 g |
+| sucre | pâte sucrée | 300 g |
+| œufs | pâte sucrée | 100 g |
+| meringue italienne | tartelette citron meringuée | 300 g |
+| sucre | meringue italienne | 500 g |
+| œufs | meringue italienne | 375 g |
+| citron vert | tartelette citron meringuée | 80 g |
+| beurre | tartelette citron meringuée | 20 g |
+| café crème |  | no weight |
+| café en grains | café crème | 8 g |
+| lait entier | café crème | no weight |
