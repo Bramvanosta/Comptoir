@@ -214,6 +214,9 @@
     "allow-read-forecast-export",
     "allow-export-forecast-workbook",
     "allow-export-forecast-dossier",
+    "allow-list-printers",
+    "allow-print-document",
+    "allow-save-document",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

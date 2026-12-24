@@ -127,6 +127,7 @@ use crate::commands::{
     list_packaging_choices_inner, list_products_to_sell_inner, list_vat_rate_choices_inner,
     read_products_sold_on_channel_inner,
 };
+use crate::commands::{list_printers_inner, print_document_inner, save_document_inner};
 use crate::commands::{read_channels_of_recipe_inner, read_margin_of_a_sale_inner};
 use crate::commands::{
     read_forecast_cash_inner, read_forecast_summary_inner, read_forecast_three_years_inner,
@@ -137,6 +138,7 @@ use crate::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use crate::contract::ErrorDto;
 use crate::export::{ExportDialogs, ExportSaid, SavedFile};
 use crate::forecast_ports;
+use crate::printing::{PrintJob, PrintRefused, Printer, Printers};
 use crate::profitability::{CostsPorts, FullCostsPorts};
 use crate::purchasing::WhatFollowsADoseInTheContexts;
 use crate::recipes::IngredientsOfPurchasing;
@@ -1079,6 +1081,58 @@ routes! { shell;
         let exports = TheFolderOfTheExports(crate::export::folder_of_the_data(&shell.database));
         answer(export_forecast_dossier_inner(&ports, &exports, &choice).await)
     });
+    "list_printers" () => {
+        let prints = TheFolderOfThePrints(crate::export::folder_of_the_data(&shell.database));
+        answer(list_printers_inner(&prints).await)
+    };
+    "print_document" (document, printer, copies) => {
+        let prints = TheFolderOfThePrints(crate::export::folder_of_the_data(&shell.database));
+        answer(print_document_inner(&shell.documents, &prints, document, String::as_str(&printer), copies).await)
+    };
+    "save_document" (document) => {
+        let exports = TheFolderOfTheExports(crate::export::folder_of_the_data(&shell.database));
+        answer(save_document_inner(&shell.documents, &exports, document).await)
+    };
+}
+
+/// The journeys' shell reaches no printer (CPT-26.20): it lists one, `JOURNEYS_PRINTER`, the
+/// default, and writes each print into the folder of the prints, `prints` in the data folder, a
+/// throwaway folder that goes with it, named with the printer and the copies, so that a journey
+/// reads what was printed.
+struct TheFolderOfThePrints<'a>(&'a std::path::Path);
+
+/// The folder of the prints in the data folder of the journeys' shell.
+pub const PRINTS_FOLDER: &str = "prints";
+
+/// The one printer of the journeys' shell, the name of the mockups' (an example).
+pub const JOURNEYS_PRINTER: &str = "Imprimante du bureau";
+
+/// The name of the file a print writes: the document's name, then the printer and the copies
+/// (`Allergènes, Tartelette citron meringuée (Imprimante du bureau, 2 copies).pdf`, an example).
+pub fn print_file_name(document: &str, printer: &str, copies: u32) -> String {
+    let stem = document.strip_suffix(".pdf").unwrap_or(document);
+    let plural = if copies > 1 { "s" } else { "" };
+    format!("{stem} ({printer}, {copies} copie{plural}).pdf")
+}
+
+impl Printers for TheFolderOfThePrints<'_> {
+    async fn printers(&self) -> Result<Vec<Printer>, String> {
+        Ok(vec![Printer {
+            name: JOURNEYS_PRINTER.to_string(),
+            is_default: true,
+        }])
+    }
+
+    async fn print(&self, job: PrintJob<'_>) -> Result<(), PrintRefused> {
+        if job.printer != JOURNEYS_PRINTER {
+            return Err(PrintRefused::UnknownPrinter);
+        }
+        let folder = self.0.join(PRINTS_FOLDER);
+        let file = folder.join(print_file_name(job.name, job.printer, job.copies));
+        std::fs::create_dir_all(&folder)
+            .and_then(|()| std::fs::write(&file, job.pdf))
+            .map_err(|e| PrintRefused::Failed(format!("{}: {e}", file.display())))
+    }
 }
 
 /// The journeys' shell has no save dialog: an export of the forecast is written under the name the

@@ -213,6 +213,10 @@ pub fn run() {
             });
             app.manage(invoice_readings);
             app.manage(ChosenInvoiceFiles::default());
+            // The documents the core wrote, held until printed or saved (CPT-26.20).
+            app.manage(crate::printing::WrittenDocuments::new(Arc::new(
+                UuidV7Generator,
+            )));
             app.manage(ReadingsOfTheStation {
                 ledger: SqliteReadingLedger::on(&database),
                 clock: Arc::new(SystemClock),

@@ -4496,3 +4496,163 @@ async fn cpt_27_31_the_exports_asked_over_the_loopback_are_written_in_the_folder
         );
     }
 }
+
+/// The dialogs of a save, for `save_document_inner`: the folder the person chooses, or none when
+/// the save dialog is cancelled, and what the dialog that ends it says.
+struct ChosenFolder {
+    folder: Option<std::path::PathBuf>,
+    said: std::sync::Mutex<Vec<String>>,
+}
+
+impl comptoir_lib::export::ExportDialogs for ChosenFolder {
+    async fn ask_destination(
+        &self,
+        _file: &comptoir_lib::export::SavedFile,
+        suggested: &str,
+    ) -> Option<std::path::PathBuf> {
+        self.folder.as_ref().map(|folder| folder.join(suggested))
+    }
+
+    fn say(&self, file: &comptoir_lib::export::SavedFile, said: &comptoir_lib::export::ExportSaid) {
+        self.said
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(said.title(file).to_string());
+    }
+}
+
+/// A one-page PDF written by the core's engine (an example).
+fn a_pdf_the_core_wrote() -> Vec<u8> {
+    let date = comptoir_typeset::Date::new(2026, 11, 30).expect("a date");
+    comptoir_typeset::typeset("= Affiche exemple", &serde_json::Map::new(), &[], date)
+        .expect("the example is typeset")
+}
+
+/// The poster held by the shell's core, as a sheet "Imprimer" finds it (an example).
+fn the_poster_held(shell: &Shell, pdf: &[u8]) -> Uuid {
+    shell
+        .documents
+        .hold(comptoir_lib::printing::WrittenDocument {
+            file_name: "Allerg\u{E8}nes, Tartelette citron meringu\u{E9}e.pdf".to_string(),
+            pdf: pdf.to_vec(),
+        })
+}
+
+/// CPT-26.20 AC3: saved with the name proposed in the folder chosen, the document is written there
+/// whole, and said done; the save dialog cancelled, nothing is written nor said, and the answer
+/// says it was cancelled.
+#[tokio::test]
+async fn cpt_26_20_ac3_a_document_is_saved_whole_in_the_folder_chosen_or_nothing_when_cancelled() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, _address) = shell_on(folder.path()).await;
+    let pdf = a_pdf_the_core_wrote();
+    let poster = the_poster_held(&shell, &pdf);
+    let chosen = folder.path().join("chosen");
+    std::fs::create_dir_all(&chosen).expect("the folder chosen");
+
+    let saving = ChosenFolder {
+        folder: Some(chosen.clone()),
+        said: std::sync::Mutex::default(),
+    };
+    let saved = comptoir_lib::commands::save_document_inner(&shell.documents, &saving, poster)
+        .await
+        .expect("saved");
+    let file = chosen.join("Allerg\u{E8}nes, Tartelette citron meringu\u{E9}e.pdf");
+    assert_eq!(
+        serde_json::to_value(&saved).expect("the wire form"),
+        json!({ "outcome": "written", "file": file.to_string_lossy() })
+    );
+    assert_eq!(std::fs::read(&file).expect("the file"), pdf);
+    let left: Vec<_> = std::fs::read_dir(&chosen)
+        .expect("the folder")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert_eq!(
+        *saving.said.lock().expect("said"),
+        ["Le PDF est enregistr\u{E9}."]
+    );
+
+    let cancelling = ChosenFolder {
+        folder: None,
+        said: std::sync::Mutex::default(),
+    };
+    let cancelled =
+        comptoir_lib::commands::save_document_inner(&shell.documents, &cancelling, poster)
+            .await
+            .expect("cancelled");
+    assert_eq!(
+        serde_json::to_value(&cancelled).expect("the wire form"),
+        json!({ "outcome": "cancelled" })
+    );
+    assert!(cancelling.said.lock().expect("said").is_empty());
+    assert_eq!(std::fs::read_dir(&chosen).expect("the folder").count(), 1);
+}
+
+/// CPT-26.20 AC4: asked over the loopback, the shell lists its one printer, the default; a print
+/// writes the PDF the core wrote into the folder of the prints, named with the printer and the
+/// copies; a save writes it under the name proposed in the folder of the exports; a printer it
+/// does not list and a document the core does not hold are refused with their kinds.
+#[tokio::test]
+async fn cpt_26_20_ac4_a_print_asked_over_the_loopback_is_written_into_the_folder_of_the_prints() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let pdf = a_pdf_the_core_wrote();
+    let poster = the_poster_held(&shell, &pdf);
+
+    let printers = invoke(address, "list_printers", &json!({})).await;
+    assert_eq!(
+        (printers.status, printers.json()),
+        (
+            200,
+            json!([{ "name": journeys::JOURNEYS_PRINTER, "isDefault": true }])
+        )
+    );
+
+    let printed = invoke(
+        address,
+        "print_document",
+        &json!({ "document": poster, "printer": journeys::JOURNEYS_PRINTER, "copies": 2 }),
+    )
+    .await;
+    assert_eq!((printed.status, printed.json()), (200, Value::Null));
+    let file = folder.path().join(journeys::PRINTS_FOLDER).join(
+        "Allerg\u{E8}nes, Tartelette citron meringu\u{E9}e (Imprimante du bureau, 2 copies).pdf",
+    );
+    assert_eq!(std::fs::read(&file).expect("the print written"), pdf);
+
+    let saved = invoke(address, "save_document", &json!({ "document": poster })).await;
+    let written = folder
+        .path()
+        .join(journeys::EXPORTS_FOLDER)
+        .join("Allerg\u{E8}nes, Tartelette citron meringu\u{E9}e.pdf");
+    assert_eq!(
+        (saved.status, saved.json()),
+        (
+            200,
+            json!({ "outcome": "written", "file": written.to_string_lossy() })
+        )
+    );
+    assert_eq!(std::fs::read(&written).expect("the file saved"), pdf);
+
+    let elsewhere = invoke(
+        address,
+        "print_document",
+        &json!({ "document": poster, "printer": "Imprimante du grenier", "copies": 1 }),
+    )
+    .await;
+    assert_eq!(
+        (elsewhere.status, elsewhere.json()["kind"].clone()),
+        (422, json!("unknown_printer"))
+    );
+    let unknown = invoke(
+        address,
+        "save_document",
+        &json!({ "document": Uuid::nil() }),
+    )
+    .await;
+    assert_eq!(
+        (unknown.status, unknown.json()["kind"].clone()),
+        (422, json!("unknown_document"))
+    );
+}

@@ -410,6 +410,12 @@ pub enum ErrorDto {
     NothingToChange { message: String },
     /// Another change of the scenario changes the same value already.
     AlreadyChanged { message: String },
+    /// The core holds no document of the identifier: it wrote none, or let it go (CPT-26.20).
+    UnknownDocument { message: String },
+    /// The system no longer lists the printer chosen: the field it is on, `printer`.
+    UnknownPrinter { message: String, data: RefusedField },
+    /// The system did not send the print: what it said goes to the log.
+    PrintFailed { message: String },
 }
 
 /// The message of a failure of the database, the interface's own: what SQLite said (a path, a
