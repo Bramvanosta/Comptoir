@@ -80,8 +80,9 @@ const WHEAT = { gluten: ["blé"] }, HAZEL = { gluten: ["blé"], "fruits-a-coque"
 const LABELS = [["Flan vanille", "flan", "gold", ["gluten", "oeufs", "lait"], WHEAT], ["Cookie chocolat noisette", "cookie", "amber", ["gluten", "oeufs", "lait", "fruits-a-coque", "soja"], HAZEL],
   ["Financier noisette", "financier", "amber", ["gluten", "oeufs", "lait", "fruits-a-coque"], HAZEL], ["Sablé breton", "sable", "amber", ["gluten", "oeufs", "lait"], WHEAT],
   ["Madeleine au miel", "madeleine", "amber", ["gluten", "oeufs", "lait"], WHEAT], ["Éclair café", "eclair", "copper", ["gluten", "oeufs", "lait"], WHEAT]];
-// An allergen as the poster and the window labels print it: gluten with its cereals, nuts with their kinds, as Annex II
-// names them ("Gluten (blé)", "Fruits à coque (amandes)"; docs/decisions.md, "The reading of the Code de la consommation and of Annex V").
+// An allergen as every paper prints it, the fiche, the dossier, the poster and the labels: gluten with its cereals, nuts with
+// their kinds, as Annex II names them ("Gluten (blé)", "Fruits à coque (amandes)"; docs/decisions.md, "The reading of the
+// Code de la consommation and of Annex V").
 const named = (k, kinds = {}) => (kinds[k] ? `${A[k].name} (${kinds[k].join(", ")})` : A[k].name);
 const VENUE = "Pâtisserie exemple", UPDATED = "2 déc. 2026", PRINTED = "3 déc. 2026";
 
@@ -122,6 +123,8 @@ export const PRINT_CSS = `
 /* allergens */
 .pr-alg { display: flex; flex-wrap: wrap; gap: 5px 6px; }
 .pr-alg .pr-pill { border-color: #3a1f3d; border-width: 1.4px; }
+/* a pill named with its kinds wraps inside its column rather than leave it */
+.pr-alg .pr-pill { max-width: 100%; box-sizing: border-box; white-space: normal; height: auto; min-height: 22px; padding-top: 3px; padding-bottom: 3px; line-height: 1.2; }
 .pr-agrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 10mm; }
 .pr-a-cell { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #e6dbdf; }
 .pr-a-mark { width: 40px; height: 40px; border-radius: 11px; flex: none; display: flex; align-items: center; justify-content: center; border: 1.5px solid #cdbfc6; color: #a6949f; }
@@ -226,7 +229,7 @@ const head = (title, meta) => `<div class="pr-h"><h2 class="pr-display">${esc(ti
 const foot = (r, what) => `<div class="pr-foot"><span>${esc(VENUE)}, ${esc(r.name)}, ${what} à jour du ${esc(UPDATED)}</span><span>Imprimée le ${esc(PRINTED)}, <span class="pr-pageno">page 1 sur 1</span></span></div>`;
 const tools = (r, size) => `<div class="pr-tools">${r.tools.map(([ic, l]) => `<span class="pr-pill" style="${size ? `height:${size}px;border-radius:${size / 2}px` : ""}">${icon(ic, 13)}${esc(l)}</span>`).join("")}</div>`;
 const notes = () => `<div class="pr-notes"><div class="pr-kicker">Notes</div><div class="pr-lines">${"<i></i>".repeat(40)}</div></div>`;
-const contains = (r) => `<div class="pr-alg">${r.allergens.map(([k]) => `<span class="pr-pill">${icon(A[k].icon, 13)}${esc(A[k].name)}</span>`).join("")}</div>`;
+const contains = (r) => `<div class="pr-alg">${r.allergens.map(([k]) => `<span class="pr-pill">${icon(A[k].icon, 13)}${esc(named(k, r.kinds))}</span>`).join("")}</div>`;
 const cls = (b, extra = "") => `pr-page${extra}${b ? " pr-bw" : ""}`;
 const nSteps = (r) => `${r.steps.length} étapes`;
 
@@ -264,8 +267,8 @@ function timeline(r) {
 }
 
 // what the recipe contains, each with what brings it; no paper says what a recipe does not contain (decided on 2026-12-24)
-const allergenGrid = (r) => `<div class="pr-agrid">${ALLERGENS.filter(([k]) => r.allergens.some(([a]) => a === k)).map(([k, ic, name]) => { const hit = r.allergens.find(([a]) => a === k);
-  return `<div class="pr-a-cell on"><span class="pr-a-mark">${icon(ic, 22)}</span><span><span class="pr-a-name">${esc(name)}</span><small>${esc(hit[1])}</small></span><span class="pr-a-state">Contient</span></div>`; }).join("")}</div>`;
+const allergenGrid = (r) => `<div class="pr-agrid">${ALLERGENS.filter(([k]) => r.allergens.some(([a]) => a === k)).map(([k, ic]) => { const hit = r.allergens.find(([a]) => a === k);
+  return `<div class="pr-a-cell on"><span class="pr-a-mark">${icon(ic, 22)}</span><span><span class="pr-a-name">${esc(named(k, r.kinds))}</span><small>${esc(hit[1])}</small></span><span class="pr-a-state">Contient</span></div>`; }).join("")}</div>`;
 
 // The dossier: a cover, then one page per group: the mise en place, the method (on as many pages as it
 // needs), the allergens.
