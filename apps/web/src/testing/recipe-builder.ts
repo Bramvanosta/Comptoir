@@ -96,6 +96,25 @@ class RecipeBuilder {
     return this;
   }
 
+  /**
+   * What a piece weighs after baking, in grams, as its field holds it, and the batch the core
+   * writes with it. `weighing("70", "10 pièces de 70 g")`.
+   */
+  weighing(value: string, batchShown: string): this {
+    this.#recipe = {
+      ...this.#recipe,
+      pieceWeightAfterBaking: { value, unit: "gram" },
+      batchShown,
+    };
+    return this;
+  }
+
+  /** Marked without nutrition values, as an infusion is. */
+  withoutNutritionValues(): this {
+    this.#recipe = { ...this.#recipe, withoutNutritionValues: true };
+    return this;
+  }
+
   inCategory({ id }: { readonly id: string }): this {
     this.#recipe = { ...this.#recipe, categoryId: id };
     return this;

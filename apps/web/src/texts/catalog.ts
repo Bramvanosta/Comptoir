@@ -235,6 +235,19 @@ export const catalog = {
       quantityRefused: "Écris un nombre plus grand que zéro, comme 12 ou 1,5.",
       nounMissing: "Écris comment s'appelle une pièce, comme parts.",
       nounRefused: "Écris un nom d'une ligne, de 40 caractères au plus.",
+      // What a piece weighs after baking, typed for a yield in pieces (CPT-26.23, mockup M1), in
+      // the unit its field holds it in.
+      weightAfterBaking: "Poids d'une pièce après cuisson",
+      weightAfterBakingHint:
+        "Pèse une pièce cuite, une fois. Les valeurs pour 100 g en ont besoin.",
+      weightAfterBakingRefused:
+        "Écris un poids plus grand que zéro, comme 70 ou 1,5, ou vide le champ.",
+      gram: "g",
+      kilogram: "kg",
+      // The mark of a recipe without nutrition values (CPT-26.23, mockup M13).
+      withoutValues: "Sans valeurs nutritionnelles",
+      withoutValuesHint:
+        "Pour une infusion, dont les valeurs ne se tirent pas des feuilles : ses allergènes seuls, sur l'onglet Étiquette et les étiquettes.",
     },
     // The steps of a recipe on its page in editing (CPT-07.9), their numbers, their times and the
     // totals of the heading written by the core.

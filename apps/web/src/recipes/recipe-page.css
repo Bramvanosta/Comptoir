@@ -369,12 +369,35 @@
 
 /* The form of the yield, in its popover, as macOS lays one out: each label on the left of its
    field, then Annuler and Enregistrer at the bottom right. */
+/* The form of the yield, as wide as M1 draws it (440 points, the popover's padding taken), its
+   labels on the left of its fields as every form in a popover lays them (gap G-26.23-1). */
 .recipe-yield-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-row-gap: var(--space-8);
-  width: 300px;
+  width: 412px;
   max-width: 100%;
+}
+
+/* "Rendement de la recette", as the title of the popover in M1 and M13. */
+.recipe-yield-title {
+  margin: 0 0 var(--space-4);
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
+}
+
+/* The weight of a piece after baking in a field 120 points wide, its hint under it the width of
+   the column (M1). */
+.recipe-yield-weight .ui-input-with-after {
+  width: 120px;
+}
+
+/* "Sans valeurs nutritionnelles" in the column of the fields, as macOS puts a box to check. */
+.recipe-yield-mark {
+  margin: var(--space-4) 0 0 calc(var(--fields-label-width, 112px) + var(--space-8));
 }
 
 .recipe-yield-actions {
