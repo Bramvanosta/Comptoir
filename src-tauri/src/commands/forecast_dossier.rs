@@ -316,13 +316,15 @@ where
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
+    // Each read is boxed: unboxed, a debug build keeps every one of them in the frame that polls
+    // this read, which the journeys' shell polls on the stack of its thread.
     let mut chosen = Vec::new();
     let mut sensitivity = None;
     if let Some(scenarios) = scenarios {
         for id in scenarios {
             chosen.push((
-                figures_read(ports, Some(*id)).await?,
-                read_scenario_inner(ports, *id).await?,
+                Box::pin(figures_read(ports, Some(*id))).await?,
+                Box::pin(read_scenario_inner(ports, *id)).await?,
             ));
         }
         let result_ports = ResultPorts {
@@ -330,15 +332,16 @@ where
             products: ports.products,
             venue: ports.venue,
         };
-        sensitivity =
-            Some(database(read_sensitivity(result_ports).await)?.ok_or_else(no_forecast)?);
+        sensitivity = Some(
+            database(Box::pin(read_sensitivity(result_ports)).await)?.ok_or_else(no_forecast)?,
+        );
     }
     Ok(DossierRead {
-        base: figures_read(ports, None).await?,
-        summary: read_forecast_summary_inner(ports, None).await?,
-        year: read_forecast_year_inner(ports, None).await?,
-        three: read_forecast_three_years_inner(ports, None).await?,
-        sales: list_forecast_sales_inner(ports, None).await?,
+        base: Box::pin(figures_read(ports, None)).await?,
+        summary: Box::pin(read_forecast_summary_inner(ports, None)).await?,
+        year: Box::pin(read_forecast_year_inner(ports, None)).await?,
+        three: Box::pin(read_forecast_three_years_inner(ports, None)).await?,
+        sales: Box::pin(list_forecast_sales_inner(ports, None)).await?,
         venue: database(ports.around.venue_name().await)?,
         mark: database(ports.around.venue_mark().await)?,
         today: ports.station_time.today(),
