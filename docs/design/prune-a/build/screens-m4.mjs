@@ -617,7 +617,8 @@ export function forecast(EX) {
     ...(inc ? [X("SheetPart", {}, X("Callout", { tone: "warn", compact: true, title: "Un coût manque" }, T("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
       T("p", { style: { flex: 1 } }, `${up(INC.the)} sont comptées sans ${INC.theArticle}, qui n'a pas de prix. ${pdf ? "Le dossier" : "Le classeur"} le dit en note de ${pdf ? "la couverture" : "la synthèse"} et de chaque chiffre qu'il touche.`), B("Donner un prix", { size: "small" }))))] : []),
     ...(pdf ? [headPart()] : []),
-    ...(pdf && ai ? [X("SheetPart", { divided: true, label: "Ta présentation" },
+    // ai: true for the proposal drawn, or a part of the sheet in its place (screens-ia-missing.mjs)
+    ...(pdf && ai ? [ai.k ? ai : X("SheetPart", { divided: true, label: "Ta présentation" },
       T("div", { style: { padding: "10px 12px", borderRadius: 8, background: "var(--hue-lavender-soft, var(--surface-sunken))", border: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 8 } },
         T("div", { style: { display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600 } }, X("Icon", { name: "sparkles", size: 14 }), "Proposition, à relire"),
         T("div", { style: { fontSize: 13, lineHeight: 1.5 } }, proposed()),
@@ -1288,6 +1289,8 @@ export function forecast(EX) {
 
   return {
     figures: { Y1, Y2, Y3, PR, CA1, NET1, NETM, BE0, BEPAY, LOW, PR_LOW, BUSY, NEEDS },
+    // the screens' frames, for the states drawn apart (screens-ia-missing.mjs)
+    parts: { scrEmpty, scrSummary, scrSales, scrExport },
     screens: [
       ["Previsionnel-vide", "Premier prévisionnel", scrEmpty, "Le statut et les cotisations s'ajoutent à ce qu'il faut avant de commencer. Sans TVA (franchise), rien ne dit « hors taxes »."],
       ["Previsionnel-synthese", "Synthèse de la première année", scrSummary, "Remplace le mois type : l'année 1 entière, jusqu'aux cotisations et à « Ce qui te reste », comparé à la rémunération nette visée. Le seuil se lit sur l'année. Les amortissements et les intérêts entrent dans le résultat."],
