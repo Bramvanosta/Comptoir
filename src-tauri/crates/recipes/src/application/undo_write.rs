@@ -750,6 +750,18 @@ where
                 } else {
                     None
                 },
+                piece_weight_after_baking: if holds(entry, "pieceWeightAfterBaking") {
+                    Some(read_or_refuse!(
+                        before.optional_quantity("pieceWeightAfterBaking")
+                    ))
+                } else {
+                    None
+                },
+                without_nutrition_values: if holds(entry, "withoutNutritionValues") {
+                    Some(read_or_refuse!(before.flag("withoutNutritionValues")))
+                } else {
+                    None
+                },
             };
             let changing = change_recipe::change_with_its_entry(
                 stores,

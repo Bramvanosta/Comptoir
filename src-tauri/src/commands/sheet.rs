@@ -17,7 +17,7 @@ use comptoir_recipes::{
 };
 use uuid::Uuid;
 
-use super::recipes::{article_type_of, batch_shown, unknown_read};
+use super::recipes::{article_type_of, batch_with_its_weight_shown, unknown_read};
 use super::steps::{step_totals_said, step_totals_shown, steps_on_its_page};
 use super::venue::venue_name_of;
 use crate::contract::{
@@ -151,7 +151,10 @@ fn sheet_of(
         name: recipe.name.value().to_string(),
         category_id: recipe.category_id.map(|id| id.to_string()),
         icon: recipe.icon.name().to_string(),
-        batch_shown: batch_shown(&recipe.r#yield),
+        batch_shown: batch_with_its_weight_shown(
+            &recipe.r#yield,
+            recipe.piece_weight_after_baking.as_ref(),
+        ),
         facts: std::iter::once(batch_fact(recipe))
             .chain(step_totals_said(&recipe.steps, &recipe.appliances))
             .collect(),

@@ -188,6 +188,8 @@ pub async fn read_recipe<P: RecipeAndWhatItHoldsReading>(
         r#yield: recipe.r#yield().clone(),
         category_id: recipe.category_id(),
         icon: recipe.icon(),
+        piece_weight_after_baking: recipe.piece_weight_after_baking().cloned(),
+        without_nutrition_values: recipe.without_nutrition_values(),
         components,
         steps: recipe.steps().to_vec(),
         appliances,

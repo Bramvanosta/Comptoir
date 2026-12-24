@@ -386,6 +386,8 @@ export const CUP_COUNTED: CupHeld = {
   },
   recipe: {
     batchShown: "1 tasse",
+    pieceWeightAfterBaking: null,
+    withoutNutritionValues: true,
     categoryId: "c1000000-0000-4000-8000-000000000001",
     components: [
       {
@@ -918,6 +920,8 @@ export const CUP_ON_DEMAND: CupHeld = {
   },
   recipe: {
     batchShown: "1 tasse",
+    pieceWeightAfterBaking: null,
+    withoutNutritionValues: true,
     categoryId: "c1000000-0000-4000-8000-000000000001",
     components: [
       {

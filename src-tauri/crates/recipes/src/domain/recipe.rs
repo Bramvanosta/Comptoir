@@ -7,7 +7,7 @@ use super::ingredient::{Article, ArticleType, OfferId, VariantId};
 use super::recipe_yield::{Yield, YieldOutcome};
 use super::step::{Step, StepChange, StepContent, StepDescription, StepField, StepId, StepOutcome};
 use comptoir_icons::suggested_for;
-use comptoir_kernel::{Name, NameOutcome, Quantity, Ratio, Refusal};
+use comptoir_kernel::{Dimension, Name, NameOutcome, Quantity, Ratio, Refusal, Sign};
 use uuid::Uuid;
 
 identifier!(
@@ -23,6 +23,10 @@ pub enum RecipeField {
     YieldNoun,
     CategoryId,
     Icon,
+    /// The weight of a piece after baking, of a yield in pieces (CPT-26.18).
+    PieceWeightAfterBaking,
+    /// The mark of a recipe without nutrition values (CPT-26.18).
+    WithoutNutritionValues,
 }
 
 /// Why a recipe is refused, each about one field.
@@ -36,6 +40,11 @@ pub enum RecipeOutcome {
     InvalidYieldNoun,
     /// `invalid_icon`, about the icon: neither `layers` nor a key of the catalogue of the icons.
     InvalidIcon,
+    /// `invalid_weight`, about the weight of a piece after baking: not a mass above zero.
+    InvalidWeight,
+    /// `not_in_pieces`, about the weight of a piece after baking: given for a yield that is not in
+    /// pieces.
+    NotInPieces,
 }
 
 impl RecipeOutcome {
@@ -46,6 +55,7 @@ impl RecipeOutcome {
             Self::InvalidYield => RecipeField::Yield,
             Self::InvalidYieldNoun => RecipeField::YieldNoun,
             Self::InvalidIcon => RecipeField::Icon,
+            Self::InvalidWeight | Self::NotInPieces => RecipeField::PieceWeightAfterBaking,
         }
     }
 }
@@ -162,6 +172,12 @@ pub struct RecipeDescription {
     /// The icon of its category, which it takes when it is given none and its name suggests none;
     /// none when it is in none, and it then takes the chef's hat.
     pub category_icon: Option<CategoryIcon>,
+    /// For a yield in pieces, what one piece weighs after baking, or the whole cake, weighed once:
+    /// a mass above zero, none until it is weighed (CPT-26.18).
+    pub piece_weight_after_baking: Option<Quantity>,
+    /// Whether the recipe is marked without nutrition values, an infusion whose values as sold
+    /// cannot be drawn from its leaves (AL, choice 16).
+    pub without_nutrition_values: bool,
 }
 
 /// The icon of a recipe given none, whose name suggests none and which is in no category.
@@ -183,7 +199,9 @@ pub fn icon_suggested_for_a_recipe(
 
 /// What a person changes of a recipe: only the fields given change. A yield is given whole, its
 /// quantity with the noun of its pieces, since one decides whether the other is expected. A
-/// category given as `Some(None)` takes the recipe out of the one it is in.
+/// category given as `Some(None)` takes the recipe out of the one it is in. A weight of a piece
+/// after baking given as `Some(None)` removes it; a yield that leaves pieces removes it too, unless
+/// one is given, which is then refused.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RecipeChange {
     pub name: Option<String>,
@@ -191,6 +209,8 @@ pub struct RecipeChange {
     pub category_id: Option<Option<CategoryId>>,
     /// The key of its icon, `layers` or one of the catalogue of the icons.
     pub icon: Option<String>,
+    pub piece_weight_after_baking: Option<Option<Quantity>>,
+    pub without_nutrition_values: Option<bool>,
 }
 
 /// A recipe once changed, with the fields whose value differs.
@@ -305,6 +325,31 @@ pub struct StepRestoring {
 }
 
 const SAID_OF_THE_NAME: &str = "the name of a recipe";
+
+/// The refusal of a weight of a piece after baking, or nothing: a mass above zero, given for a
+/// yield in pieces alone.
+fn judged_piece_weight_after_baking(
+    weight: &Quantity,
+    r#yield: &Yield,
+) -> Result<(), Refusal<RecipeOutcome>> {
+    if weight.dimension() != Dimension::Mass || weight.value().sign() != Sign::Positive {
+        return Err(Refusal {
+            outcome: RecipeOutcome::InvalidWeight,
+            message: "the weight of a piece after baking is a mass above zero, such as 100 g"
+                .to_string(),
+        });
+    }
+    if r#yield.quantity().dimension() != Dimension::Piece {
+        return Err(Refusal {
+            outcome: RecipeOutcome::NotInPieces,
+            message: format!(
+                "the weight of a piece after baking is given for a yield in pieces only: this yield is in {}",
+                r#yield.quantity().unit()
+            ),
+        });
+    }
+    Ok(())
+}
 
 /// The name of a recipe a text holds, or its refusal. Judged alone before the numbers typed beside
 /// it are read, so that a form is refused on its first field.
@@ -441,6 +486,8 @@ pub struct Recipe {
     r#yield: Yield,
     category_id: Option<CategoryId>,
     icon: CategoryIcon,
+    piece_weight_after_baking: Option<Quantity>,
+    without_nutrition_values: bool,
     components: Vec<Component>,
     steps: Vec<Step>,
 }
@@ -452,6 +499,8 @@ impl PartialEq for Recipe {
             && self.r#yield == other.r#yield
             && self.category_id == other.category_id
             && self.icon == other.icon
+            && self.piece_weight_after_baking == other.piece_weight_after_baking
+            && self.without_nutrition_values == other.without_nutrition_values
             && self.components == other.components
             && self.steps == other.steps
     }
@@ -461,8 +510,9 @@ impl Eq for Recipe {}
 
 impl Recipe {
     /// The recipe a description defines, without a component and without a step, or the refusal
-    /// of its name, then of its yield, then of its icon. Given no icon, it takes the one its name
-    /// suggests, or its category's, or the chef's hat when it is in none.
+    /// of its name, then of its yield, then of its icon, then of its weight of a piece after
+    /// baking: not a mass above zero, then given for a yield that is not in pieces. Given no icon,
+    /// it takes the one its name suggests, or its category's, or the chef's hat when it is in none.
     pub fn define(description: &RecipeDescription) -> Result<Self, Refusal<RecipeOutcome>> {
         let name = judged_recipe_name(&description.name)?;
         let YieldDescription { quantity, noun } = &description.r#yield;
@@ -480,12 +530,17 @@ impl Recipe {
             })?,
             None => icon_suggested_for_a_recipe(name.value(), description.category_icon),
         };
+        if let Some(weight) = &description.piece_weight_after_baking {
+            judged_piece_weight_after_baking(weight, &r#yield)?;
+        }
         Ok(Self {
             id: description.id,
             name,
             r#yield,
             category_id: description.category_id,
             icon,
+            piece_weight_after_baking: description.piece_weight_after_baking.clone(),
+            without_nutrition_values: description.without_nutrition_values,
             components: Vec::new(),
             steps: Vec::new(),
         })
@@ -544,6 +599,17 @@ impl Recipe {
         self.icon
     }
 
+    /// What one piece weighs after baking, or the whole cake: a mass above zero, for a yield in
+    /// pieces alone; none until it is weighed.
+    pub fn piece_weight_after_baking(&self) -> Option<&Quantity> {
+        self.piece_weight_after_baking.as_ref()
+    }
+
+    /// Whether the recipe is marked without nutrition values.
+    pub fn without_nutrition_values(&self) -> bool {
+        self.without_nutrition_values
+    }
+
     /// The components in their order, the one of their positions.
     pub fn components(&self) -> &[Component] {
         &self.components
@@ -554,24 +620,34 @@ impl Recipe {
         &self.steps
     }
 
-    /// This recipe with the name, the yield, the category and the icon a change gives, and which
-    /// of its fields differ: none when every field given has the value it had, and the recipe is
-    /// then this one. Its components and its steps stay as they are; a new name or a new category
-    /// keeps the icon. Whether the category exists is asked beside the recipe.
+    /// This recipe with the name, the yield, the category, the icon, the weight of a piece after
+    /// baking and the mark without nutrition values a change gives, and which of its fields
+    /// differ: none when every field given has the value it had, and the recipe is then this one.
+    /// Its components and its steps stay as they are; a new name or a new category keeps the icon.
+    /// A yield that leaves pieces takes the weight away, unless the change gives one, which is
+    /// refused. Whether the category exists is asked beside the recipe.
     pub fn changed_by(
         &self,
         change: &RecipeChange,
     ) -> Result<RecipeChanging, Refusal<RecipeOutcome>> {
+        let r#yield = change.r#yield.clone().unwrap_or_else(|| YieldDescription {
+            quantity: self.r#yield.quantity().clone(),
+            noun: self.r#yield.noun().map(str::to_string),
+        });
+        let piece_weight_after_baking = match &change.piece_weight_after_baking {
+            Some(weight) => weight.clone(),
+            None if r#yield.quantity.dimension() == Dimension::Piece => {
+                self.piece_weight_after_baking.clone()
+            }
+            None => None,
+        };
         let defined = Self::define(&RecipeDescription {
             id: self.id,
             name: change
                 .name
                 .clone()
                 .unwrap_or_else(|| self.name.value().to_string()),
-            r#yield: change.r#yield.clone().unwrap_or_else(|| YieldDescription {
-                quantity: self.r#yield.quantity().clone(),
-                noun: self.r#yield.noun().map(str::to_string),
-            }),
+            r#yield,
             category_id: change.category_id.unwrap_or(self.category_id),
             icon: Some(
                 change
@@ -580,6 +656,10 @@ impl Recipe {
                     .unwrap_or_else(|| self.icon.name().to_string()),
             ),
             category_icon: None,
+            piece_weight_after_baking,
+            without_nutrition_values: change
+                .without_nutrition_values
+                .unwrap_or(self.without_nutrition_values),
         })?;
         let changed_fields: Vec<RecipeField> = [
             (self.name.value() != defined.name.value()).then_some(RecipeField::Name),
@@ -587,6 +667,10 @@ impl Recipe {
             (self.r#yield.noun() != defined.r#yield.noun()).then_some(RecipeField::YieldNoun),
             (self.category_id != defined.category_id).then_some(RecipeField::CategoryId),
             (self.icon != defined.icon).then_some(RecipeField::Icon),
+            (self.piece_weight_after_baking != defined.piece_weight_after_baking)
+                .then_some(RecipeField::PieceWeightAfterBaking),
+            (self.without_nutrition_values != defined.without_nutrition_values)
+                .then_some(RecipeField::WithoutNutritionValues),
         ]
         .into_iter()
         .flatten()
@@ -607,7 +691,8 @@ impl Recipe {
     }
 
     /// The copy of this recipe, a recipe of its own: under the identifier and the name given, with
-    /// its yield, its category, its icon, its components and its steps, each under an identifier `new_id`
+    /// its yield, its category, its icon, its weight of a piece after baking, its mark without
+    /// nutrition values, its components and its steps, each under an identifier `new_id`
     /// gives, the components first, then the steps, each in its order.
     pub fn copied_as(&self, id: RecipeId, name: Name, mut new_id: impl FnMut() -> Uuid) -> Self {
         let components = self
@@ -626,6 +711,8 @@ impl Recipe {
             r#yield: self.r#yield.clone(),
             category_id: self.category_id,
             icon: self.icon,
+            piece_weight_after_baking: self.piece_weight_after_baking.clone(),
+            without_nutrition_values: self.without_nutrition_values,
             components,
             steps,
         }

@@ -22,7 +22,7 @@ use recipes_support::{
     BOX, FIRST_CREATED, FLOUR, FOURTH_CREATED, InMemory, JAM, SECOND_CREATED, TART, THIRD_CREATED,
     TheseIds, UNKNOWN, Write, a_tart, arguments, as_json, id, id_of, invalid, of_flour, quantity,
     quantity_over, ratio, refused, refused_as, the_flour, the_tart_read, typed, unknown_recipe,
-    unreadable, with, without_steps,
+    unreadable, unweighed, with, without_steps,
 };
 use serde_json::{Value, json};
 
@@ -368,7 +368,7 @@ async fn cpt_07_1_ac2_and_cpt_07_21_ac4_adds_an_ingredient_with_a_note_answers_i
         read,
         with(
             with(
-                the_tart_read(),
+                with(the_tart_read(), unweighed()),
                 json!({
                     "id": id(TART),
                     "categoryId": null,
@@ -783,7 +783,7 @@ async fn cpt_07_2_ac1_and_cpt_07_21_ac4_adds_a_recipe_whose_yield_is_a_mass_answ
         station.read(&id(TART)).await,
         with(
             with(
-                the_tart_read(),
+                with(the_tart_read(), unweighed()),
                 json!({
                     "id": id(TART),
                     "categoryId": null,

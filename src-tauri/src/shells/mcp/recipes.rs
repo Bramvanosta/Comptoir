@@ -584,6 +584,8 @@ impl ComptoirMcp {
             yield_noun: input.yield_noun,
             category_id: input.category_id,
             icon: input.icon,
+            piece_weight_after_baking: None,
+            without_nutrition_values: None,
         };
         answer_of(change_recipe_inner(&self.recipes().ports(), input.id, change).await)
     }

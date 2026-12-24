@@ -50,6 +50,9 @@ impl From<RecipeOutcome> for CreateRecipeOutcome {
             RecipeOutcome::InvalidYield => Self::InvalidYield,
             RecipeOutcome::InvalidYieldNoun => Self::InvalidYieldNoun,
             RecipeOutcome::InvalidIcon => Self::InvalidIcon,
+            RecipeOutcome::InvalidWeight | RecipeOutcome::NotInPieces => {
+                unreachable!("a recipe is created without a weight of a piece after baking")
+            }
         }
     }
 }
@@ -103,6 +106,8 @@ where
         category_id,
         icon,
         category_icon: None,
+        piece_weight_after_baking: None,
+        without_nutrition_values: false,
     };
     let recipe = match Recipe::define(&description) {
         Ok(recipe) => recipe,

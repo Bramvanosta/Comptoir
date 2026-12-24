@@ -1299,6 +1299,28 @@ async fn cpt_07_21_ac4_each_command_of_the_recipes_and_the_components_asked_over
             Some(as_json(read_recipe_uses_inner(&ports, uuid(&pastry)).await)),
         ),
     ];
+    // CPT-26.18 AC5: the weight of a piece after baking and the mark, typed through the shell.
+    let weighed = invoke(
+        address,
+        "change_recipe",
+        &json!({
+            "id": tart,
+            "change": {
+                "pieceWeightAfterBaking": typed("100", "gram"),
+                "withoutNutritionValues": true,
+            },
+        }),
+    )
+    .await;
+    let weighed_read = as_json(read_recipe_on_its_page_inner(&ports, uuid(&tart)).await);
+    assert_eq!(
+        [
+            weighed_read["batchShown"].clone(),
+            weighed_read["withoutNutritionValues"].clone()
+        ],
+        [json!("8 parts de 100 g"), json!(true)]
+    );
+    answers.push(("change_recipe", weighed, Some(weighed_read)));
     let copy = invoke(address, "duplicate_recipe", &json!({ "id": tart })).await;
     let copy_read = as_json(read_recipe_inner(&ports, uuid(&copy.json()["id"])).await);
     answers.push(("duplicate_recipe", copy, Some(copy_read)));

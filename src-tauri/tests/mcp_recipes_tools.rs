@@ -854,6 +854,8 @@ async fn a_field_given_null_is_cleared_and_one_left_out_is_kept() {
             yield_noun: None,
             category_id: Some(Some(id_of(&category.id))),
             icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: None,
         },
     )
     .await

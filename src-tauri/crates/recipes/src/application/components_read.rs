@@ -1,4 +1,4 @@
-use comptoir_kernel::Name;
+use comptoir_kernel::{Name, Quantity};
 
 use super::ingredient_ports::Ingredient;
 use crate::domain::appliance::Appliance;
@@ -52,6 +52,10 @@ pub struct RecipeWithComponents {
     pub category_id: Option<CategoryId>,
     /// Its icon: `layers` or a key of the catalogue of the icons.
     pub icon: CategoryIcon,
+    /// For a yield in pieces, what one piece weighs after baking; none until it is weighed.
+    pub piece_weight_after_baking: Option<Quantity>,
+    /// Whether it is marked without nutrition values.
+    pub without_nutrition_values: bool,
     pub components: Vec<ComponentRead>,
     pub steps: Vec<Step>,
     /// The appliances of the venue its steps use, each once with its name now, in no order that
@@ -66,6 +70,8 @@ impl PartialEq for RecipeWithComponents {
             && self.r#yield == other.r#yield
             && self.category_id == other.category_id
             && self.icon == other.icon
+            && self.piece_weight_after_baking == other.piece_weight_after_baking
+            && self.without_nutrition_values == other.without_nutrition_values
             && self.components == other.components
             && self.steps == other.steps
             && self.appliances.len() == other.appliances.len()

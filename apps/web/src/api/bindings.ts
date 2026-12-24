@@ -4161,7 +4161,11 @@ export type ReadyUpdate = {
 	version: string,
 };
 
-/**  A recipe with its components in their order, its steps in their order and their totals. */
+/**
+ *  A recipe with its components in their order, its steps in their order and their totals. For a
+ *  yield in pieces, `pieceWeightAfterBaking` is what one piece weighs after baking, `null` until it
+ *  is weighed; `withoutNutritionValues` marks a recipe without nutrition values.
+ */
 export type Recipe = {
 	id: string,
 	name: string,
@@ -4170,6 +4174,8 @@ export type Recipe = {
 	categoryId: string | null,
 	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
 	icon: string,
+	pieceWeightAfterBaking: Quantity | null,
+	withoutNutritionValues: boolean,
 	components: Component[],
 	steps: Step[],
 	stepTotals: StepTotals,
@@ -4201,7 +4207,9 @@ export type RecipeCardMenu = {
 /**
  *  What changes a recipe, as a person typed it: only the fields given change. A yield is given
  *  whole, a decimal text in a unit, `yieldNoun` with `yield`; `categoryId` given as `null` takes
- *  the recipe out of its category; `icon` is the key of its icon.
+ *  the recipe out of its category; `icon` is the key of its icon; `pieceWeightAfterBaking`, a mass
+ *  for a yield in pieces, is removed by `null` or a blank value; `withoutNutritionValues` marks the
+ *  recipe without nutrition values or takes the mark away.
  */
 export type RecipeChange = {
 	name?: string,
@@ -4209,6 +4217,8 @@ export type RecipeChange = {
 	yieldNoun?: string | null,
 	categoryId?: string | null,
 	icon?: string,
+	pieceWeightAfterBaking?: TypedQuantity | null,
+	withoutNutritionValues?: boolean,
 };
 
 /**
@@ -4362,7 +4372,9 @@ export type RecipeOfAnUndo = {
 /**
  *  A recipe as its page shows it, every value written: its yield as its field holds it
  *  (`yieldValue`, `12`, `1,2`) in its unit, with the noun of a piece in pieces, `null` otherwise,
- *  its batch (`12 pièces`, `8 parts`, `1,2 kg`), its category, `null` when it is in none, how many
+ *  its batch (`12 pièces`, `8 parts`, `1,2 kg`), with what a piece weighs after baking once it is
+ *  weighed (`12 pièces de 100 g`), that weight as its field holds it, `null` until it is weighed,
+ *  whether it is marked without nutrition values, its category, `null` when it is in none, how many
  *  components it has, written as the heading of its components counts them (`5`), its
  *  components in their order, its steps in their order, and the totals of their times written as
  *  the heading of the steps says them (`40 min de travail, 25 min de Four, 2 h de repos`), `null`
@@ -4375,6 +4387,8 @@ export type RecipeOnItsPage = {
 	yieldUnit: Unit,
 	yieldNoun: string | null,
 	batchShown: string,
+	pieceWeightAfterBaking: ShownWeight | null,
+	withoutNutritionValues: boolean,
 	categoryId: string | null,
 	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
 	icon: string,
@@ -6280,8 +6294,9 @@ export type ShownRateOfATile = {
 
 /**
  *  The technical sheet of a recipe, every value written: its name, its category, `null` when it is
- *  in none, its batch (`12 pièces`), the facts of its printed head (the batch, then each total of
- *  the times of its steps that is not zero), its bases to prepare and what to weigh, in the order
+ *  in none, its batch (`12 pièces`, `12 pièces de 100 g` once a piece is weighed after baking),
+ *  the facts of its printed head (the batch, then each total of the times of its steps that is
+ *  not zero), its bases to prepare and what to weigh, in the order
  *  of its components, each list counted as its heading says it (`3 recettes`, `2 ingrédients`),
  *  its steps in their order, the totals of their times as the heading of the method says them,
  *  `null` when no step has a time, and the day the sheet is read at the station and the name of

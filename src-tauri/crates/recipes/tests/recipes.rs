@@ -467,6 +467,8 @@ fn cpt_07_1_ac1_creates_a_recipe_with_a_name_and_a_yield_of_8_parts_which_exists
             appliances: vec![],
             category_id: None,
             icon: created.icon(),
+            piece_weight_after_baking: None,
+            without_nutrition_values: false,
         })
     );
     assert_eq!(given.list(), [ListedRecipe::from(&created)]);
@@ -572,6 +574,8 @@ fn renames_a_recipe_and_sets_its_yield_keeps_its_components_and_journals_the_fie
             r#yield: Some(the_yield(grams(900), None)),
             category_id: None,
             icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: None,
         },
     );
 
@@ -692,6 +696,8 @@ fn keeps_and_journals_nothing_when_a_change_gives_a_recipe_the_name_and_the_yiel
             r#yield: Some(the_yield(eight_pieces(), Some("parts"))),
             category_id: None,
             icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: None,
         },
     );
 
@@ -734,6 +740,8 @@ fn refuses_the_name_another_recipe_has_in_another_letter_case_names_that_recipe_
             r#yield: Some(the_yield(grams(900), None)),
             category_id: None,
             icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: None,
         },
     );
 
@@ -877,6 +885,8 @@ fn reads_a_recipe_with_its_components_in_their_order_each_with_the_identifier_th
             name: tart.name().clone(),
             r#yield: tart.r#yield().clone(),
             icon: tart.icon(),
+            piece_weight_after_baking: None,
+            without_nutrition_values: false,
             components: vec![
                 with_ingredient(a_component().with_id(first()).at(2).build(), flour()),
                 with_ingredient(

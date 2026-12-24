@@ -76,6 +76,9 @@ enum Shape {
     Percent,
     Minutes,
     YesOrNo,
+    /// The mark of a recipe without nutrition values, said by what its values are: `aucune` when
+    /// it is marked, `tirées des composants` otherwise.
+    NutritionValues,
     WholeNumber,
     /// The offer a line is costed at: none for the preferred offer of its article, said only once
     /// a line leaves it or comes back to it.
@@ -218,6 +221,16 @@ static KINDS: [Kind; 28] = [
             NAME,
             labelled(YIELD, Shape::Quantity, "Rendement"),
             labelled(YIELD_NOUN, Shape::Text, "Nom d'une pi\u{E8}ce"),
+            labelled(
+                "pieceWeightAfterBaking",
+                Shape::Quantity,
+                "Poids apr\u{E8}s cuisson",
+            ),
+            labelled(
+                "withoutNutritionValues",
+                Shape::NutritionValues,
+                "Valeurs nutritionnelles",
+            ),
         ],
         named_by: Some("name"),
     },
@@ -752,6 +765,14 @@ fn value_said(shape: Shape, value: Option<&Value>, companion: Option<&Value>) ->
         Shape::YesOrNo => value
             .as_bool()
             .map(|yes| if yes { "oui" } else { "non" }.to_string()),
+        Shape::NutritionValues => value.as_bool().map(|without| {
+            if without {
+                "aucune"
+            } else {
+                "tir\u{E9}es des composants"
+            }
+            .to_string()
+        }),
         Shape::Offer => Some(
             if value.is_null() {
                 "l'offre pr\u{E9}f\u{E9}r\u{E9}e"

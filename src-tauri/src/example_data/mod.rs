@@ -65,10 +65,11 @@ use comptoir_purchasing::{
 };
 use comptoir_recipes::{
     AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
-    AddStepPorts, AddStepRequest, ChangeComponentPorts, ChangeComponentRequest, ComponentChange,
-    CreateCategoryPorts, CreateCategoryRequest, CreateRecipePorts, CreateRecipeRequest,
-    StepContent, YieldDescription, add_component, add_nested_recipe, add_step, change_component,
-    create_category, create_recipe,
+    AddStepPorts, AddStepRequest, ChangeComponentPorts, ChangeComponentRequest, ChangeRecipePorts,
+    ChangeRecipeRequest, ComponentChange, CreateCategoryPorts, CreateCategoryRequest,
+    CreateRecipePorts, CreateRecipeRequest, RecipeChange, StepContent, YieldDescription,
+    add_component, add_nested_recipe, add_step, change_component, change_recipe, create_category,
+    create_recipe,
 };
 use comptoir_sqlite::{Database, HeldAt, HeldData, HeldRow, MIGRATIONS, Schema};
 use uuid::Uuid;
@@ -843,7 +844,9 @@ impl Loader {
             .await
     }
 
-    /// The recipe, created in its category, then its components and its steps in their order.
+    /// The recipe, created in its category, then its components and its steps in their order, then
+    /// what a piece weighs after baking and its mark without nutrition values, as a person types
+    /// them once it is made.
     async fn create_recipe(&self, recipe: &ExampleRecipe) -> Result<(), LoadFailure> {
         let ports = self.recipes.ports();
         let request = CreateRecipeRequest {
@@ -925,7 +928,35 @@ impl Loader {
             self.with_id(step.id, "the step", add_step(add, request))
                 .await?;
         }
-        Ok(())
+        self.weigh_and_mark(recipe).await
+    }
+
+    /// Gives the recipe what a piece weighs after baking and marks it without nutrition values,
+    /// those of the two it has, as a person does from its yield: a change that draws no identifier.
+    async fn weigh_and_mark(&self, recipe: &ExampleRecipe) -> Result<(), LoadFailure> {
+        if recipe.piece_weight_after_baking.is_none() && !recipe.without_nutrition_values {
+            return Ok(());
+        }
+        let ports = self.recipes.ports();
+        let request = ChangeRecipeRequest {
+            id: recipe.id.into(),
+            change: RecipeChange {
+                piece_weight_after_baking: recipe.piece_weight_after_baking.clone().map(Some),
+                without_nutrition_values: recipe.without_nutrition_values.then_some(true),
+                ..RecipeChange::default()
+            },
+            actor: self.actor(),
+        };
+        let change = ChangeRecipePorts {
+            recipes: ports.unit,
+            writes: ports.unit,
+            sales: ports.sales,
+        };
+        written(
+            recipe.id,
+            "the weight after baking of the recipe",
+            change_recipe(change, request).await,
+        )
     }
 
     /// Sets the component on demand, out of the cost, as a person does from its row: a change

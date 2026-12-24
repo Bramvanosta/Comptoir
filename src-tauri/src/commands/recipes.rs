@@ -7,8 +7,8 @@ use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
-    self as kernel, Refusal, length_of, listed_in_french, optional_line_of, shown_number,
-    shown_quantity, shown_quantity_value, shown_unit, shown_with_its_noun,
+    self as kernel, Dimension, Refusal, Sign, length_of, listed_in_french, optional_line_of,
+    shown_number, shown_quantity, shown_quantity_value, shown_unit, shown_with_its_noun,
 };
 use comptoir_recipes::{
     self as recipes, Appliance, ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest,
@@ -23,6 +23,7 @@ use comptoir_recipes::{
 };
 use uuid::Uuid;
 
+use super::articles::changed_weight;
 use super::input::{
     LONGEST_NAME_READ, MARGIN_FOR_THE_SPACES_OF_A_NAME, name_refused, quantity_refused,
     typed_bounded, typed_quantity,
@@ -34,13 +35,17 @@ use crate::contract::{
     IngredientKind, IngredientOnItsPage, ListedRecipe, Named, NestedRecipe, NestedRecipeOnItsPage,
     Quantity, QuantityOfALine, Ratio, Recipe, RecipeAmongExpanded, RecipeById, RecipeChange,
     RecipeComponent, RecipeCreation, RecipeKind, RecipeNameAlreadyUsed, RecipeOnItsPage, RecipeUse,
-    RecipeUses, Recipes, Step, StepTotals, TypedRefusal, UsesAsAComponent, sentence_of,
+    RecipeUses, Recipes, ShownWeight, Step, StepTotals, TypedRefusal, UsesAsAComponent,
+    sentence_of,
 };
 use crate::recipes::{RecipesPorts, RecipesUnit};
 
 /// The longest noun of a piece of a yield read, a little above its longest, as a name is.
 pub(super) const LONGEST_YIELD_NOUN_READ: usize =
     MAXIMUM_YIELD_NOUN_LENGTH + MARGIN_FOR_THE_SPACES_OF_A_NAME;
+
+/// The field of the weight of a piece after baking, as a refusal names it.
+const PIECE_WEIGHT_AFTER_BAKING: &str = "pieceWeightAfterBaking";
 
 /// Why a change that gives the noun of a piece without its yield is refused, as the route said it.
 const NOUN_WITHOUT_ITS_YIELD: &str = "the noun of a piece of a yield is given with the yield: a yield is given whole, in `yield` and `yieldNoun`";
@@ -171,6 +176,7 @@ where
         name: Some(creation.name.clone()),
         quantity: Some(quantity.clone()),
         noun: creation.yield_noun.clone(),
+        weight: None,
     };
     let request = CreateRecipeRequest {
         name: creation.name,
@@ -212,6 +218,8 @@ where
         r#yield: recipe.r#yield().clone(),
         category_id: recipe.category_id(),
         icon: recipe.icon(),
+        piece_weight_after_baking: None,
+        without_nutrition_values: false,
         components: Vec::new(),
         steps: recipe.steps().to_vec(),
         appliances: Vec::new(),
@@ -276,14 +284,17 @@ where
     if let Some(Some(noun)) = &change.yield_noun {
         typed_bounded("yieldNoun", noun, LONGEST_YIELD_NOUN_READ)?;
     }
+    if quantity.is_none() && change.yield_noun.is_some() {
+        return Err(ErrorDto::invalid_input("yieldNoun", NOUN_WITHOUT_ITS_YIELD));
+    }
+    let piece_weight_after_baking =
+        changed_weight(PIECE_WEIGHT_AFTER_BAKING, change.piece_weight_after_baking)?;
     let typed = Typed {
         name: change.name.clone(),
         quantity: quantity.clone(),
         noun: change.yield_noun.clone().flatten(),
+        weight: piece_weight_after_baking.clone().flatten(),
     };
-    if quantity.is_none() && change.yield_noun.is_some() {
-        return Err(ErrorDto::invalid_input("yieldNoun", NOUN_WITHOUT_ITS_YIELD));
-    }
     let request = ChangeRecipeRequest {
         id: id.into(),
         change: recipes::RecipeChange {
@@ -296,6 +307,8 @@ where
                 .category_id
                 .map(|category_id| category_id.map(Into::into)),
             icon: change.icon,
+            piece_weight_after_baking,
+            without_nutrition_values: change.without_nutrition_values,
         },
         actor: ports.actor.clone(),
     };
@@ -316,6 +329,9 @@ where
                 typed.refused(RecipeField::YieldNoun, &refusal.message)
             }
             ChangeRecipeOutcome::InvalidIcon => typed.refused(RecipeField::Icon, &refusal.message),
+            ChangeRecipeOutcome::InvalidWeight | ChangeRecipeOutcome::NotInPieces => {
+                typed.refused(RecipeField::PieceWeightAfterBaking, &refusal.message)
+            }
             ChangeRecipeOutcome::NameAlreadyUsed { existing } => {
                 name_already_used(message, existing.as_deref())
             }
@@ -454,11 +470,13 @@ struct Typed {
     name: Option<String>,
     quantity: Option<kernel::Quantity>,
     noun: Option<String>,
+    weight: Option<kernel::Quantity>,
 }
 
 impl Typed {
     /// The refusal of the field the domain refused with its message, and why: the name as a name is
-    /// refused, the yield not above zero, the noun as `noun_refused` says it.
+    /// refused, the yield not above zero, the noun as `noun_refused` says it, the weight of a piece
+    /// after baking not a mass or not above zero, or given for a yield that is not in pieces.
     fn refused(&self, field: RecipeField, message: &str) -> ErrorDto {
         match field {
             RecipeField::Name => {
@@ -471,6 +489,26 @@ impl Typed {
             RecipeField::YieldNoun => noun_refused(self.noun.as_deref(), message),
             RecipeField::CategoryId => ErrorDto::invalid_input("categoryId", message),
             RecipeField::Icon => ErrorDto::invalid_input("icon", message),
+            RecipeField::PieceWeightAfterBaking => {
+                let reason = match &self.weight {
+                    Some(weight) if weight.dimension() != Dimension::Mass => {
+                        Some(TypedRefusal::NotAMass)
+                    }
+                    Some(weight) if weight.value().sign() != Sign::Positive => {
+                        Some(TypedRefusal::NotAboveZero)
+                    }
+                    _ => None,
+                };
+                match reason {
+                    Some(reason) => {
+                        ErrorDto::refused_as_typed(PIECE_WEIGHT_AFTER_BAKING, reason, message)
+                    }
+                    None => ErrorDto::invalid_input(PIECE_WEIGHT_AFTER_BAKING, message),
+                }
+            }
+            RecipeField::WithoutNutritionValues => {
+                ErrorDto::invalid_input("withoutNutritionValues", message)
+            }
         }
     }
 }
@@ -544,6 +582,8 @@ fn recipe_of(recipe: &RecipeWithComponents) -> Recipe {
         yield_noun: recipe.r#yield.noun().map(str::to_string),
         category_id: recipe.category_id.map(|id| id.to_string()),
         icon: recipe.icon.name().to_string(),
+        piece_weight_after_baking: recipe.piece_weight_after_baking.as_ref().map(Quantity::of),
+        without_nutrition_values: recipe.without_nutrition_values,
         components: recipe.components.iter().map(component_of).collect(),
         steps: recipe
             .steps
@@ -564,6 +604,19 @@ pub(super) fn batch_shown(r#yield: &Yield) -> String {
     }
 }
 
+/// The batch of a recipe as its page and its sheet say it: its yield, then what a piece weighs
+/// after baking once it is weighed (`12 pièces de 100 g`).
+pub(super) fn batch_with_its_weight_shown(
+    r#yield: &Yield,
+    piece_weight_after_baking: Option<&kernel::Quantity>,
+) -> String {
+    let batch = batch_shown(r#yield);
+    match piece_weight_after_baking {
+        Some(weight) => format!("{batch} de {}", shown_quantity(weight)),
+        None => batch,
+    }
+}
+
 /// A recipe as its page shows it.
 fn recipe_on_its_page(recipe: &RecipeWithComponents) -> RecipeOnItsPage {
     let quantity = recipe.r#yield.quantity();
@@ -573,7 +626,17 @@ fn recipe_on_its_page(recipe: &RecipeWithComponents) -> RecipeOnItsPage {
         yield_value: shown_quantity_value(quantity.value()),
         yield_unit: quantity.unit().into(),
         yield_noun: recipe.r#yield.noun().map(str::to_string),
-        batch_shown: batch_shown(&recipe.r#yield),
+        batch_shown: batch_with_its_weight_shown(
+            &recipe.r#yield,
+            recipe.piece_weight_after_baking.as_ref(),
+        ),
+        piece_weight_after_baking: recipe.piece_weight_after_baking.as_ref().map(|weight| {
+            ShownWeight {
+                value: shown_quantity_value(weight.value()),
+                unit: weight.unit().into(),
+            }
+        }),
+        without_nutrition_values: recipe.without_nutrition_values,
         category_id: recipe.category_id.map(|id| id.to_string()),
         icon: recipe.icon.name().to_string(),
         components_shown: shown_number(

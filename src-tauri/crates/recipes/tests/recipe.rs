@@ -60,6 +60,8 @@ fn tart(name: &str, r#yield: YieldDescription) -> RecipeDescription {
         category_id: None,
         icon: None,
         category_icon: None,
+        piece_weight_after_baking: None,
+        without_nutrition_values: false,
     }
 }
 
@@ -244,6 +246,8 @@ fn a_recipe_changes_its_name_and_its_yield_says_which_fields_differ_and_keeps_it
             }),
             category_id: None,
             icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: None,
         })
         .expect("a change");
 
@@ -276,6 +280,8 @@ fn a_recipe_is_itself_with_no_field_that_differs_when_a_change_gives_it_what_it_
             r#yield: Some(eight_parts()),
             category_id: None,
             icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: None,
         })
         .expect("a change");
 
@@ -301,6 +307,8 @@ fn a_recipe_differs_by_the_letter_case_of_its_name_the_unit_or_the_dimension_of_
                 r#yield: None,
                 category_id: None,
                 icon: None,
+                piece_weight_after_baking: None,
+                without_nutrition_values: None,
             },
             vec![RecipeField::Name],
         ),
@@ -311,6 +319,8 @@ fn a_recipe_differs_by_the_letter_case_of_its_name_the_unit_or_the_dimension_of_
                 r#yield: yielding(Quantity::of(1, Unit::Kilogram), None),
                 category_id: None,
                 icon: None,
+                piece_weight_after_baking: None,
+                without_nutrition_values: None,
             },
             vec![RecipeField::Yield],
         ),
@@ -321,6 +331,8 @@ fn a_recipe_differs_by_the_letter_case_of_its_name_the_unit_or_the_dimension_of_
                 r#yield: yielding(Quantity::of(1000, Unit::Millilitre), None),
                 category_id: None,
                 icon: None,
+                piece_weight_after_baking: None,
+                without_nutrition_values: None,
             },
             vec![RecipeField::Yield],
         ),
@@ -331,6 +343,8 @@ fn a_recipe_differs_by_the_letter_case_of_its_name_the_unit_or_the_dimension_of_
                 r#yield: yielding(Quantity::of(1, Unit::Piece), Some("parts")),
                 category_id: None,
                 icon: None,
+                piece_weight_after_baking: None,
+                without_nutrition_values: None,
             },
             vec![RecipeField::Yield, RecipeField::YieldNoun],
         ),
@@ -813,6 +827,8 @@ fn a_recipe_differs_by_its_steps_alone_and_keeps_them_when_its_name_changes() {
             r#yield: None,
             category_id: None,
             icon: None,
+            piece_weight_after_baking: None,
+            without_nutrition_values: None,
         })
         .unwrap_or_else(|refusal| panic!("{}", refusal.message));
 

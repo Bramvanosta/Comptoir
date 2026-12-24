@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
-use super::articles::{ArticleType, Named};
+use super::articles::{ArticleType, Named, ShownWeight};
 use super::quantity::{Quantity, Ratio, TypedQuantity, Unit};
 use super::reading::{given, present};
 use super::steps::StepOnItsPage;
@@ -137,7 +137,9 @@ pub struct StepTotals {
     pub resting_time: u32,
 }
 
-/// A recipe with its components in their order, its steps in their order and their totals.
+/// A recipe with its components in their order, its steps in their order and their totals. For a
+/// yield in pieces, `pieceWeightAfterBaking` is what one piece weighs after baking, `null` until it
+/// is weighed; `withoutNutritionValues` marks a recipe without nutrition values.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Recipe {
@@ -148,6 +150,8 @@ pub struct Recipe {
     pub category_id: Option<String>,
     /// The key of its icon, `layers` or one of the catalogue of the icons.
     pub icon: String,
+    pub piece_weight_after_baking: Option<Quantity>,
+    pub without_nutrition_values: bool,
     pub components: Vec<Component>,
     pub steps: Vec<Step>,
     pub step_totals: StepTotals,
@@ -218,7 +222,9 @@ pub enum ComponentOnItsPage {
 
 /// A recipe as its page shows it, every value written: its yield as its field holds it
 /// (`yieldValue`, `12`, `1,2`) in its unit, with the noun of a piece in pieces, `null` otherwise,
-/// its batch (`12 pièces`, `8 parts`, `1,2 kg`), its category, `null` when it is in none, how many
+/// its batch (`12 pièces`, `8 parts`, `1,2 kg`), with what a piece weighs after baking once it is
+/// weighed (`12 pièces de 100 g`), that weight as its field holds it, `null` until it is weighed,
+/// whether it is marked without nutrition values, its category, `null` when it is in none, how many
 /// components it has, written as the heading of its components counts them (`5`), its
 /// components in their order, its steps in their order, and the totals of their times written as
 /// the heading of the steps says them (`40 min de travail, 25 min de Four, 2 h de repos`), `null`
@@ -232,6 +238,8 @@ pub struct RecipeOnItsPage {
     pub yield_unit: Unit,
     pub yield_noun: Option<String>,
     pub batch_shown: String,
+    pub piece_weight_after_baking: Option<ShownWeight>,
+    pub without_nutrition_values: bool,
     pub category_id: Option<String>,
     /// The key of its icon, `layers` or one of the catalogue of the icons.
     pub icon: String,
@@ -347,7 +355,9 @@ pub struct RecipeCreation {
 
 /// What changes a recipe, as a person typed it: only the fields given change. A yield is given
 /// whole, a decimal text in a unit, `yieldNoun` with `yield`; `categoryId` given as `null` takes
-/// the recipe out of its category; `icon` is the key of its icon.
+/// the recipe out of its category; `icon` is the key of its icon; `pieceWeightAfterBaking`, a mass
+/// for a yield in pieces, is removed by `null` or a blank value; `withoutNutritionValues` marks the
+/// recipe without nutrition values or takes the mark away.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RecipeChange {
@@ -366,6 +376,12 @@ pub struct RecipeChange {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub icon: Option<String>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<TypedQuantity>, optional)]
+    pub piece_weight_after_baking: Option<Option<TypedQuantity>>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = bool, optional)]
+    pub without_nutrition_values: Option<bool>,
 }
 
 /// What adds a component to a recipe, after those it has, as a person typed it: an ingredient by

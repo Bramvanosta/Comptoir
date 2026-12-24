@@ -17,13 +17,26 @@ pub const COMPONENT_OBJECT_KIND: &str = "recipe-component";
 /// The kind of object a step of a recipe is in the change journal.
 pub const STEP_OBJECT_KIND: &str = "recipe-step";
 
-/// Every field of a recipe, in the order the change journal lists them.
+/// The fields of a recipe its creation sets, in the order the change journal lists them: one is
+/// created without a weight of a piece after baking and unmarked.
 const RECIPE_FIELDS: [RecipeField; 5] = [
     RecipeField::Name,
     RecipeField::Yield,
     RecipeField::YieldNoun,
     RecipeField::CategoryId,
     RecipeField::Icon,
+];
+
+/// Every field of a recipe, in the order the change journal lists them: what its deletion keeps,
+/// so that undoing it gives the recipe back whole.
+const EVERY_RECIPE_FIELD: [RecipeField; 7] = [
+    RecipeField::Name,
+    RecipeField::Yield,
+    RecipeField::YieldNoun,
+    RecipeField::CategoryId,
+    RecipeField::Icon,
+    RecipeField::PieceWeightAfterBaking,
+    RecipeField::WithoutNutritionValues,
 ];
 
 fn name_of_recipe_field(field: RecipeField) -> &'static str {
@@ -33,13 +46,16 @@ fn name_of_recipe_field(field: RecipeField) -> &'static str {
         RecipeField::YieldNoun => "yieldNoun",
         RecipeField::CategoryId => "categoryId",
         RecipeField::Icon => "icon",
+        RecipeField::PieceWeightAfterBaking => "pieceWeightAfterBaking",
+        RecipeField::WithoutNutritionValues => "withoutNutritionValues",
     }
 }
 
 /// The value of a field of a recipe as the change journal keeps it: the name as it is written,
 /// the quantity of the yield in the exact wire form of a quantity, the noun of its pieces or
 /// `null` when it has none, its category by its identifier or `null` when it is in none, its icon
-/// by its key.
+/// by its key, the weight of a piece after baking in the exact wire form of a quantity or `null`
+/// when it has none, and its mark without nutrition values.
 fn value_of_recipe(recipe: &Recipe, field: RecipeField) -> Value {
     match field {
         RecipeField::Name => json!(recipe.name().value()),
@@ -47,6 +63,10 @@ fn value_of_recipe(recipe: &Recipe, field: RecipeField) -> Value {
         RecipeField::YieldNoun => json!(recipe.r#yield().noun()),
         RecipeField::CategoryId => json!(recipe.category_id().map(|id| id.to_string())),
         RecipeField::Icon => json!(recipe.icon().name()),
+        RecipeField::PieceWeightAfterBaking => {
+            journaled_quantity(recipe.piece_weight_after_baking())
+        }
+        RecipeField::WithoutNutritionValues => json!(recipe.without_nutrition_values()),
     }
 }
 
@@ -64,7 +84,7 @@ pub fn recipe_created(recipe: &Recipe) -> comptoir_journal::ObjectChange {
 
 /// The entry of the deletion of a recipe: the value every field had.
 pub fn recipe_deleted(recipe: &Recipe) -> comptoir_journal::ObjectChange {
-    JOURNALED_RECIPE.deleted(recipe.id().to_string(), &RECIPE_FIELDS, recipe)
+    JOURNALED_RECIPE.deleted(recipe.id().to_string(), &EVERY_RECIPE_FIELD, recipe)
 }
 
 /// The fields of a component as the change journal names them: beyond those a person sets, its

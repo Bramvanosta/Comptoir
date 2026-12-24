@@ -169,7 +169,9 @@ impl CategoryRepository for SqliteStores {
     ) -> Result<Vec<NamedRecipe>, sqlx::Error> {
         let rows: Vec<RecipeRow> = sqlx::query_as(concat!(
             "SELECT r.id, r.name, r.yield_numerator, r.yield_denominator, r.yield_unit, ",
-            "r.yield_noun, r.category_id, r.icon FROM recipe AS r WHERE r.category_id = ?"
+            "r.yield_noun, r.category_id, r.icon, r.piece_weight_after_baking_numerator, ",
+            "r.piece_weight_after_baking_denominator, r.piece_weight_after_baking_unit, ",
+            "r.without_nutrition_values FROM recipe AS r WHERE r.category_id = ?"
         ))
         .bind(id.to_string())
         .fetch_all(self.connection())

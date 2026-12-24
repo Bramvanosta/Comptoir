@@ -148,6 +148,8 @@ fn without_components(original: &Recipe, copy_id: RecipeId, name: &Name) -> Reci
         category_id: original.category_id(),
         icon: Some(original.icon().name().to_string()),
         category_icon: None,
+        piece_weight_after_baking: original.piece_weight_after_baking().cloned(),
+        without_nutrition_values: original.without_nutrition_values(),
     };
     Recipe::define(&description).unwrap_or_else(|refusal| {
         panic!(

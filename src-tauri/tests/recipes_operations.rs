@@ -30,8 +30,8 @@ use costs_support::Kept;
 use recipes_support::{
     FIRST_CREATED, FLOUR, InMemory, JAM, SECOND_CREATED, TART, THIRD_CREATED, TheseIds, UNKNOWN,
     Write, a_tart, arguments, id, id_of, invalid, json_of, of_flour, quantity, quantity_over,
-    refused, refused_as, the_flour, the_tart_read, typed, unknown_recipe, unreadable, with,
-    without_steps,
+    refused, refused_as, the_flour, the_tart_read, typed, unknown_recipe, unreadable, unweighed,
+    with, without_steps,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -44,7 +44,7 @@ fn a_flan() -> Value {
 /// The tart as it is created and read, without a component.
 fn the_tart() -> Value {
     with(
-        the_tart_read(),
+        with(the_tart_read(), unweighed()),
         json!({ "id": id(TART), "categoryId": null, "components": [] }),
     )
 }
@@ -342,7 +342,7 @@ async fn cpt_07_1_ac1_and_cpt_07_21_ac4_creates_a_recipe_answers_it_without_a_co
         "icon": "flan",
     });
     let answered = with(
-        with(flan.clone(), json!({ "components": [] })),
+        with(with(flan.clone(), unweighed()), json!({ "components": [] })),
         without_steps(),
     );
     assert_eq!(created, Ok(answered.clone()));
@@ -439,6 +439,8 @@ async fn renames_a_recipe_and_sets_its_yield_answers_it_with_its_components_and_
             "name": "Tarte aux pommes exemple",
             "categoryId": null,
             "icon": "tarte",
+            "pieceWeightAfterBaking": null,
+            "withoutNutritionValues": false,
             "components": [{
                 "id": id(FIRST_CREATED),
                 "kind": "ingredient",
@@ -867,7 +869,7 @@ async fn reads_a_recipe_with_its_ingredients_from_purchasing_and_its_nested_reci
         read,
         Ok(with(
             with(
-                the_tart_read(),
+                with(the_tart_read(), unweighed()),
                 json!({
                     "id": id(TART),
                     "categoryId": null,
@@ -1478,6 +1480,8 @@ async fn cpt_23_8_ac1_reads_the_recipe_as_its_page_shows_it_its_yield_and_batch_
             "yieldUnit": "piece",
             "yieldNoun": "parts",
             "batchShown": "8 parts",
+            "pieceWeightAfterBaking": null,
+            "withoutNutritionValues": false,
             "categoryId": null,
             "icon": "tarte",
             "componentsShown": "2",
@@ -2043,4 +2047,177 @@ async fn cpt_13_6_ac4_a_duplication_whose_copy_of_the_sales_is_refused_answers_a
     assert_eq!(copy.expect_err("a failure")["kind"], "database");
     assert_eq!(station.entry_count(), entries);
     assert_eq!(listed_ids(&station).await, listed);
+}
+
+// The weight of a piece after baking and the mark without nutrition values (CPT-26.18).
+
+#[tokio::test]
+async fn cpt_26_18_ac2_weighs_a_piece_of_the_tart_after_baking_journals_it_and_writes_it_in_the_batch_then_gives_it_up()
+ {
+    let station = InMemory::with_a_tart().await;
+    let entries = station.entry_count();
+
+    let weighed = station
+        .call(change_recipe_inner(
+            &station.ports(),
+            id_of(&id(TART)),
+            arguments(json!({ "pieceWeightAfterBaking": typed("70", "gram") })),
+        ))
+        .await
+        .expect("the tart weighed");
+    let page = station
+        .call(read_recipe_on_its_page_inner(
+            &station.ports(),
+            id_of(&id(TART)),
+        ))
+        .await
+        .expect("its page");
+    let writes = station.writes();
+    let given_up = station
+        .call(change_recipe_on_its_page_inner(
+            &station.ports(),
+            id_of(&id(TART)),
+            arguments(json!({ "pieceWeightAfterBaking": null })),
+        ))
+        .await
+        .expect("the weight given up");
+    let blank = station
+        .call(change_recipe_inner(
+            &station.ports(),
+            id_of(&id(TART)),
+            arguments(json!({ "pieceWeightAfterBaking": typed("  ", "gram") })),
+        ))
+        .await
+        .expect("a blank weight");
+
+    assert_eq!(weighed["pieceWeightAfterBaking"], quantity("70", "gram"));
+    assert_eq!(
+        [
+            page["batchShown"].clone(),
+            page["pieceWeightAfterBaking"].clone(),
+            page["withoutNutritionValues"].clone()
+        ],
+        [
+            json!("8 parts de 70 g"),
+            json!({ "value": "70", "unit": "gram" }),
+            json!(false)
+        ]
+    );
+    assert_eq!(writes.len(), entries + 1);
+    let last = writes.last().expect("the entry of the weight");
+    assert_eq!(
+        (last.object_kind.as_str(), last.action, last.fields.clone()),
+        (
+            "recipe",
+            ChangeAction::Changed,
+            vec![json!({
+                "name": "pieceWeightAfterBaking",
+                "before": null,
+                "after": quantity("70", "gram"),
+            })]
+        )
+    );
+    assert_eq!(
+        [
+            given_up["batchShown"].clone(),
+            given_up["pieceWeightAfterBaking"].clone()
+        ],
+        [json!("8 parts"), Value::Null]
+    );
+    assert_eq!(blank["pieceWeightAfterBaking"], Value::Null);
+    assert_eq!(station.entry_count(), entries + 2);
+}
+
+#[tokio::test]
+async fn cpt_26_18_ac3_refuses_a_weight_after_baking_of_zero_in_litres_or_for_a_yield_in_a_mass_and_changes_nothing()
+ {
+    let station = InMemory::with_a_tart().await;
+    let cream = station
+        .recipe(json!({
+            "name": "Crème exemple",
+            "yield": typed("1,5", "kilogram"),
+        }))
+        .await;
+    let entries = station.entry_count();
+    let rule = "The weight of a piece after baking is a mass above zero, such as 100 g.";
+    let refused_changes = [
+        (
+            id(TART),
+            typed("0", "gram"),
+            refused_as("pieceWeightAfterBaking", "not_above_zero", rule),
+        ),
+        (
+            id(TART),
+            typed("1", "litre"),
+            refused_as("pieceWeightAfterBaking", "not_a_mass", rule),
+        ),
+        (
+            cream.clone(),
+            typed("100", "gram"),
+            invalid(
+                "pieceWeightAfterBaking",
+                "The weight of a piece after baking is given for a yield in pieces only: this yield is in kilogram.",
+            ),
+        ),
+    ];
+
+    for (recipe, weight, refusal) in refused_changes {
+        let changed = station
+            .call(change_recipe_inner(
+                &station.ports(),
+                id_of(&recipe),
+                arguments(json!({ "pieceWeightAfterBaking": weight })),
+            ))
+            .await;
+
+        assert_eq!(changed, Err(refusal), "{weight}");
+    }
+    assert!(unreadable::<RecipeChange>(
+        json!({ "withoutNutritionValues": "oui" })
+    ));
+    assert_eq!(
+        station.read(&id(TART)).await,
+        with(the_tart(), without_steps())
+    );
+    assert_eq!(station.entry_count(), entries);
+}
+
+#[tokio::test]
+async fn cpt_26_18_ac1_marks_a_recipe_without_nutrition_values_journals_it_and_takes_the_mark_away()
+{
+    let station = InMemory::with_a_tart().await;
+    let entries = station.entry_count();
+
+    let marked = station
+        .call(change_recipe_on_its_page_inner(
+            &station.ports(),
+            id_of(&id(TART)),
+            arguments(json!({ "withoutNutritionValues": true })),
+        ))
+        .await
+        .expect("the tart marked");
+    let read = station.read(&id(TART)).await;
+    let unmarked = station
+        .call(change_recipe_inner(
+            &station.ports(),
+            id_of(&id(TART)),
+            arguments(json!({ "withoutNutritionValues": false })),
+        ))
+        .await
+        .expect("the mark taken away");
+
+    assert_eq!(marked["withoutNutritionValues"], json!(true));
+    assert_eq!(read["withoutNutritionValues"], json!(true));
+    assert_eq!(unmarked["withoutNutritionValues"], json!(false));
+    let fields: Vec<Vec<Value>> = station.writes()[entries..]
+        .iter()
+        .map(|write| write.fields.clone())
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            vec![json!({ "name": "withoutNutritionValues", "before": false, "after": true })],
+            vec![json!({ "name": "withoutNutritionValues", "before": true, "after": false })],
+        ]
+    );
 }

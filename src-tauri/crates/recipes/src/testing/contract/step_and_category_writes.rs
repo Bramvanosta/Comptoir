@@ -844,6 +844,8 @@ pub async fn deletes_a_whole_recipe_with_the_entry_of_the_deletion_of_each_the_s
                 FieldChange::deleted("yieldNoun", json!("parts")),
                 FieldChange::deleted("categoryId", json!(whole.category.to_string())),
                 FieldChange::deleted("icon", json!("tarte")),
+                FieldChange::deleted("pieceWeightAfterBaking", json!(null)),
+                FieldChange::deleted("withoutNutritionValues", json!(false)),
             ],
         )]
     );
