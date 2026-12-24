@@ -143,7 +143,7 @@ ingredient | 70000000-0000-4000-8000-000000000603 | 20000000-0000-4000-8000-0000
 step | 80000000-0000-4000-8000-000000000601 | Détendre la crème pâtissière au fouet avec les oeufs et le sucre, puis garnir le cercle chemisé. | 10 | - | - | -
 step | 80000000-0000-4000-8000-000000000602 | Cuire à 170 °C, four ventilé, jusqu'à ce que le dessus soit bien coloré. | - | Four ventilé | 50 | -
 step | 80000000-0000-4000-8000-000000000603 | Laisser refroidir, puis réserver au froid avant de découper. | - | - | - | 240
-recipe | 60000000-0000-4000-8000-000000000007 | Cookie chocolat noisette | 50000000-0000-4000-8000-000000000002 | 24 piece | pièces
+recipe | 60000000-0000-4000-8000-000000000007 | Cookie chocolat | 50000000-0000-4000-8000-000000000002 | 24 piece | pièces
 ingredient | 70000000-0000-4000-8000-000000000701 | 20000000-0000-4000-8000-000000000002 | 330 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000702 | 20000000-0000-4000-8000-000000000004 | 200 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000703 | 20000000-0000-4000-8000-000000000003 | 400 gram | - | -
@@ -152,7 +152,7 @@ ingredient | 70000000-0000-4000-8000-000000000705 | 20000000-0000-4000-8000-0000
 step | 80000000-0000-4000-8000-000000000701 | Crémer le beurre avec le sucre, ajouter les oeufs, la farine, puis le chocolat concassé. | 15 | - | - | -
 step | 80000000-0000-4000-8000-000000000702 | Bouler la pâte en pièces de 75 g sur les plaques. | 12 | - | - | -
 step | 80000000-0000-4000-8000-000000000703 | Cuire à 175 °C, four ventilé, en gardant le coeur moelleux. | - | Four ventilé | 12 | -
-recipe | 60000000-0000-4000-8000-000000000008 | Financier noisette | 50000000-0000-4000-8000-000000000002 | 30 piece | pièces
+recipe | 60000000-0000-4000-8000-000000000008 | Financier | 50000000-0000-4000-8000-000000000002 | 30 piece | pièces
 ingredient | 70000000-0000-4000-8000-000000000801 | 20000000-0000-4000-8000-000000000002 | 500 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000802 | 20000000-0000-4000-8000-000000000004 | 560 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000803 | 20000000-0000-4000-8000-000000000003 | 200 gram | - | -
@@ -168,7 +168,7 @@ ingredient | 70000000-0000-4000-8000-000000000904 | 20000000-0000-4000-8000-0000
 step | 80000000-0000-4000-8000-000000000901 | Porter le beurre à ébullition avec l'eau, dessécher la farine, puis incorporer les oeufs. | 15 | - | - | -
 step | 80000000-0000-4000-8000-000000000902 | Pocher dix couronnes et les cuire à 170 °C, four ventilé, sans ouvrir la porte. | 10 | Four ventilé | 40 | -
 step | 80000000-0000-4000-8000-000000000903 | Couper les couronnes refroidies et les garnir de crème pâtissière. | 8 | - | - | -
-recipe | 60000000-0000-4000-8000-000000000010 | Entremets framboise pistache | 50000000-0000-4000-8000-000000000004 | 2 piece | entremets
+recipe | 60000000-0000-4000-8000-000000000010 | Entremets framboise | 50000000-0000-4000-8000-000000000004 | 2 piece | entremets
 ingredient | 70000000-0000-4000-8000-000000001001 | 20000000-0000-4000-8000-000000000007 | 980 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000001002 | 20000000-0000-4000-8000-000000000004 | 320 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000001003 | 20000000-0000-4000-8000-000000000003 | 200 gram | - | -
@@ -607,7 +607,7 @@ const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 15] = [
         "0,62 €",
     ),
     (
-        "Cookie chocolat noisette",
+        "Cookie chocolat",
         "Biscuits",
         "24",
         Unit::Piece,
@@ -615,7 +615,7 @@ const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 15] = [
         "0,41 €",
     ),
     (
-        "Financier noisette",
+        "Financier",
         "Biscuits",
         "30",
         Unit::Piece,
@@ -631,7 +631,7 @@ const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 15] = [
         "0,98 €",
     ),
     (
-        "Entremets framboise pistache",
+        "Entremets framboise",
         "Entremets",
         "2",
         Unit::Piece,
@@ -1623,7 +1623,7 @@ const SALES_OF_THE_MOCKUP: [(&str, &str, &str, &[&str]); 20] = [
         "4,80 €",
         &["Boîte à tartelette"],
     ),
-    ("Commande", "Entremets framboise pistache", "48,00 €", &[]),
+    ("Commande", "Entremets framboise", "48,00 €", &[]),
     ("Commande", "Flan vanille", "3,80 €", &[]),
     ("Commande", "Limonade 33 cl", "3,50 €", &[]),
     (
@@ -1633,13 +1633,8 @@ const SALES_OF_THE_MOCKUP: [(&str, &str, &str, &[&str]); 20] = [
         &["Boîte à tartelette"],
     ),
     ("Marché", "Flan vanille", "3,80 €", &[]),
-    (
-        "Marché",
-        "Cookie chocolat noisette",
-        "2,20 €",
-        &["Sachet kraft"],
-    ),
-    ("Marché", "Financier noisette", "1,60 €", &[]),
+    ("Marché", "Cookie chocolat", "2,20 €", &["Sachet kraft"]),
+    ("Marché", "Financier", "1,60 €", &[]),
     ("Marché", "Limonade 33 cl", "3,00 €", &[]),
     ("Salon de thé", "Thé vert sencha", "4,50 €", &[]),
     ("Salon de thé", "Café crème", "3,50 €", &[]),
@@ -3054,7 +3049,7 @@ fn cpt_27_19_ac1_formule_brunch_in_formules_is_one_person_at_1_6798_euros_of_mat
         [
             ("Tartelette citron meringuée", Quantity::of(1, Unit::Piece)),
             ("Café crème", Quantity::of(1, Unit::Piece)),
-            ("Financier noisette", Quantity::of(2, Unit::Piece)),
+            ("Financier", Quantity::of(2, Unit::Piece)),
         ]
     );
     assert_eq!(

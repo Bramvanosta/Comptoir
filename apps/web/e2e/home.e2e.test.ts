@@ -103,7 +103,7 @@ onTheExampleData(
     const toLookAt = page.getByRole("list", { name: "À regarder", exact: true });
     await expect(toLookAt.getByRole("link")).toHaveText([
       /^Paris-brest individuel10 pièces31,2\s%2,88\s€\/ pièceVendue 4,60\s€ TTC$/u,
-      /^Entremets framboise pistache2 entremetsincomplet16,65\s€\/ pièceAu moins : Purée de framboise, aucune offre$/u,
+      /^Entremets framboise2 entremetsincomplet16,65\s€\/ pièceAu moins : Purée de framboise, aucune offre$/u,
     ]);
     await expect(
       page

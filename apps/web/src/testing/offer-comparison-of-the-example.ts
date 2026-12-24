@@ -90,7 +90,7 @@ export const CARTON_SELECTED: ShownOfferComparison = {
       },
       {
         recipeId: "60000000-0000-4000-8000-000000000007",
-        name: "Cookie chocolat noisette",
+        name: "Cookie chocolat",
         icon: "cookie",
         category: {
           id: "50000000-0000-4000-8000-000000000002",
@@ -107,7 +107,7 @@ export const CARTON_SELECTED: ShownOfferComparison = {
       },
       {
         recipeId: "60000000-0000-4000-8000-000000000008",
-        name: "Financier noisette",
+        name: "Financier",
         icon: "financier",
         category: {
           id: "50000000-0000-4000-8000-000000000002",

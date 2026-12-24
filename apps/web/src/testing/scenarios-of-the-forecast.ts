@@ -718,7 +718,7 @@ export const CHOICES: ShownScenarioChoices = {
         },
         {
           before: "40",
-          label: "financier noisette par marché",
+          label: "financier par marché",
           lineId: "d4000000-0000-4000-8000-000000000002",
           saleValue: "market_pieces",
           typed: "number",

@@ -458,7 +458,7 @@ async fn cpt_13_11_ac1_the_sidebar_counts_the_four_channels_of_the_example_data_
 
 const TART: &str = "Tartelette citron meringu\u{E9}e";
 const PARIS_BREST: &str = "Paris-brest individuel";
-const ENTREMETS: &str = "Entremets framboise pistache";
+const ENTREMETS: &str = "Entremets framboise";
 const PASTRY: &str = "P\u{E2}te sucr\u{E9}e";
 
 fn every_recipe() -> Value {

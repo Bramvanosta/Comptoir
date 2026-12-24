@@ -648,8 +648,7 @@ async fn rc_2_counted_parts_the_tart_with_its_energy_left_out_answers_its_steps_
 async fn cpt_11_10_ac2_the_entremets_answers_its_unknown_appliance_by_its_name() {
     let station = the_example_of_m2();
 
-    let read =
-        costs_of_the_steps_of(&station, "Entremets framboise pistache", CountedParts::ALL).await;
+    let read = costs_of_the_steps_of(&station, "Entremets framboise", CountedParts::ALL).await;
 
     let third = &read["steps"][2];
     assert_eq!(
@@ -758,8 +757,7 @@ async fn cpt_14_3_ac1_ac2_the_times_of_the_tart_say_the_work_at_its_cost_the_ove
     )
     .await;
     let missing = costs_of_the_steps_of(&without, tart, CountedParts::ALL).await;
-    let entremets =
-        costs_of_the_steps_of(&station, "Entremets framboise pistache", CountedParts::ALL).await;
+    let entremets = costs_of_the_steps_of(&station, "Entremets framboise", CountedParts::ALL).await;
 
     assert_eq!(
         included["times"],

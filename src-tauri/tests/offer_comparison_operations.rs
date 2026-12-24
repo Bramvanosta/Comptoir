@@ -195,8 +195,8 @@ fn cpt_15_9_ac2_the_recipes_if_the_carton_is_retained_on_salon_de_the() {
         names,
         [
             "Tartelette citron meringu\u{E9}e",
-            "Cookie chocolat noisette",
-            "Financier noisette",
+            "Cookie chocolat",
+            "Financier",
             "Paris-brest individuel",
             "Formule brunch",
             "P\u{E2}te sucr\u{E9}e",
@@ -213,7 +213,7 @@ fn cpt_15_9_ac2_the_recipes_if_the_carton_is_retained_on_salon_de_the() {
         )
     );
     assert_eq!(
-        line_of(&comparison, "Financier noisette"),
+        line_of(&comparison, "Financier"),
         (
             "0,70\u{A0}\u{20AC} / pi\u{E8}ce",
             "0,71\u{A0}\u{20AC} avant",
@@ -258,7 +258,7 @@ fn cpt_15_9_ac2_on_marche_the_rates_are_those_of_marche() {
         &toned("12,2\u{A0}%", Tone::Bad)
     );
     assert_eq!(
-        line_of(&comparison, "Financier noisette").2,
+        line_of(&comparison, "Financier").2,
         &toned("44,1\u{A0}%", Tone::Good)
     );
     assert_eq!(

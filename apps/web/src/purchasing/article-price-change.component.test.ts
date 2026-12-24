@@ -131,8 +131,8 @@ test("CPT-15.2 AC4: the dark chocolate's last change counts two recipes, the ent
   await openTheArticle(page, "dark-chocolate-change", DARK_CHOCOLATE);
 
   await expect(changeOf(page)).toHaveAccessibleName("Ce que la hausse a changé 2 recettes");
-  expect(await partsOf(lineOf(page, "Entremets framboise pistache"))).toEqual([
-    "Entremets framboise pistache",
+  expect(await partsOf(lineOf(page, "Entremets framboise"))).toEqual([
+    "Entremets framboise",
     "au moins, par pièce",
     "au moins 16,21 €",
     "au moins 16,65 €",

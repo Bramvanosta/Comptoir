@@ -180,7 +180,7 @@ fn case_of(product: &str) -> FullCostCase {
 }
 
 const TART: &str = "Tartelette citron meringuée";
-const ENTREMETS: &str = "Entremets framboise pistache";
+const ENTREMETS: &str = "Entremets framboise";
 
 #[tokio::test]
 async fn cpt_14_12_ac1_reads_each_reference_case_of_m2_on_sqlite_its_parts_its_total_and_its_margins_as_the_file_writes_them()

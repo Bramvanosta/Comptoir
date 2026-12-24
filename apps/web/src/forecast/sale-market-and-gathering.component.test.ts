@@ -113,7 +113,7 @@ test("CPT-27.27 AC1 AC5: the market says Par marché aux prix du canal Marché, 
   const pieces = inspector.locator(".forecast-market-pieces");
   for (const [name, count, price] of [
     ["Tartelette citron meringuée", "24", "5,00"],
-    ["Financier noisette", "40", "1,60"],
+    ["Financier", "40", "1,60"],
     ["Thé vert sencha", "30", "3,50"],
     ["Limonade 33 cl", "20", "3,00"],
   ] as const) {
@@ -203,7 +203,7 @@ test("CPT-27.27 AC2 AC5: Montant par marché gives the market 349,00 € a marke
   await how.getByRole("radio", { name: "Produit par produit" }).click();
   for (const [name, count] of [
     ["Tartelette citron meringuée", "24"],
-    ["Financier noisette", "40"],
+    ["Financier", "40"],
     ["Thé vert sencha", "30"],
     ["Limonade 33 cl", "20"],
   ] as const) {
@@ -273,7 +273,7 @@ test("CPT-27.27 AC3 AC5: Ajouter un produit lists the products of Marché not ye
   await expect(menu.getByRole("menuitem")).toHaveText([
     /^Café crème/u,
     /^Chocolat chaud/u,
-    /^Cookie chocolat noisette/u,
+    /^Cookie chocolat/u,
     /^Flan vanille/u,
     /^Matcha latte/u,
   ]);

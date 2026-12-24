@@ -103,7 +103,7 @@ export const THE_DARK_CHOCOLATE: ArticleHeld = {
     [SUPERMARKET_64, DELICATESSEN_70, WHOLESALER_64],
     [
       "Tartelette citron meringuée",
-      "Cookie chocolat noisette",
+      "Cookie chocolat",
       "Entremets trois chocolats",
       "Mousse au chocolat",
       "Ganache montée",
@@ -134,8 +134,8 @@ export const THE_FLOUR: ArticleHeld = {
     [
       "Pâte sucrée",
       "Pâte brisée",
-      "Financier noisette",
-      "Cookie chocolat noisette",
+      "Financier",
+      "Cookie chocolat",
       "Madeleine",
       "Sablé breton",
       "Pâte à choux",

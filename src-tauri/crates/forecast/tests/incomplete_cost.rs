@@ -144,12 +144,12 @@ fn written(cents: i64) -> Ratio {
 }
 
 fn entremets() -> Product {
-    product("Entremets framboise pistache")
+    product("Entremets framboise")
 }
 
 /// The two items the entremets misses, as the set's full cost case writes them.
 fn puree_and_four() -> (MissingItem, MissingItem) {
-    let [puree, four]: [MissingItem; 2] = support::missing_of("Entremets framboise pistache")
+    let [puree, four]: [MissingItem; 2] = support::missing_of("Entremets framboise")
         .try_into()
         .unwrap_or_else(|_| panic!("the entremets misses two items"));
     (puree, four)
@@ -240,14 +240,8 @@ fn the_cost_of_commandes_de_fetes_is_at_least_and_names_what_it_misses() {
         MissingReason::NameWithoutAnAppliance { step: 3 }
     );
     let held_by = |item: &MissingItem| item.recipe.as_ref().map(|recipe| recipe.name.clone());
-    assert_eq!(
-        held_by(&puree).as_deref(),
-        Some("Entremets framboise pistache")
-    );
-    assert_eq!(
-        held_by(&four).as_deref(),
-        Some("Entremets framboise pistache")
-    );
+    assert_eq!(held_by(&puree).as_deref(), Some("Entremets framboise"));
+    assert_eq!(held_by(&four).as_deref(), Some("Entremets framboise"));
     let through_the_entremets = |item: &MissingItem| MissingInAUnit::Item {
         product: entremets(),
         item: item.clone(),

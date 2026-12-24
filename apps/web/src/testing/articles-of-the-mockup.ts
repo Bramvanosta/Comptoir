@@ -36,11 +36,11 @@ export const WHOLESALER = aShownOffer()
   .build();
 export const RECIPES_OF_THE_BUTTER = [
   "Tartelette citron meringuée",
-  "Financier noisette",
+  "Financier",
   "Pâte sucrée",
   "Crème citron",
   "Flan vanille",
-  "Cookie chocolat noisette",
+  "Cookie chocolat",
 ];
 export const USES_OF_THE_BUTTER: ArticleUses = {
   uses: [

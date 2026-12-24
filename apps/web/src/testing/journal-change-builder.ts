@@ -57,7 +57,7 @@ const UNNAMED: NamesShown = {
  * Activité page, every text as the core writes it: the person at this station of a fictional
  * pastry shop created the article Citron vert, an ingredient dosed in grams, at 17:45. Its write
  * is named by its entry, the first of the write.
- * `aShownChange().by(assistant).at("14:12").saying("recipe", "created", { name: "Financier noisette" }).withDetail("Rendement : 24 financiers.").build()`.
+ * `aShownChange().by(assistant).at("14:12").saying("recipe", "created", { name: "Financier" }).withDetail("Rendement : 24 financiers.").build()`.
  */
 export function aShownChange(): ShownChangeBuilder {
   return new ShownChangeBuilder();

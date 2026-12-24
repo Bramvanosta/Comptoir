@@ -140,7 +140,7 @@ test("CPT-13.5 AC2: a target of 45 % sent as typed brings the products the core 
   await openScreen(page, { screen: Screen.ProfitabilityChannels, state: "target-45" });
   const at45: ShownChannel = { ...MARCHE, targetMarginRate: "45 %", targetMarginRateValue: "45" };
   const lookAt = (name: string) => ON_MARCHE.products.find((sold) => sold.name === name);
-  const under45 = ["Cookie chocolat noisette", "Financier noisette", "Flan vanille"];
+  const under45 = ["Cookie chocolat", "Financier", "Flan vanille"];
   const answeredAt45: ProductsSoldOnChannel = {
     ...ON_MARCHE,
     productsShown: "5, dont 4 sous l'objectif",
@@ -235,7 +235,7 @@ test("CPT-13.5 AC3: labour left out in Réglages, Canaux shows every full cost, 
     window.dispatchEvent(new Event("comptoir:station-preferences-changed")),
   );
 
-  await expect(rows.first()).toContainText("Cookie chocolat noisette");
+  await expect(rows.first()).toContainText("Cookie chocolat");
   expect(await cellsOf(rows)).toEqual(cellsAnswered(ON_MARCHE_WITHOUT_LABOUR));
   await expect(productsSection(page).locator(".ui-section-meta")).toHaveText("5");
   await expect(mainOf(page).locator("tbody tr[data-flagged]")).toHaveCount(0);
@@ -243,7 +243,7 @@ test("CPT-13.5 AC3: labour left out in Réglages, Canaux shows every full cost, 
   await checkScreen(page);
 
   await page.reload();
-  await expect(rows.first()).toContainText("Cookie chocolat noisette");
+  await expect(rows.first()).toContainText("Cookie chocolat");
   expect(await cellsOf(rows)).toEqual(cellsAnswered(ON_MARCHE_WITHOUT_LABOUR));
   await keepScreen(page);
 });

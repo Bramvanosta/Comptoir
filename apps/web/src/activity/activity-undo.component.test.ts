@@ -46,7 +46,7 @@ const BUTTER = change(1)
 const FINANCIER = change(2)
   .by(ASSISTANT)
   .at("14:10")
-  .saying("recipe", "created", { name: "Financier noisette" })
+  .saying("recipe", "created", { name: "Financier" })
   .withDetail(`Rendement${NARROW}: 24 financiers. 8 composants, 5 étapes.`)
   .build();
 const TART = change(3)
@@ -96,10 +96,10 @@ const undoneBy = (undone: ShownJournalChange, by: ShownJournalChange): ShownJour
 /** The six recipes the butter's price changes, each its cost per unit with it and without it. */
 const RECIPES: readonly RecipeOfAnUndo[] = [
   ["Tartelette citron meringuée", "par pièce", "3,76", "3,74"],
-  ["Financier noisette", "par pièce", "0,72", "0,71"],
+  ["Financier", "par pièce", "0,72", "0,71"],
   ["Pâte sucrée", "par kg", "4,67", "4,61"],
   ["Crème citron", "par kg", "10,31", "10,25"],
-  ["Cookie chocolat noisette", "par pièce", "0,64", "0,63"],
+  ["Cookie chocolat", "par pièce", "0,64", "0,63"],
   ["Paris-brest individuel", "par pièce", "1,92", "1,90"],
 ].map(([name, detail, now, after], at) => ({
   recipeId: `00000000-0000-4000-8000-0000000b000${String(at)}`,
@@ -322,7 +322,7 @@ test("CPT-32: a change selected, the journal and the inspector each scroll on th
     change(10 + at)
       .by(ASSISTANT)
       .at("14:10")
-      .saying("recipe", "created", { name: "Financier noisette" })
+      .saying("recipe", "created", { name: "Financier" })
       .withDetail(`Rendement${NARROW}: 24 financiers.`)
       .build(),
   );
@@ -487,7 +487,7 @@ test("CPT-16.13: ⇧⌘Z while a sheet is open sends nothing, the banner behind 
   await undoTheButter(page, "keys-under-a-sheet");
   const restored = answerTheUndo(page, UNDO.write, RESTORE.write);
   answerTheWrite(page, { ...BUTTER_READ, write: FINANCIER.write });
-  await select(page, "a créé la recette Financier noisette");
+  await select(page, "a créé la recette Financier");
   await inspector(page).getByRole("button", { name: "Annuler ce changement" }).click();
   await expect(sheet(page)).toBeVisible();
 
@@ -571,7 +571,7 @@ test("CPT-16.13: another change opened while an undo is sent keeps the selection
   await inspector(page).getByRole("button", { name: "Annuler ce changement" }).click();
   await sheet(page).getByRole("button", { name: "Annuler le changement" }).click();
   await expect.poll(() => held.received.length).toBe(1);
-  await select(page, "a créé la recette Financier noisette");
+  await select(page, "a créé la recette Financier");
   const undoTheFinancier = inspector(page).getByRole("button", { name: "Annuler ce changement" });
   await undoTheFinancier.focus();
 
@@ -579,9 +579,10 @@ test("CPT-16.13: another change opened while an undo is sent keeps the selection
 
   await expect(dayLines(page).first()).toContainText("Ce poste a annulé un changement de");
   await expect(butterLine(page).locator(".ui-tag")).toHaveText("Annulé");
-  await expect(
-    lineOf(page, "a créé la recette Financier noisette").getByRole("button"),
-  ).toHaveAttribute("aria-current", "true");
+  await expect(lineOf(page, "a créé la recette Financier").getByRole("button")).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
   await expect(undoTheFinancier).toBeFocused();
 });
 
@@ -726,7 +727,7 @@ test("CPT-16.13: a change and a request are never both selected: the request ope
 
 // A component removed from a recipe, and one whose quantity changed, its name longer than the
 // room beside its change in the inspector (acceptance of 0.3.0-rc.2, CPT-34).
-const COOKIE_NAMES = { recipe: "Cookie chocolat noisette", component: "bicarbonate alimentaire" };
+const COOKIE_NAMES = { recipe: "Cookie chocolat", component: "bicarbonate alimentaire" };
 const REMOVAL = change(30)
   .by(THIS_PERSON)
   .at("11:02")
@@ -748,14 +749,14 @@ const cookieRead = (
   ...TART_READ,
   write: write.write,
   icon: null,
-  title: "Cookie chocolat noisette",
+  title: "Cookie chocolat",
   subtitle: `${action === "deleted" ? "Retirée" : "Modifiée"} par ce poste aujourd'hui à ${write.time}`,
   objects: [
     { icon: null, said: "component", action, namesShown: { ...write.namesShown }, values: [value] },
   ],
   notUndone: null,
-  said: "bicarbonate alimentaire revient dans Cookie chocolat noisette.",
-  recipes: TART_READ.recipes.map((recipe) => ({ ...recipe, name: "Cookie chocolat noisette" })),
+  said: "bicarbonate alimentaire revient dans Cookie chocolat.",
+  recipes: TART_READ.recipes.map((recipe) => ({ ...recipe, name: "Cookie chocolat" })),
 });
 const REMOVAL_READ = cookieRead(REMOVAL, "deleted", {
   label: "Composant",
@@ -782,11 +783,9 @@ test("CPT-34: a component removed is one row, what it is with its quantity struc
   await openWith(page, "undo-component-removed", [REMOVAL]);
   answerTheWrite(page, REMOVAL_READ);
 
-  await select(page, "Cookie chocolat noisette");
+  await select(page, "Cookie chocolat");
 
-  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText(
-    "Cookie chocolat noisette",
-  );
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText("Cookie chocolat");
   expect(await rowsOfTheChange(page)).toEqual([
     ["bicarbonate alimentaire, 4 g", "Retiré", null, null],
   ]);
@@ -802,11 +801,9 @@ test("CPT-34: a name longer than the room beside its change is shown whole, its 
   await openWith(page, "undo-component-changed", [DOSE]);
   answerTheWrite(page, DOSE_READ);
 
-  await select(page, "Cookie chocolat noisette");
+  await select(page, "Cookie chocolat");
 
-  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText(
-    "Cookie chocolat noisette",
-  );
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText("Cookie chocolat");
   expect(await rowsOfTheChange(page)).toEqual([[LONG_COMPONENT, "quantité", "4 g", "5 g"]]);
   const row = inspector(page).getByRole("list", { name: "Le changement" }).getByRole("listitem");
   const name = row.locator(".ui-row-text > b");

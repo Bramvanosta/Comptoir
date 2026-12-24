@@ -94,10 +94,10 @@ async fn ac4_the_entremets_on_commande_is_incomplete_with_its_two_missing_items(
         .await
         .expect("the venue has Commande");
 
-    let entremets = named(&commande, "Entremets framboise pistache");
+    let entremets = named(&commande, "Entremets framboise");
     let held_by_the_entremets = Some(NamedRecipe {
         id: recipe_id::ENTREMETS.into(),
-        name: "Entremets framboise pistache".to_string(),
+        name: "Entremets framboise".to_string(),
     });
     assert_eq!(
         entremets.cost.missing,
@@ -124,7 +124,7 @@ async fn ac4_the_entremets_on_commande_is_incomplete_with_its_two_missing_items(
         .cost_of(recipe_id::ENTREMETS)
         .await
         .expect("the recipe has a cost");
-    assert_eq!(cost.name, "Entremets framboise pistache");
+    assert_eq!(cost.name, "Entremets framboise");
     assert_eq!(cost.missing, entremets.cost.missing);
 }
 

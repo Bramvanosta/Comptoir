@@ -94,7 +94,7 @@ const COMMANDE_SELLS: ProductsSold = {
     {
       kind: "recipe",
       id: "00000000-0000-4000-8000-0000000016a1",
-      name: "Entremets framboise pistache",
+      name: "Entremets framboise",
     },
     { kind: "recipe", id: "00000000-0000-4000-8000-0000000016a2", name: "Flan vanille" },
     { kind: "article", id: "00000000-0000-4000-8000-0000000016a3", name: "Limonade 33 cl" },
@@ -106,21 +106,21 @@ const COMMANDE_SELLS: ProductsSold = {
     },
   ],
   productsShown:
-    "« Entremets framboise pistache », « Flan vanille », « Limonade 33 cl », « Paris-brest individuel » et « Tartelette citron meringuée »",
+    "« Entremets framboise », « Flan vanille », « Limonade 33 cl », « Paris-brest individuel » et « Tartelette citron meringuée »",
   said: "Ces 5 produits y sont vendus. Retire-les du canal d'abord.",
 };
 
 /** The recipes whose steps use the oven, as the refusal of its deletion names them. */
 const OVEN_IN_USE: RecipesUsingTheAppliance = {
   recipes: [
-    { id: "00000000-0000-4000-8000-0000000016b1", name: "Cookie chocolat noisette" },
-    { id: "00000000-0000-4000-8000-0000000016b2", name: "Financier noisette" },
+    { id: "00000000-0000-4000-8000-0000000016b1", name: "Cookie chocolat" },
+    { id: "00000000-0000-4000-8000-0000000016b2", name: "Financier" },
     { id: "00000000-0000-4000-8000-0000000016b3", name: "Flan vanille" },
     { id: "00000000-0000-4000-8000-0000000016b4", name: "Paris-brest individuel" },
     { id: "00000000-0000-4000-8000-0000000016b5", name: "Tartelette citron meringuée" },
   ],
   recipesShown:
-    "« Cookie chocolat noisette », « Financier noisette », « Flan vanille », « Paris-brest individuel » et « Tartelette citron meringuée »",
+    "« Cookie chocolat », « Financier », « Flan vanille », « Paris-brest individuel » et « Tartelette citron meringuée »",
   said: "Ces 5 recettes l'utilisent dans leurs étapes. Retire-le de leurs étapes d'abord.",
 };
 

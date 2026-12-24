@@ -735,14 +735,14 @@ export const THE_BUTTERS_CHANGE_ONCE_RECORDED: ShownPriceChange | null = {
       after: "0,96\u00a0€",
       before: "0,96\u00a0€",
       detail: "par pièce",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
       recipeId: "60000000-0000-4000-8000-000000000007",
     },
     {
       after: "0,71\u00a0€",
       before: "0,71\u00a0€",
       detail: "par pièce",
-      name: "Financier noisette",
+      name: "Financier",
       recipeId: "60000000-0000-4000-8000-000000000008",
     },
     {

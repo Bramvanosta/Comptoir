@@ -166,7 +166,7 @@ fn cpt_08_5_ac4_and_cpt_14_9_ac4_misses_the_puree_de_framboise_without_an_offer_
     // Since CPT-14.9 the citron vert has an offer and the tart is complete: the entremets, with
     // its purée de framboise without an offer, is the recipe whose cost is incomplete.
     let costs = costs_of_the_set();
-    let entremets = "Entremets framboise pistache";
+    let entremets = "Entremets framboise";
 
     let incomplete: Vec<(RecipeId, Vec<MissingItem>)> = costs
         .iter()

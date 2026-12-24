@@ -48,7 +48,7 @@ test.describe("on 1 December 2026", () => {
     await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Appareils");
     await expect(mainOf(page).locator(".ui-toolbar")).toContainText(SUBTITLE);
     await expect(namesWithoutOf(page).locator(".appliance-name .ui-row-text")).toHaveText(
-      /^«\s?Four à sole\s?»Étape 3 de Entremets framboise pistache, 35 min$/u,
+      /^«\s?Four à sole\s?»Étape 3 de Entremets framboise, 35 min$/u,
     );
     await expect(appliancesOf(page).locator("tbody .ui-row-text")).toHaveText([
       "Batteur mélangeur",
@@ -85,8 +85,8 @@ test.describe("on 1 December 2026", () => {
       /^Une heure de marche : 6\skW × 60\s% = 3,6\skWh, soit 0,90\s€ à 0,25\s€ le kWh\. Chaque étape qui le nomme en paie sa durée\.$/u,
     );
     await expect(inspector.locator(".ui-line")).toHaveText([
-      /^Cookie chocolat noisette\s*12 min, 0,18\s€$/u,
-      /^Financier noisette\s*15 min, 0,23\s€$/u,
+      /^Cookie chocolat\s*12 min, 0,18\s€$/u,
+      /^Financier\s*15 min, 0,23\s€$/u,
       /^Flan vanille\s*50 min, 0,75\s€$/u,
       /^Paris-brest individuel\s*40 min, 0,60\s€$/u,
       /^Tartelette citron meringuée\s*25 min, 0,38\s€$/u,

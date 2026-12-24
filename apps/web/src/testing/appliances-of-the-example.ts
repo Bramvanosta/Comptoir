@@ -111,8 +111,8 @@ export const HOB = applianceOf(
 
 /** The recipes whose steps use the oven, in the order of their names, at 0,25 € the kWh. */
 export const OVEN_USES: readonly ShownUseOfAnAppliance[] = [
-  usedBy("21", "Cookie chocolat noisette", `12 min, 0,18${NBSP}€`),
-  usedBy("22", "Financier noisette", `15 min, 0,23${NBSP}€`),
+  usedBy("21", "Cookie chocolat", `12 min, 0,18${NBSP}€`),
+  usedBy("22", "Financier", `15 min, 0,23${NBSP}€`),
   usedBy("23", "Flan vanille", `50 min, 0,75${NBSP}€`),
   usedBy("24", "Paris-brest individuel", `40 min, 0,60${NBSP}€`),
   usedBy("25", "Tartelette citron meringuée", `25 min, 0,38${NBSP}€`),
@@ -136,7 +136,7 @@ export const DECK_OVEN: ShownNameWithoutAnAppliance = {
     {
       recipeId: "00000000-0000-4000-8000-000000011611",
       stepId: "00000000-0000-4000-8000-000000011612",
-      said: "Étape 3 de Entremets framboise pistache, 35 min",
+      said: "Étape 3 de Entremets framboise, 35 min",
     },
   ],
 };

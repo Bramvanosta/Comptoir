@@ -80,7 +80,7 @@ async fn cpt_11_10_ac4_the_screen_appareils_of_the_example_data_is_written_by_th
     );
     assert_eq!(page["dayShown"], json!("30 nov. 2026"));
     assert_eq!(page["namesCountShown"], json!("1"));
-    let entremets = id_of_example("Entremets framboise pistache");
+    let entremets = id_of_example("Entremets framboise");
     let names = &page["namesWithoutAnAppliance"];
     assert_eq!(
         (
@@ -93,7 +93,7 @@ async fn cpt_11_10_ac4_the_screen_appareils_of_the_example_data_is_written_by_th
             json!("Four \u{E0} sole"),
             json!("\u{AB}\u{202F}Four \u{E0} sole\u{202F}\u{BB}"),
             json!(entremets.to_string()),
-            json!("\u{C9}tape 3 de Entremets framboise pistache, 35 min"),
+            json!("\u{C9}tape 3 de Entremets framboise, 35 min"),
         )
     );
     assert_eq!(names.as_array().map(Vec::len), Some(1));
@@ -209,11 +209,11 @@ async fn cpt_39_the_inspector_of_an_appliance_is_written_by_the_core() {
         uses,
         [
             (
-                &json!("Cookie chocolat noisette"),
+                &json!("Cookie chocolat"),
                 &json!(format!("12 min, 0,18{NBSP}\u{20AC}"))
             ),
             (
-                &json!("Financier noisette"),
+                &json!("Financier"),
                 &json!(format!("15 min, 0,23{NBSP}\u{20AC}"))
             ),
             (

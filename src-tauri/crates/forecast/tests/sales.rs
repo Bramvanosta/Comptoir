@@ -432,7 +432,7 @@ fn refuses_a_product_of_another_channel_shares_not_whole_an_amount_below_zero_an
         way: SaleWay::ByMarket {
             pieces: vec![MarketPieces {
                 id: new_id(3).into(),
-                product: product("Financier noisette"),
+                product: product("Financier"),
                 pieces: Ratio::from(-1),
             }],
             placement: euros(30),

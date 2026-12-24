@@ -165,7 +165,7 @@ test.describe("with its forecast, its venue not subject to VAT", () => {
     await expect(how.getByRole("radio", { name: "Produit par produit" })).toBeChecked();
     const pieces = [
       ["Tartelette citron meringuée", "24"],
-      ["Financier noisette", "40"],
+      ["Financier", "40"],
       ["Thé vert sencha", "30"],
       ["Limonade 33 cl", "20"],
     ] as const;

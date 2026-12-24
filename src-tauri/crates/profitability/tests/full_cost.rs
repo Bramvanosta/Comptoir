@@ -53,7 +53,7 @@ fn parts_per_unit_shown(cost: &FullCost) -> [String; 4] {
 fn named_entremets() -> NamedToCost<RecipeId> {
     NamedToCost {
         id: RecipeId::from(recipe_id::ENTREMETS),
-        name: "Entremets framboise pistache".to_string(),
+        name: "Entremets framboise".to_string(),
     }
 }
 
@@ -159,7 +159,7 @@ fn ac4_without_production_hours_the_entremets_is_incomplete_naming_its_puree_its
         FullCostCause::NameWithoutAnAppliance {
             step: StepWithoutAnAppliance {
                 recipe_id: RecipeId::from(recipe_id::ENTREMETS),
-                recipe_name: "Entremets framboise pistache".to_string(),
+                recipe_name: "Entremets framboise".to_string(),
                 number: 3,
                 name: "Four à sole".to_string(),
             },
@@ -198,11 +198,7 @@ fn ac4_with_the_settings_of_the_set_the_entremets_alone_reads_at_least_33_30_the
         shown(entremets.total(CountedParts::ALL).per_unit.amount()),
         "16,65 €"
     );
-    assert_costs_as_the_case_writes(
-        entremets,
-        &case_of("Entremets framboise pistache"),
-        &recipes,
-    );
+    assert_costs_as_the_case_writes(entremets, &case_of("Entremets framboise"), &recipes);
 }
 
 #[test]

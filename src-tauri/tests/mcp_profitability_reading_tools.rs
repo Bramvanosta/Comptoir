@@ -29,7 +29,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 const TART: &str = "Tartelette citron meringuée";
-const ENTREMETS: &str = "Entremets framboise pistache";
+const ENTREMETS: &str = "Entremets framboise";
 const SALON_DE_THE: &str = "Salon de thé";
 
 /// The channel of a product named so among those a tool answers.

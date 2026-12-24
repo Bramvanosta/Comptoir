@@ -313,7 +313,7 @@ async fn cpt_16_20_ac2_evenement_is_deleted_and_commande_refused_as_channel_sell
         refused["message"],
         json!(
             "The channel \"Commande\" cannot be deleted: it sells the recipe \"Entremets \
-             framboise pistache\", the recipe \"Flan vanille\", the article \"Limonade 33 cl\" \
+             framboise\", the recipe \"Flan vanille\", the article \"Limonade 33 cl\" \
              and 2 more."
         )
     );
@@ -326,7 +326,7 @@ async fn cpt_16_20_ac2_evenement_is_deleted_and_commande_refused_as_channel_sell
     assert_eq!(
         products,
         [
-            (json!("recipe"), json!("Entremets framboise pistache")),
+            (json!("recipe"), json!("Entremets framboise")),
             (json!("recipe"), json!("Flan vanille")),
             (json!("article"), json!("Limonade 33 cl")),
             (json!("recipe"), json!("Paris-brest individuel")),
@@ -336,7 +336,7 @@ async fn cpt_16_20_ac2_evenement_is_deleted_and_commande_refused_as_channel_sell
     assert_eq!(
         refused["data"]["productsShown"],
         json!(
-            "\u{AB}\u{202F}Entremets framboise pistache\u{202F}\u{BB}, \u{AB}\u{202F}Flan vanille\u{202F}\u{BB}, \
+            "\u{AB}\u{202F}Entremets framboise\u{202F}\u{BB}, \u{AB}\u{202F}Flan vanille\u{202F}\u{BB}, \
              \u{AB}\u{202F}Limonade 33 cl\u{202F}\u{BB}, \u{AB}\u{202F}Paris-brest individuel\u{202F}\u{BB} et \
              \u{AB}\u{202F}Tartelette citron meringu\u{E9}e\u{202F}\u{BB}"
         )

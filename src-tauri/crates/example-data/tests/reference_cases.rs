@@ -316,7 +316,7 @@ fn cpt_14_9_ac3_the_tart_reads_3_74_euros_a_piece_44_93_euros_the_batch_and_on_s
             .collect::<Vec<_>>(),
         [
             "Tartelette citron meringuée",
-            "Entremets framboise pistache",
+            "Entremets framboise",
             "Limonade 33 cl",
             "Thé vert sencha"
         ]
@@ -1173,8 +1173,8 @@ const THE_SEVEN_RECIPES: [&str; 7] = [
     "Pâte sucrée",
     "Crème citron",
     THE_TART,
-    "Cookie chocolat noisette",
-    "Financier noisette",
+    "Cookie chocolat",
+    "Financier",
     THE_PARIS_BREST,
     "Formule brunch",
 ];
@@ -1328,10 +1328,7 @@ fn cpt_15_5_ac4_the_butters_last_change_takes_no_margin_below_its_target_and_low
     assert_eq!(recipes_of(&case), THE_SEVEN_RECIPES);
     assert_eq!(per_unit(THE_TART), (per_piece(374), per_piece(374)));
     assert_eq!(per_unit(THE_PARIS_BREST), (per_piece(286), per_piece(288)));
-    assert_eq!(
-        per_unit("Financier noisette"),
-        (per_piece(70), per_piece(71))
-    );
+    assert_eq!(per_unit("Financier"), (per_piece(70), per_piece(71)));
     assert_eq!(
         fell_below_the_target(&case),
         Vec::<&MarginChangeLine>::new()
@@ -1407,14 +1404,8 @@ fn cpt_29_11_ac3_the_butter_at_9_60_euros_read_on_ex_2041_makes_seven_recipes_de
     assert_eq!(per_unit(THE_PARIS_BREST), (per_piece(288), per_piece(289)));
     assert_eq!(per_unit("Pâte sucrée"), (per_kg(1267), per_kg(1274)));
     assert_eq!(per_unit("Crème citron"), (per_kg(2001), per_kg(2008)));
-    assert_eq!(
-        per_unit("Cookie chocolat noisette"),
-        (per_piece(96), per_piece(96))
-    );
-    assert_eq!(
-        per_unit("Financier noisette"),
-        (per_piece(71), per_piece(71))
-    );
+    assert_eq!(per_unit("Cookie chocolat"), (per_piece(96), per_piece(96)));
+    assert_eq!(per_unit("Financier"), (per_piece(71), per_piece(71)));
     assert_eq!(
         fell_below_the_target(&case),
         Vec::<&MarginChangeLine>::new()

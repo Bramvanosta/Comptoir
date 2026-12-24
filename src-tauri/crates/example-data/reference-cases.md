@@ -109,7 +109,7 @@ Total: 4,973 €
 
 Per unit: 0,62 € per piece, rounded to the cent
 
-## Cookie chocolat noisette
+## Cookie chocolat
 
 Yield: 24 pieces
 
@@ -125,7 +125,7 @@ Total: 9,84 €
 
 Per unit: 0,41 € per piece, rounded to the cent
 
-## Financier noisette
+## Financier
 
 Yield: 30 pieces
 
@@ -155,7 +155,7 @@ Total: 9,80 €
 
 Per unit: 0,98 € per piece, rounded to the cent
 
-## Entremets framboise pistache
+## Entremets framboise
 
 A missing price: the purée de framboise has no offer, so its line counts for nothing and the cost is incomplete.
 
@@ -238,7 +238,7 @@ Yield: 1 piece
 | --- | --- | --- | --- | --- | --- | --- |
 | Tartelette citron meringuée | 1 piece |  | 1 piece |  | 0,7998 € / piece | 0,7998 € |
 | Café crème | 1 piece |  | 1 piece |  | 0,32 € / piece | 0,32 € |
-| Financier noisette | 2 pieces |  | 2 pieces |  | 0,28 € / piece | 0,56 € |
+| Financier | 2 pieces |  | 2 pieces |  | 0,28 € / piece | 0,56 € |
 
 Total: 1,6798 €
 
@@ -375,7 +375,7 @@ Target: 35 %, under it
 
 Minimum price: 6,78 €, rounded up to the cent
 
-## Entremets framboise pistache
+## Entremets framboise
 
 What is missing: the purée de framboise has no offer, so its line counts for nothing in the material, and the third step names "Four à sole", a name without an appliance, so its 35 minutes of energy are left out. The cost is what the entremets costs at least.
 
@@ -385,7 +385,7 @@ Yield: 2 pieces
 
 | Recipe | Through | Taken | Of its batch | Working time | Brought |
 | --- | --- | --- | --- | --- | --- |
-| Entremets framboise pistache |  |  |  | 30 min | 30 min |
+| Entremets framboise |  |  |  | 30 min | 30 min |
 
 | Part | Basis | Rate | Batch | Per unit |
 | --- | --- | --- | --- | --- |
@@ -396,8 +396,8 @@ Yield: 2 pieces
 
 | Missing | Recipe | Through | Step | Reason |
 | --- | --- | --- | --- | --- |
-| Purée de framboise | Entremets framboise pistache |  |  | no offer |
-| Four à sole | Entremets framboise pistache |  | 3 | a name without an appliance |
+| Purée de framboise | Entremets framboise |  |  | no offer |
+| Four à sole | Entremets framboise |  | 3 | a name without an appliance |
 
 Batch: at least 33,30 €
 
@@ -577,8 +577,8 @@ The full cost of each batch on the day of the set, which one side of each case i
 - Pâte sucrée: 5,532 € of material, 20 min of work, so 20/3 € of labour and 3 € of workshop, and no appliance: 11399/750 €.
 - Crème citron: 15,375 € of material, 30 min of work, 25 of its own and 5 of the crème pâtissière vanille (360 g of its 1,8 kg), so 10 € of labour and 4,50 € of workshop, and the plaque à induction 7/12 kWh, 7/48 €: 1441/48 €.
 - Tartelette citron meringuée: its case in the second part, 44,92885 €.
-- Cookie chocolat noisette: 9,84 € of material, 27 min of work, so 9 € of labour and 4,05 € of workshop, and the four ventilé 0,72 kWh, 0,18 €: 23,07 €.
-- Financier noisette: 8,40 € of material, 26 min of work, so 26/3 € of labour and 3,90 € of workshop, and the four ventilé 0,9 kWh, 0,225 €: 2543/120 €.
+- Cookie chocolat: 9,84 € of material, 27 min of work, so 9 € of labour and 4,05 € of workshop, and the four ventilé 0,72 kWh, 0,18 €: 23,07 €.
+- Financier: 8,40 € of material, 26 min of work, so 26/3 € of labour and 3,90 € of workshop, and the four ventilé 0,9 kWh, 0,225 €: 2543/120 €.
 - Paris-brest individuel: 9,80 € of material, 38 min of work, 33 of its own and 5 of the crème pâtissière vanille (360 g of its 1,8 kg), so 38/3 € of labour and 5,70 € of workshop, and the four ventilé 2,4 kWh, 0,60 €: 863/30 €.
 - Formule brunch: 1,6798 € of material, 161/15 min of work, 2 of its own, 6 of the tart (a twelfth of its 72), 1 of the café crème and 26/15 of the two financiers (two thirtieths of their 26), so 161/45 € of labour and 1,61 € of workshop, and the energy of its three products, 989/9600 €: 5018831/720000 €. It takes 739/12 g of the butter, 339/12 g through the tart and 2 × 500/30 g through the two financiers, and is sold on no channel.
 
@@ -598,8 +598,8 @@ Article: Beurre doux 82 %
 | Pâte sucrée | 1,2 kg | 450 g | -0,225 € | 11399/750 € | 44921/3000 € | 12,67 € per kg | 12,48 € per kg |
 | Crème citron | 1,5 kg | 460 g | -0,23 € | 1441/48 € | 35749/1200 € | 20,01 € per kg | 19,86 € per kg |
 | Tartelette citron meringuée | 12 pieces | 339 g | -0,1695 € | 44,92885 € | 44,75935 € | 3,74 € per piece | 3,73 € per piece |
-| Cookie chocolat noisette | 24 pieces | 330 g | -0,165 € | 23,07 € | 22,905 € | 0,96 € per piece | 0,95 € per piece |
-| Financier noisette | 30 pieces | 500 g | -0,25 € | 2543/120 € | 2513/120 € | 0,71 € per piece | 0,70 € per piece |
+| Cookie chocolat | 24 pieces | 330 g | -0,165 € | 23,07 € | 22,905 € | 0,96 € per piece | 0,95 € per piece |
+| Financier | 30 pieces | 500 g | -0,25 € | 2543/120 € | 2513/120 € | 0,71 € per piece | 0,70 € per piece |
 | Paris-brest individuel | 10 pieces | 450 g | -0,225 € | 863/30 € | 685/24 € | 2,88 € per piece | 2,85 € per piece |
 | Formule brunch | 1 piece | 739/12 g | -739/24000 € | 5018831/720000 € | 4996661/720000 € | 6,97 € per piece | 6,94 € per piece |
 
@@ -608,8 +608,8 @@ Article: Beurre doux 82 %
 | Tartelette citron meringuée | Salon de thé | 6,90 € | 10 % | 0 € | 40 % | 3,74 € | 3,73 € | 40,3 % | 40,5 % | reached | reached |
 | Tartelette citron meringuée | Commande | 5,50 € | 5,5 % | 0,28 € | 35 % | 4,02 € | 4,01 € | 22,8 % | 23,1 % | under it | under it |
 | Tartelette citron meringuée | Marché | 5,00 € | 5,5 % | 0,43 € | 35 % | 4,17 € | 4,16 € | 11,9 % | 12,2 % | under it | under it |
-| Cookie chocolat noisette | Marché | 2,20 € | 5,5 % | 0,20 € | 35 % | 1,16 € | 1,15 € | 44,3 % | 44,6 % | reached | reached |
-| Financier noisette | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,86 € | 0,85 € | 43,5 % | 44,1 % | reached | reached |
+| Cookie chocolat | Marché | 2,20 € | 5,5 % | 0,20 € | 35 % | 1,16 € | 1,15 € | 44,3 % | 44,6 % | reached | reached |
+| Financier | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,86 € | 0,85 € | 43,5 % | 44,1 % | reached | reached |
 | Paris-brest individuel | Salon de thé | 4,60 € | 10 % | 0 € | 40 % | 2,88 € | 2,85 € | 31,2 % | 31,7 % | under it | under it |
 | Paris-brest individuel | Commande | 4,80 € | 5,5 % | 0,28 € | 35 % | 3,16 € | 3,13 € | 30,6 % | 31,1 % | under it | under it |
 
@@ -629,8 +629,8 @@ Article: Beurre doux 82 %
 | Pâte sucrée | 1,2 kg | 450 g | 0,135 € | 45191/3000 € | 11399/750 € | 12,55 € per kg | 12,67 € per kg |
 | Crème citron | 1,5 kg | 460 g | 0,138 € | 179297/6000 € | 1441/48 € | 19,92 € per kg | 20,01 € per kg |
 | Tartelette citron meringuée | 12 pieces | 339 g | 0,1017 € | 44,82715 € | 44,92885 € | 3,74 € per piece | 3,74 € per piece |
-| Cookie chocolat noisette | 24 pieces | 330 g | 0,099 € | 22,971 € | 23,07 € | 0,96 € per piece | 0,96 € per piece |
-| Financier noisette | 30 pieces | 500 g | 0,15 € | 505/24 € | 2543/120 € | 0,70 € per piece | 0,71 € per piece |
+| Cookie chocolat | 24 pieces | 330 g | 0,099 € | 22,971 € | 23,07 € | 0,96 € per piece | 0,96 € per piece |
+| Financier | 30 pieces | 500 g | 0,15 € | 505/24 € | 2543/120 € | 0,70 € per piece | 0,71 € per piece |
 | Paris-brest individuel | 10 pieces | 450 g | 0,135 € | 17179/600 € | 863/30 € | 2,86 € per piece | 2,88 € per piece |
 | Formule brunch | 1 piece | 739/12 g | 0,018475 € | 5005529/720000 € | 5018831/720000 € | 6,95 € per piece | 6,97 € per piece |
 
@@ -639,8 +639,8 @@ Article: Beurre doux 82 %
 | Tartelette citron meringuée | Salon de thé | 6,90 € | 10 % | 0 € | 40 % | 3,74 € | 3,74 € | 40,4 % | 40,3 % | reached | reached |
 | Tartelette citron meringuée | Commande | 5,50 € | 5,5 % | 0,28 € | 35 % | 4,02 € | 4,02 € | 23,0 % | 22,8 % | under it | under it |
 | Tartelette citron meringuée | Marché | 5,00 € | 5,5 % | 0,43 € | 35 % | 4,17 € | 4,17 € | 12,1 % | 11,9 % | under it | under it |
-| Cookie chocolat noisette | Marché | 2,20 € | 5,5 % | 0,20 € | 35 % | 1,16 € | 1,16 € | 44,5 % | 44,3 % | reached | reached |
-| Financier noisette | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,85 € | 0,86 € | 43,9 % | 43,5 % | reached | reached |
+| Cookie chocolat | Marché | 2,20 € | 5,5 % | 0,20 € | 35 % | 1,16 € | 1,16 € | 44,5 % | 44,3 % | reached | reached |
+| Financier | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,85 € | 0,86 € | 43,9 % | 43,5 % | reached | reached |
 | Paris-brest individuel | Salon de thé | 4,60 € | 10 % | 0 € | 40 % | 2,86 € | 2,88 € | 31,5 % | 31,2 % | under it | under it |
 | Paris-brest individuel | Commande | 4,80 € | 5,5 % | 0,28 € | 35 % | 3,14 € | 3,16 € | 30,9 % | 30,6 % | under it | under it |
 
@@ -660,8 +660,8 @@ Article: Beurre doux 82 %
 | Pâte sucrée | 1,2 kg | 450 g | 0,09 € | 11399/750 € | 22933/1500 € | 12,67 € per kg | 12,74 € per kg |
 | Crème citron | 1,5 kg | 460 g | 0,092 € | 1441/48 € | 180677/6000 € | 20,01 € per kg | 20,08 € per kg |
 | Tartelette citron meringuée | 12 pieces | 339 g | 0,0678 € | 44,92885 € | 44,99665 € | 3,74 € per piece | 3,75 € per piece |
-| Cookie chocolat noisette | 24 pieces | 330 g | 0,066 € | 23,07 € | 23,136 € | 0,96 € per piece | 0,96 € per piece |
-| Financier noisette | 30 pieces | 500 g | 0,10 € | 2543/120 € | 511/24 € | 0,71 € per piece | 0,71 € per piece |
+| Cookie chocolat | 24 pieces | 330 g | 0,066 € | 23,07 € | 23,136 € | 0,96 € per piece | 0,96 € per piece |
+| Financier | 30 pieces | 500 g | 0,10 € | 2543/120 € | 511/24 € | 0,71 € per piece | 0,71 € per piece |
 | Paris-brest individuel | 10 pieces | 450 g | 0,09 € | 863/30 € | 8657/300 € | 2,88 € per piece | 2,89 € per piece |
 | Formule brunch | 1 piece | 739/12 g | 739/60000 € | 5018831/720000 € | 5027699/720000 € | 6,97 € per piece | 6,98 € per piece |
 
@@ -670,8 +670,8 @@ Article: Beurre doux 82 %
 | Tartelette citron meringuée | Salon de thé | 6,90 € | 10 % | 0 € | 40 % | 3,74 € | 3,75 € | 40,3 % | 40,2 % | reached | reached |
 | Tartelette citron meringuée | Commande | 5,50 € | 5,5 % | 0,28 € | 35 % | 4,02 € | 4,03 € | 22,8 % | 22,7 % | under it | under it |
 | Tartelette citron meringuée | Marché | 5,00 € | 5,5 % | 0,43 € | 35 % | 4,17 € | 4,18 € | 11,9 % | 11,8 % | under it | under it |
-| Cookie chocolat noisette | Marché | 2,20 € | 5,5 % | 0,20 € | 35 % | 1,16 € | 1,16 € | 44,3 % | 44,2 % | reached | reached |
-| Financier noisette | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,86 € | 0,86 € | 43,5 % | 43,3 % | reached | reached |
+| Cookie chocolat | Marché | 2,20 € | 5,5 % | 0,20 € | 35 % | 1,16 € | 1,16 € | 44,3 % | 44,2 % | reached | reached |
+| Financier | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,86 € | 0,86 € | 43,5 % | 43,3 % | reached | reached |
 | Paris-brest individuel | Salon de thé | 4,60 € | 10 % | 0 € | 40 % | 2,88 € | 2,89 € | 31,2 % | 31,0 % | under it | under it |
 | Paris-brest individuel | Commande | 4,80 € | 5,5 % | 0,28 € | 35 % | 3,16 € | 3,17 € | 30,6 % | 30,4 % | under it | under it |
 
@@ -685,7 +685,7 @@ The forecast of the set, every figure an example:
 
 - Settings: from January 2027; contributions of 13 % on the turnover; 1 800 € net a month aimed for; 115 h a month; the sales of year 2 at + 8 % on year 1, those of year 3 at + 5 % on year 2.
 - Calendar: 0, 20, 22, 21, 24, 25, 26, 26, 24, 22, 20 and 21 days open from January to December, 251 over eleven months; January closed, winter from February to April and from October to December, summer from May to September.
-- Sales: "Salon de thé", visitors and basket on Salon de thé, 12 visitors a day in winter and 18 in summer, a basket of 1 Thé vert sencha and 0,5 Tartelette citron meringuée; "Marché du samedi", by market on Marché, 24 Tartelette citron meringuée, 40 Financier noisette, 30 Thé vert sencha and 20 Limonade 33 cl a market, 30 € of placement, 4 markets each month from February; "Brunch du dimanche", a gathering on Salon de thé, 25 € a person, 14 people in winter and 26 in summer, the formula "Formule brunch", one date each month open, 6 h a date, the helper "Extra du brunch" at 70 € a date; "Goûters d'entreprise", an amount over the year on Salon de thé, 4 000 €, 0, 4, 4, 6, 8, 10, 14, 14, 12, 8, 8 and 12 % from January to December, 1 h for each 100 €.
+- Sales: "Salon de thé", visitors and basket on Salon de thé, 12 visitors a day in winter and 18 in summer, a basket of 1 Thé vert sencha and 0,5 Tartelette citron meringuée; "Marché du samedi", by market on Marché, 24 Tartelette citron meringuée, 40 Financier, 30 Thé vert sencha and 20 Limonade 33 cl a market, 30 € of placement, 4 markets each month from February; "Brunch du dimanche", a gathering on Salon de thé, 25 € a person, 14 people in winter and 26 in summer, the formula "Formule brunch", one date each month open, 6 h a date, the helper "Extra du brunch" at 70 € a date; "Goûters d'entreprise", an amount over the year on Salon de thé, 4 000 €, 0, 4, 4, 6, 8, 10, 14, 14, 12, 8, 8 and 12 % from January to December, 1 h for each 100 €.
 - Charges of each month, 1 080 € kept: Loyer 400 € (450 € from January 2029), Électricité et eau 180 €, Assurances 170 €, Comptable, caisse, banque 190 €, Autres charges 140 €. Of each year: CFE 600 € in December, a tax; Contrôle des extincteurs 60 € in March. In a share of sales: Carte bancaire 1,75 % of the salon, the brunch and the goûters; Hygiène et entretien 1 % of every sale. Of the start: Dépôt de garantie 800 € and Stock de départ 600 €, in cash only; Frais de création 250 €, a charge of the first year.
 - Staff: Renfort d'été at 17,50 € an hour, 65 h in July and in August.
 - Investments: nine, 12 500 € kept, depreciated over 10 years (Peinture et électricité 1 800 €, Comptoir et rangements 1 400 €), 5 years (Machine à café, d'occasion 2 400 €, Vitrine réfrigérée, d'occasion 1 800 €, Lave-vaisselle 1 900 €, Vitrine sèche 400 €) and 3 years (Vaisselle et service 1 600 €, Caisse et imprimante 700 €, Ordinateur portable 500 €).
@@ -725,7 +725,7 @@ The four sales of the forecast, month by month over the first year, 2027, then o
 | Chocolat chaud | Salon de thé | 4,20 € | 0,606 € | 7/120 € | 0,00 € | 1993/3000 € | 1993/126 % | 2 min |
 | Matcha latte | Salon de thé | 5,00 € | 0,59 € | 0,04375 € | 0,00 € | 0,63375 € | 12,675 % | 2 min |
 | Tartelette citron meringuée | Marché | 5,00 € | 0,7998 € | 17/384 € | 0,43 € | 305777/240000 € |  | 6 min |
-| Financier noisette | Marché | 1,60 € | 0,28 € | 0,0075 € | 0,15 € | 0,4375 € |  | 13/15 min |
+| Financier | Marché | 1,60 € | 0,28 € | 0,0075 € | 0,15 € | 0,4375 € |  | 13/15 min |
 | Thé vert sencha | Marché | 3,50 € | 0,15875 € | 1/60 € | 0,27 € | 1069/2400 € |  | 1 min |
 | Limonade 33 cl | Marché | 3,00 € | 1,10 € | 0,00 € | 0,15 € | 1,25 € |  | 0 min |
 | Formule brunch |  |  | 1,6798 € | 989/9600 € | 0 € | 427877/240000 € |  |  |
@@ -1083,7 +1083,7 @@ The first year of the base, of each scenario of the set and of the sensitivity, 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Tartelette citron meringuée | Commande | 5,50 € | 0,7998 € | 17/384 € | 0,28 € | 269777/240000 € | 269777/13200 % | 6 min |
 | Paris-brest individuel | Commande | 4,80 € | 0,98 € | 0,06 € | 0,28 € | 1,32 € | 27,5 % | 3,8 min |
-| Entremets framboise pistache | Commande | 48,00 € | at least 9,40 € | at least 0,00 € | 0,00 € | at least 9,40 € | at least 235/12 % | 15 min |
+| Entremets framboise | Commande | 48,00 € | at least 9,40 € | at least 0,00 € | 0,00 € | at least 9,40 € | at least 235/12 % | 15 min |
 | Flan vanille | Commande | 3,80 € | 0,621625 € | 0,09375 € | 0,00 € | 0,715375 € | 5723/304 % | 2,5 min |
 | Limonade 33 cl | Commande | 3,50 € | 1,10 € | 0,00 € | 0,00 € | 1,10 € | 220/7 % | 0 min |
 

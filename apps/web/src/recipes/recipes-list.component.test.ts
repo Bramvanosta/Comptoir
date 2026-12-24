@@ -147,8 +147,8 @@ test("CPT-25.16 AC1: the recipes show as in the mockup in its version of M1, À 
     /^Tartelette citron meringuée12 piècesincomplet/u,
   ]);
   await expect(cardsOf(page, "Biscuits")).toHaveText([
-    "Cookie chocolat noisette24 pièces0,41 €/ pièce",
-    "Financier noisette30 pièces0,28 €/ pièce",
+    "Cookie chocolat24 pièces0,41 €/ pièce",
+    "Financier30 pièces0,28 €/ pièce",
   ]);
   await expect(cardsOf(page, "Choux")).toHaveText(["Paris-brest individuel10 pièces0,98 €/ pièce"]);
   await expect(cardsOf(page, "Bases")).toHaveText([
@@ -506,7 +506,7 @@ test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-bre
   await expect(headerOf(page, "À regarder")).toHaveText("À regarder2 recettes");
   await expect(cardsOf(page, "À regarder")).toHaveText([
     /^Paris-brest individuel10 pièces31,2\u00a0%2,88\u00a0€\/ pièceVendue 4,60\u00a0€ TTC$/u,
-    /^Entremets framboise pistache2 entremetsincomplet16,65\u00a0€\/ pièceAu moins : Purée de framboise, aucune offre$/u,
+    /^Entremets framboise2 entremetsincomplet16,65\u00a0€\/ pièceAu moins : Purée de framboise, aucune offre$/u,
   ]);
   await expect(cardOf(page, "Choux", "Paris-brest")).toHaveCount(1);
   await expect(cardOf(page, "Entremets", "Entremets framboise")).toHaveCount(1);
@@ -575,7 +575,7 @@ test("CPT-14.4 AC2: Marge sur set to Marché, the tiles, the group, its count an
   expect(chosen).toHaveLength(1);
   await expect(cardsOf(page, "À regarder")).toHaveText([
     /^Tartelette citron meringuée/u,
-    /^Entremets framboise pistache/u,
+    /^Entremets framboise/u,
   ]);
   const tart = cardOf(page, "Tartes et flans", "Tartelette");
   await expect(tart).toHaveText(
@@ -627,7 +627,7 @@ test("CPT-14.4 AC3: labour left out in Réglages on Salon de thé, the costs, th
   await expect(cardOf(page, "Tartes et flans", "Tartelette")).toHaveText(
     /^Tartelette citron meringuée12 pièces72,2\u00a0%1,74\u00a0€\/ pièceVendue 6,90\u00a0€ TTC$/u,
   );
-  await expect(cardsOf(page, "À regarder")).toHaveText([/^Entremets framboise pistache/u]);
+  await expect(cardsOf(page, "À regarder")).toHaveText([/^Entremets framboise/u]);
   await expect(entry(page, "À regarder")).toHaveText("À regarder1");
 });
 
@@ -660,7 +660,7 @@ test("CPT-14.4 AC4: with no channel, the callout and Créer un canal show, which
   await expect(cardOf(page, "Bases", "Pâte sucrée")).toHaveText(
     /^Pâte sucrée1,2 kg12,67\u00a0€\/ kg$/u,
   );
-  await expect(cardsOf(page, "À regarder")).toHaveText([/^Entremets framboise pistache/u]);
+  await expect(cardsOf(page, "À regarder")).toHaveText([/^Entremets framboise/u]);
   await keepScreen(page);
 
   answerCommand(page, {
@@ -866,9 +866,9 @@ test("CPT-07.5 AC4: a name typed in the search keeps the recipes whose name hold
     [{ category: BASES, countShown: "1 recette", recipes: [PASTRY] }],
     "1 recette",
   );
-  keeping({ search: "noisette" }, [BISCUITS_LINE], "2 recettes");
-  keeping({ search: "noisette", categoryId: CHOUX.id }, [], "0 recette");
-  keeping({ search: "noisette", categoryId: BISCUITS.id }, [BISCUITS_LINE], "2 recettes");
+  keeping({ search: "ie" }, [BISCUITS_LINE], "2 recettes");
+  keeping({ search: "ie", categoryId: CHOUX.id }, [], "0 recette");
+  keeping({ search: "ie", categoryId: BISCUITS.id }, [BISCUITS_LINE], "2 recettes");
   keeping({ categoryId: BISCUITS.id }, [BISCUITS_LINE], "2 recettes");
   await openTheRecipes(page, "search");
   const results = page.getByRole("status");
@@ -878,7 +878,7 @@ test("CPT-07.5 AC4: a name typed in the search keeps the recipes whose name hold
   await expect(results).toHaveText("2 recettes");
   await search(page).fill(" pâte");
   await expect(allCards(page)).toHaveText([/^Pâte sucrée/u]);
-  await search(page).fill("noisette");
+  await search(page).fill("ie");
   await expect(allCards(page)).toHaveCount(2);
   await keepScreen(page);
 

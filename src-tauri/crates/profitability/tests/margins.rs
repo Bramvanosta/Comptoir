@@ -203,7 +203,7 @@ fn ac3_the_entremets_read_through_the_use_case_is_incomplete_on_commande_with_a_
     let total = on_commande.total(CountedParts::ALL).expect("a VAT rate");
     assert_eq!(total.state, MarginState::Incomplete);
     assert_eq!(total.minimum_price, None);
-    let case = case_of("Entremets framboise pistache");
+    let case = case_of("Entremets framboise");
     assert_margin_as_the_case_writes(on_commande, &case, &case.channels[0]);
 }
 

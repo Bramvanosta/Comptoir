@@ -468,7 +468,7 @@ fn cookie() -> ExampleRecipe {
     recipe(RecipeOf {
         count: 7,
         id: recipe_id::COOKIE,
-        name: "Cookie chocolat noisette",
+        name: "Cookie chocolat",
         category_id: category_id::BISCUITS,
         r#yield: of_pieces(24, "pièces"),
         components: vec![
@@ -502,7 +502,7 @@ fn financier() -> ExampleRecipe {
     recipe(RecipeOf {
         count: 8,
         id: recipe_id::FINANCIER,
-        name: "Financier noisette",
+        name: "Financier",
         category_id: category_id::BISCUITS,
         r#yield: of_pieces(30, "pièces"),
         components: vec![
@@ -573,7 +573,7 @@ fn entremets() -> ExampleRecipe {
     recipe(RecipeOf {
         count: 10,
         id: recipe_id::ENTREMETS,
-        name: "Entremets framboise pistache",
+        name: "Entremets framboise",
         category_id: category_id::ENTREMETS,
         r#yield: of_pieces(2, "entremets"),
         components: vec![

@@ -40,14 +40,14 @@ export const THE_BUTTERS_LAST_CHANGE: ShownPriceChange = {
       after: "0,96\u00a0€",
       before: "0,96\u00a0€",
       detail: "par pièce",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
       recipeId: "60000000-0000-4000-8000-000000000007",
     },
     {
       after: "0,71\u00a0€",
       before: "0,70\u00a0€",
       detail: "par pièce",
-      name: "Financier noisette",
+      name: "Financier",
       recipeId: "60000000-0000-4000-8000-000000000008",
     },
     {
@@ -97,14 +97,14 @@ export const THE_BUTTERS_LAST_CHANGE_AT_ELEVEN: ShownPriceChange = {
       after: "0,98\u00a0€",
       before: "0,96\u00a0€",
       detail: "par pièce",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
       recipeId: "60000000-0000-4000-8000-000000000007",
     },
     {
       after: "0,73\u00a0€",
       before: "0,71\u00a0€",
       detail: "par pièce",
-      name: "Financier noisette",
+      name: "Financier",
       recipeId: "60000000-0000-4000-8000-000000000008",
     },
     {
@@ -148,14 +148,14 @@ const THE_DARK_CHOCOLATES_LAST_CHANGE: ShownPriceChange = {
       after: "0,96\u00a0€",
       before: "0,95\u00a0€",
       detail: "par pièce",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
       recipeId: "60000000-0000-4000-8000-000000000007",
     },
     {
       after: "au moins 16,65\u00a0€",
       before: "au moins 16,21\u00a0€",
       detail: "au moins, par pièce",
-      name: "Entremets framboise pistache",
+      name: "Entremets framboise",
       recipeId: "60000000-0000-4000-8000-000000000010",
     },
   ],
@@ -237,7 +237,7 @@ const USES_OF_THE_FLOUR: ArticleUses = {
     {
       id: "60000000-0000-4000-8000-000000000007",
       kind: "recipe",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
     },
     {
       id: "60000000-0000-4000-8000-000000000001",
@@ -247,12 +247,12 @@ const USES_OF_THE_FLOUR: ArticleUses = {
     {
       id: "60000000-0000-4000-8000-000000000010",
       kind: "recipe",
-      name: "Entremets framboise pistache",
+      name: "Entremets framboise",
     },
     {
       id: "60000000-0000-4000-8000-000000000008",
       kind: "recipe",
-      name: "Financier noisette",
+      name: "Financier",
     },
     {
       id: "60000000-0000-4000-8000-000000000009",
@@ -374,12 +374,12 @@ const USES_OF_THE_DARK_CHOCOLATE: ArticleUses = {
     {
       id: "60000000-0000-4000-8000-000000000007",
       kind: "recipe",
-      name: "Cookie chocolat noisette",
+      name: "Cookie chocolat",
     },
     {
       id: "60000000-0000-4000-8000-000000000010",
       kind: "recipe",
-      name: "Entremets framboise pistache",
+      name: "Entremets framboise",
     },
   ],
 };
@@ -704,7 +704,7 @@ const RECIPES_USING_THE_FLOUR_OR_THE_CHOCOLATE: readonly RecipeOnItsPage[] = [
     componentsShown: "5",
     icon: "entremets",
     id: "60000000-0000-4000-8000-000000000010",
-    name: "Entremets framboise pistache",
+    name: "Entremets framboise",
     stepTotals: "30 min de travail, 35 min de Four à sole",
     steps: [
       {
