@@ -69,8 +69,8 @@ pub use appliances::{
 };
 pub use article_facts::{
     AllergenChoice, AllergenTag, ArticleAllergensShown, ArticleFacts, ArticleFactsForm,
-    ArticleValuesShown, FactChoice, FactsTone, ShownAllergens, TypedValues, ValuesInTheirFields,
-    ValuesLine, ValuesSourceShown,
+    ArticleValuesShown, FactChoice, FactsTone, LabelNameShown, LabelNameTyped, LabelRun,
+    ShownAllergens, SourceChoice, TypedValues, ValuesInTheirFields, ValuesLine, ValuesSourceShown,
 };
 pub use articles::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,

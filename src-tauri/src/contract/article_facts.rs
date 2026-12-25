@@ -111,6 +111,17 @@ pub struct FactChoice {
     pub name: String,
 }
 
+/// A source of the values as the menu "D'après" of the sheet offers it: its key, its words, and,
+/// for a supplier's label or sheet, the offer it names under the menu, the preferred offer of the
+/// day of the change (`Chocolatier exemple, sac de 5 kg, l'offre retenue le jour de
+/// l'enregistrement`); `null` for a source that names none, or an article without a preferred offer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct SourceChoice {
+    pub key: String,
+    pub name: String,
+    pub detail: Option<String>,
+}
+
 /// The seven values per 100 g as the fields of the sheet hold them (`8,1`), each empty while the
 /// values are not typed: the energy in kcal, the six others in grams.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -129,7 +140,7 @@ pub struct ValuesInTheirFields {
 /// placeholder; the keys of the allergens it contains, of the cereals of its gluten, of the nuts of
 /// its fruits à coque and of its traces; its seven values in their fields and the key of their
 /// source, `null` while they are not typed; and the fourteen, the six cereals and the eight nuts of
-/// Annex II, and the four sources, in their order.
+/// Annex II, and the four sources, in their order, each with the offer it names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ArticleFactsForm {
@@ -144,7 +155,7 @@ pub struct ArticleFactsForm {
     pub allergen_choices: Vec<AllergenChoice>,
     pub cereal_choices: Vec<FactChoice>,
     pub nut_choices: Vec<FactChoice>,
-    pub source_choices: Vec<FactChoice>,
+    pub source_choices: Vec<SourceChoice>,
 }
 
 /// The facts of an ingredient or a product resold for its label, as its page shows them: its
@@ -183,4 +194,34 @@ pub struct TypedValues {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub salt: Option<String>,
+}
+
+/// What the line "Sur l'étiquette" of the sheet "Modifier" is asked for as a person types (CPT-26.4):
+/// the article's name, which stands for its name on the label when that is empty; its name on the
+/// label as typed, its asterisks kept; and the keys of the allergens, the cereals of its gluten and
+/// the nuts of its fruits à coque turned on in the sheet, a key none of its list left out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LabelNameTyped {
+    pub name: String,
+    pub label_name: String,
+    pub allergens: Vec<String>,
+    pub cereals: Vec<String>,
+    pub nut_kinds: Vec<String>,
+}
+
+/// A run of a name on a label: words as they are written, bold or not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct LabelRun {
+    pub text: String,
+    pub bold: bool,
+}
+
+/// A name on the label as the label writes it: its runs, the words it marks bold, its allergens
+/// added in brackets, bold, when it marks none (`chocolat noir 64 % (soja, lait)`), and then what
+/// that means, `null` otherwise.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct LabelNameShown {
+    pub runs: Vec<LabelRun>,
+    pub note: Option<String>,
 }

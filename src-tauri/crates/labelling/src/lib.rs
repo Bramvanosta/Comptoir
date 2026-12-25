@@ -29,7 +29,9 @@ pub use domain::composition::{
     ArticleFacts, ArticleId, ComponentContent, ComponentId, ComponentToLabel, Composition,
     LabelName, LabelPart, RecipeId,
 };
-pub use domain::ingredients_list::{IngredientPart, IngredientsList, PartWithoutWeight, Run};
+pub use domain::ingredients_list::{
+    IngredientPart, IngredientsList, NameOnTheLabel, PartWithoutWeight, Run,
+};
 pub use domain::recipe_allergens::{
     ArticleNamed, BroughtBy, ComponentAllergens, ContainedAllergen, RecipeAllergens, RecipeTrace,
 };

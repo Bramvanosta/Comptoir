@@ -2352,6 +2352,35 @@ mod facts {
         assert_eq!(flour["facts"]["form"]["cereals"], json!(["wheat"]));
     }
 
+    /// CPT-26.4: the four sources of "D'après", a supplier's label or sheet naming the preferred
+    /// offer the values keep the day they are saved, the two others none, and none for an article
+    /// without an offer.
+    pub async fn sources<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>)
+    where
+        U: PurchasingUnit<E>,
+        R: ArticleUsesReading<Error: Display>,
+        E: Display,
+    {
+        let lime = page(ports, article_id::CITRON_VERT).await;
+        let puree = page(ports, article_id::PUREE_DE_FRAMBOISE).await;
+        let named = "Primeur exemple, filet de 1 kg, l'offre retenue le jour de l'enregistrement";
+        assert_eq!(
+            lime["facts"]["form"]["sourceChoices"],
+            json!([
+                { "key": "supplier_label", "name": "\u{C9}tiquette du fournisseur", "detail": named },
+                { "key": "supplier_sheet", "name": "Fiche technique du fournisseur", "detail": named },
+                { "key": "reference_table", "name": "Table de r\u{E9}f\u{E9}rence", "detail": null },
+                { "key": "estimated", "name": "Estim\u{E9}", "detail": null },
+            ])
+        );
+        let details: Vec<&Value> = (puree["facts"]["form"]["sourceChoices"].as_array())
+            .expect("the sources")
+            .iter()
+            .map(|choice| &choice["detail"])
+            .collect();
+        assert_eq!(details, [&Value::Null; 4]);
+    }
+
     /// The seven values of a citron vert from a reference table, as an example, the salt left out
     /// when asked.
     pub fn lime_values(with_the_salt: bool) -> Value {
@@ -2577,4 +2606,78 @@ async fn cpt_26_3_ac3_the_citron_vert_not_typed_says_pas_saisis_and_names_the_re
         InMemoryArticleUses::default().used_by(article_id::CITRON_VERT.into(), &[tartelette]);
     facts::not_typed(&InMemory::of_the_example_data_used(uses).ports()).await;
     facts::not_typed(&OnSqlite::of_the_example_data().await.ports().await).await;
+}
+
+#[tokio::test]
+async fn cpt_26_4_the_sources_of_the_sheet_name_the_preferred_offer_of_the_day() {
+    facts::sources(&InMemory::of_the_example_data().ports()).await;
+    facts::sources(&OnSqlite::of_the_example_data().await.ports().await).await;
+}
+
+#[test]
+fn cpt_26_4_the_name_on_the_label_is_written_as_it_is_typed() {
+    use comptoir_lib::commands::preview_label_name_inner;
+    use comptoir_lib::contract::LabelNameTyped;
+    use serde_json::{Value, json};
+
+    use support::json_of;
+
+    let shown = |name: &str, label_name: &str, allergens: &[&str], cereals: &[&str]| -> Value {
+        let typed = LabelNameTyped {
+            name: name.to_string(),
+            label_name: label_name.to_string(),
+            allergens: allergens.iter().map(ToString::to_string).collect(),
+            cereals: cereals.iter().map(ToString::to_string).collect(),
+            nut_kinds: Vec::new(),
+        };
+        match preview_label_name_inner(typed) {
+            Ok(shown) => json_of(shown),
+            Err(refused) => json_of(refused),
+        }
+    };
+    let run = |text: &str, bold: bool| json!({ "text": text, "bold": bold });
+
+    assert_eq!(
+        shown(
+            "Farine T55",
+            "farine de *bl\u{E9}*",
+            &["gluten"],
+            &["wheat"]
+        ),
+        json!({ "runs": [run("farine de ", false), run("bl\u{E9}", true)], "note": null })
+    );
+    assert_eq!(
+        shown("Citron vert", "", &[], &[]),
+        json!({ "runs": [run("citron vert", false)], "note": null })
+    );
+    let plain = shown(
+        "Chocolat noir 64 %",
+        "chocolat noir 64 %",
+        &["soybeans", "milk"],
+        &[],
+    );
+    assert_eq!(
+        plain["runs"],
+        json!([
+            run("chocolat noir 64 % (", false),
+            run("soja", true),
+            run(", ", false),
+            run("lait", true),
+            run(")", false),
+        ])
+    );
+    assert_eq!(
+        plain["note"],
+        json!(
+            "Aucun mot entre ast\u{E9}risques\u{202F}: ses allerg\u{E8}nes suivent son nom entre parenth\u{E8}ses, en gras. Les recettes qui l'utilisent le disent \u{E0} compl\u{E9}ter sur leur onglet \u{C9}tiquette, tant que son nom ne les nomme pas."
+        )
+    );
+    let refused = shown("Farine T55", "farine de *bl\u{E9}", &["gluten"], &["wheat"]);
+    assert_eq!(
+        (&refused["kind"], &refused["data"]),
+        (
+            &json!("invalid_label_name"),
+            &json!({ "field": "labelName" })
+        )
+    );
 }

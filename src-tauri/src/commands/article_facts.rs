@@ -1,9 +1,11 @@
 //! The facts of an article for its label as the screens of the articles show them, written by the
 //! core (CPT-26.17): its allergens in its row, in its inspector and in the sheet "Modifier", its
 //! values per 100 g and where they come from; how a change gives them; and each refusal of them
-//! as a kind of the typed error, on its field.
+//! as a kind of the typed error, on its field. And the line "Sur l'étiquette" of the sheet
+//! "Modifier", written as a person types (CPT-26.4).
 
 use comptoir_kernel::{Ratio, Refusal, listed_in_french, shown_day, shown_quantity_value};
+use comptoir_labelling as labelling;
 use comptoir_purchasing::{
     self as purchasing, Allergen, ArticleField, ArticleType, Cereal, ChangeArticleOutcome,
     ListedOffer, Nut, NutritionChange, SourcedValues, TypedAllergens, ValuesField, ValuesSource,
@@ -14,8 +16,9 @@ use super::offers::shown_pack;
 use super::recipe_draft::with_its_first_letter;
 use crate::contract::{
     AllergenChoice, AllergenTag, ArticleAllergensShown, ArticleFacts, ArticleFactsForm,
-    ArticleValuesShown, ErrorDto, FactChoice, FactsTone, RefusedField, ShownAllergens, TypedValues,
-    ValuesInTheirFields, ValuesLine, ValuesSourceShown, sentence_of,
+    ArticleValuesShown, ErrorDto, FactChoice, FactsTone, LabelNameShown, LabelNameTyped, LabelRun,
+    RefusedField, ShownAllergens, SourceChoice, TypedValues, ValuesInTheirFields, ValuesLine,
+    ValuesSourceShown, sentence_of,
 };
 
 /// What an article not typed says, its allergens or its values.
@@ -133,7 +136,7 @@ pub(super) fn facts_on_its_page(
     (article.article_type() != ArticleType::Packaging).then(|| ArticleFacts {
         allergens: allergens_on_its_page(article, recipes),
         values: values_on_its_page(article, offers),
-        form: form_of(article),
+        form: form_of(article, offers),
     })
 }
 
@@ -243,7 +246,22 @@ fn source_shown(sourced: &SourcedValues, offers: &[ListedOffer]) -> ValuesSource
     }
 }
 
-fn form_of(article: &purchasing::Article) -> ArticleFactsForm {
+/// What a supplier's label or sheet names under the menu "D'après": the supplier and the pack of
+/// the preferred offer of the article, which the values keep the day they are saved.
+fn preferred_offer_named(offers: &[ListedOffer]) -> Option<String> {
+    offers
+        .iter()
+        .find(|listed| listed.offer.is_preferred())
+        .map(|listed| {
+            format!(
+                "{}, {}, l'offre retenue le jour de l'enregistrement",
+                listed.supplier_name.value(),
+                shown_pack(listed.offer.pack())
+            )
+        })
+}
+
+fn form_of(article: &purchasing::Article, offers: &[ListedOffer]) -> ArticleFactsForm {
     let keys = |allergens: Vec<Allergen>| -> Vec<String> {
         allergens.iter().map(|a| a.key().to_string()).collect()
     };
@@ -303,7 +321,14 @@ fn form_of(article: &purchasing::Article) -> ArticleFactsForm {
             .collect(),
         source_choices: ValuesSource::ALL
             .iter()
-            .map(|source| choice(source.key(), source.name()))
+            .map(|source| SourceChoice {
+                key: source.key().to_string(),
+                name: source.name().to_string(),
+                detail: source
+                    .is_the_suppliers()
+                    .then(|| preferred_offer_named(offers))
+                    .flatten(),
+            })
             .collect(),
     }
 }
@@ -428,4 +453,71 @@ pub(super) fn facts_refused(
         },
         _ => return None,
     })
+}
+
+/// What the line "Sur l'étiquette" says once a name on the label marks no word and its allergens
+/// are added after it (AL, choice 5; `AL-M2-nom-sans-marque`).
+const ALLERGENS_ADDED: &str = "Aucun mot entre ast\u{E9}risques\u{202F}: ses allerg\u{E8}nes suivent son nom entre parenth\u{E8}ses, en gras. Les recettes qui l'utilisent le disent \u{E0} compl\u{E9}ter sur leur onglet \u{C9}tiquette, tant que son nom ne les nomme pas.";
+
+/// The name on the label as the label writes it, from what the sheet "Modifier" holds as a person
+/// types (CPT-26.4): its name on the label parsed as a change parses it, the article's name for an
+/// empty one, the words it marks bold, and the allergens turned on added in brackets when it marks
+/// none, with what that means. Refused `invalid_label_name` on `labelName` as a change refuses it;
+/// a key none of its list is left out, which the change refuses on its field. It reads and writes
+/// nothing.
+pub fn preview_label_name_inner(typed: LabelNameTyped) -> Result<LabelNameShown, ErrorDto> {
+    let parsed = purchasing::LabelName::parse(&typed.label_name).map_err(|refusal| {
+        ErrorDto::InvalidLabelName {
+            message: sentence_of(&refusal.message),
+            data: RefusedField {
+                field: "labelName".to_string(),
+            },
+        }
+    })?;
+    let label_name = parsed.map(|parsed| labelling::LabelName {
+        parts: parsed
+            .parts()
+            .iter()
+            .map(|part| labelling::LabelPart {
+                text: part.text.clone(),
+                marked: part.marked,
+            })
+            .collect(),
+    });
+    let allergens = labelling::ArticleAllergens::Typed(labelling::TypedAllergens {
+        contained: (typed.allergens.iter())
+            .filter_map(|key| labelling::Allergen::of_key(key))
+            .collect(),
+        cereals: (typed.cereals.iter())
+            .filter_map(|key| labelling::Cereal::of_key(key))
+            .collect(),
+        nuts: (typed.nut_kinds.iter())
+            .filter_map(|key| labelling::Nut::of_key(key))
+            .collect(),
+        traces: Default::default(),
+    });
+    let named = labelling::NameOnTheLabel::of(&typed.name, label_name.as_ref(), &allergens);
+    Ok(LabelNameShown {
+        runs: named
+            .runs
+            .into_iter()
+            .map(|run| LabelRun {
+                text: run.text,
+                bold: run.bold,
+            })
+            .collect(),
+        note: named.allergens_added.then(|| ALLERGENS_ADDED.to_string()),
+    })
+}
+
+#[cfg(feature = "desktop")]
+pub mod tauri_commands {
+    use crate::contract::{ErrorDto, LabelNameShown, LabelNameTyped};
+
+    /// The name on the label as the label writes it, from what the sheet "Modifier" holds.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn preview_label_name(typed: LabelNameTyped) -> Result<LabelNameShown, ErrorDto> {
+        super::preview_label_name_inner(typed)
+    }
 }

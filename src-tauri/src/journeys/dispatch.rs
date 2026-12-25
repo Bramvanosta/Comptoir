@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::Shell;
+use crate::commands::preview_label_name_inner;
 use crate::commands::{
     ArticleMergeAsked, DeletionOf, OfferMoveAsked, change_article_dose_inner, deletion_of,
     merge_articles_inner, move_offer_inner, preview_article_dose_inner,
@@ -239,6 +240,7 @@ routes! { shell;
     "change_article" (id, change) => {
         answer(change_article_on_its_page_inner(&shell.purchasing.ports().await, id, change).await)
     };
+    "preview_label_name" (typed) => answer(preview_label_name_inner(typed));
     "delete_article" (id) => answer(delete_article_inner(&shell.purchasing.ports().await, id).await);
     "list_suppliers" () => answer(list_shown_suppliers_inner(&shell.purchasing.ports().await).await);
     "read_supplier" (id) => answer(read_supplier_inner(&shell.purchasing.ports().await, id).await);

@@ -16,6 +16,7 @@ const COMMANDS: &[&str] = &[
     "read_article_uses",
     "create_article",
     "change_article",
+    "preview_label_name",
     "delete_article",
     "list_suppliers",
     "read_supplier",
