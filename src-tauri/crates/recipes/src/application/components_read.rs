@@ -121,6 +121,11 @@ pub struct RecipeAmongExpanded {
     pub category_id: Option<CategoryId>,
     /// Its icon: `layers` or a key of the catalogue of the icons.
     pub icon: CategoryIcon,
+    /// For a yield in pieces, what one piece weighs after baking; none until it is weighed: what a
+    /// recipe's nutrition values per 100 g are drawn with (CPT-26.19).
+    pub piece_weight_after_baking: Option<Quantity>,
+    /// Whether it is marked without nutrition values.
+    pub without_nutrition_values: bool,
     pub components: Vec<ExpandedComponent>,
     /// Its steps in their order, with their times: what the working time and the energy of the
     /// recipe are computed from (CPT-11.3).
@@ -134,6 +139,8 @@ impl PartialEq for RecipeAmongExpanded {
             && self.r#yield == other.r#yield
             && self.category_id == other.category_id
             && self.icon == other.icon
+            && self.piece_weight_after_baking == other.piece_weight_after_baking
+            && self.without_nutrition_values == other.without_nutrition_values
             && self.components == other.components
             && self.steps == other.steps
     }

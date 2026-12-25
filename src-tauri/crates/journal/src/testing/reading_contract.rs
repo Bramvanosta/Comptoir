@@ -1048,6 +1048,119 @@ pub async fn gives_the_latest_entry_of_each_object_asked_of_its_kind_alone<
     assert_eq!(none, []);
 }
 
+/// CPT-26.19: "gives the latest entry of each object asked that holds one of the fields, passing
+/// over its later entries that hold none, and none for an object no entry of which holds one".
+pub async fn gives_the_latest_entry_of_each_object_asked_that_holds_one_of_the_fields<
+    H: JournalReadingHarness,
+>() {
+    let object = |last: u128| entry_id(last + 0x100).to_string();
+    let entry = |last: u128, kind: &str, of_object: u128, field: &str| {
+        a_change_entry()
+            .with_id(entry_id(last))
+            .of_object(kind, &object(of_object))
+            .changing([FieldChange::changed(field, json!(null), json!("x"))])
+            .in_write(WriteId::new(entry_id(last)))
+            .build()
+    };
+    // The article 0x6b1 typed its allergens (0x6b1), then its traces (0x6b2), then was renamed
+    // (0x6b3); the article 0x6b4 only renamed; an object of another kind holding the allergens
+    // under the identifier of the first (0x6b5).
+    let traces = entry(0x6b2, "article", 0x6b1, "traces");
+    let harness = H::holding(vec![
+        entry(0x6b1, "article", 0x6b1, "allergens"),
+        traces.clone(),
+        entry(0x6b3, "article", 0x6b1, "name"),
+        entry(0x6b4, "article", 0x6b4, "name"),
+        entry(0x6b5, "recipe", 0x6b1, "allergens"),
+    ])
+    .await;
+
+    let read = harness
+        .reading()
+        .latest_entries_holding(
+            "article",
+            &[object(0x6b1), object(0x6b4), object(0x6b9)],
+            &["allergens", "traces"],
+        )
+        .await
+        .unwrap_or_else(|e| panic!("the latest entries: {e}"));
+    let none = harness
+        .reading()
+        .latest_entries_holding("article", &[], &["allergens"])
+        .await
+        .unwrap_or_else(|e| panic!("the latest entries: {e}"));
+
+    assert_eq!(entries_of(read), [traces]);
+    assert_eq!(none, []);
+}
+
+/// CPT-26.19: "gives the latest entry of each object an entry names as owned by one of the owners,
+/// a change that names no owner included, an object removed by its deletion, with its owner".
+pub async fn gives_the_latest_entry_of_each_object_owned_by_one_of_the_owners_with_its_owner<
+    H: JournalReadingHarness,
+>() {
+    let owner = |last: u128| entry_id(last + 0x200).to_string();
+    let object = |last: u128| entry_id(last + 0x100).to_string();
+    let entry = |last: u128, of_object: u128| {
+        a_change_entry()
+            .with_id(entry_id(last))
+            .in_write(WriteId::new(entry_id(last)))
+            .of_object("recipe-component", &object(of_object))
+    };
+    let created = |last: u128, of_object: u128, of_owner: u128| {
+        entry(last, of_object)
+            .creating([
+                FieldChange::created("recipeId", json!(owner(of_owner))),
+                FieldChange::created("note", json!("x")),
+            ])
+            .build()
+    };
+    // The component 0x6c1 of the recipe 0x6c1 created, then changed (0x6c2, naming no owner);
+    // 0x6c3 of the same recipe created, then deleted (0x6c4); 0x6c5 of another recipe; an entry
+    // of another kind naming the first recipe (0x6c6).
+    let changed = entry(0x6c2, 0x6c1)
+        .changing([FieldChange::changed("note", json!("x"), json!("y"))])
+        .build();
+    let deleted = entry(0x6c4, 0x6c3)
+        .deleting([FieldChange::deleted("recipeId", json!(owner(0x6c1)))])
+        .build();
+    let other_kind = a_change_entry()
+        .with_id(entry_id(0x6c6))
+        .in_write(WriteId::new(entry_id(0x6c6)))
+        .of_object("recipe-step", &object(0x6c6))
+        .creating([FieldChange::created("recipeId", json!(owner(0x6c1)))])
+        .build();
+    let harness = H::holding(vec![
+        created(0x6c1, 0x6c1, 0x6c1),
+        changed.clone(),
+        created(0x6c3, 0x6c3, 0x6c1),
+        deleted.clone(),
+        created(0x6c5, 0x6c5, 0x6c5),
+        other_kind,
+    ])
+    .await;
+
+    let mut read = harness
+        .reading()
+        .latest_entries_of_what_is_owned("recipe-component", "recipeId", &[owner(0x6c1)])
+        .await
+        .unwrap_or_else(|e| panic!("the latest entries: {e}"));
+    read.sort_by_key(|owned| owned.latest.recording_number);
+    let none = harness
+        .reading()
+        .latest_entries_of_what_is_owned("recipe-component", "recipeId", &[])
+        .await
+        .unwrap_or_else(|e| panic!("the latest entries: {e}"));
+
+    let owners: Vec<&str> = read.iter().map(|owned| owned.owner.as_str()).collect();
+    assert_eq!(owners, [owner(0x6c1), owner(0x6c1)]);
+    assert_eq!(
+        entries_of(read.into_iter().map(|owned| owned.latest).collect()),
+        [changed, deleted]
+    );
+    assert_eq!(none, []);
+}
+
 /// The tests of the cases of the contract, for a harness, in one of two forms: `async` tests under
 /// an attribute that runs them (`#[tokio::test] async`), or tests that run each case with a
 /// function (`#[test] with at_once`).
@@ -1095,6 +1208,8 @@ macro_rules! journal_reading_contract {
             gives_the_undos_of_the_writes_asked_and_of_their_undos_at_any_depth,
             leaves_the_askings_out_of_the_writes_and_of_the_actors,
             gives_the_latest_entry_of_each_object_asked_of_its_kind_alone,
+            gives_the_latest_entry_of_each_object_asked_that_holds_one_of_the_fields,
+            gives_the_latest_entry_of_each_object_owned_by_one_of_the_owners_with_its_owner,
         );
     };
 }

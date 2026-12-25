@@ -104,15 +104,18 @@ import {
   type ReadingsOfTheMonth,
   type ReadyUpdate,
   type Recipe,
+  type RecipeAllergensShown,
   type RecipeCardMenu,
   type RecipeChange,
   type RecipeCostOnItsPage,
   type RecipeCreatedFromDraft,
   type RecipeCreation,
+  type RecipeLabelShown,
   type RecipeOnItsPage,
   type RecipeTiles,
   type RecipeTilesFilter,
   type RecipeUses,
+  type RecipeValuesShown,
   type RequestDecisionWritten,
   type RequestQuery,
   type SaleCreation,
@@ -1193,6 +1196,15 @@ export const desktopApi = {
   /** The technical sheet of a recipe, every value written, without a cost (CPT-07.7). */
   readRecipeSheet: (id: string): Promise<ShownRecipeSheet> =>
     answered(() => commands.readRecipeSheet(id)),
+  /** The detail of a recipe's allergens, drawn from its components (CPT-26.19). */
+  readRecipeAllergens: (id: string): Promise<RecipeAllergensShown> =>
+    answered(() => commands.readRecipeAllergens(id)),
+  /** The detail of a recipe's values, drawn from its components (CPT-26.19). */
+  readRecipeValues: (id: string): Promise<RecipeValuesShown> =>
+    answered(() => commands.readRecipeValues(id)),
+  /** The tab Étiquette of a recipe, its product label as it prints (CPT-26.19). */
+  readRecipeLabel: (id: string): Promise<RecipeLabelShown> =>
+    answered(() => commands.readRecipeLabel(id)),
   /** Changes the fields given of a recipe, and answers it as its page shows it. */
   changeRecipe: (id: string, change: RecipeChange): Promise<RecipeOnItsPage> =>
     answered(() => commands.changeRecipe(id, change)),

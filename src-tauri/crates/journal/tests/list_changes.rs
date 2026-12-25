@@ -17,8 +17,8 @@ use comptoir_journal::{
     Actor, ActorKey, ActorKeyOutcome, ActorWithItsWrites, CHANGES_PER_PAGE, ChangeAction,
     ChangeEntry, ChangeJournalReading, ChangeRecorder, ChangesPage, EntriesAsked,
     EntryNamingValues, FieldChange, JournalWrite, KindNaming, ListChangesPorts, ListChangesRequest,
-    NamingField, ObjectName, ObjectNaming, ObjectNamings, RecordedEntry, Reference, StationId,
-    UndoOfAWrite, ValueAsked, WriteId, WritesAsked, list_actors, list_changes,
+    NamingField, ObjectName, ObjectNaming, ObjectNamings, OwnedEntry, RecordedEntry, Reference,
+    StationId, UndoOfAWrite, ValueAsked, WriteId, WritesAsked, list_actors, list_changes,
 };
 use comptoir_kernel::CalendarDay;
 use comptoir_kernel::testing::FixedStationTime;
@@ -217,6 +217,28 @@ impl ChangeJournalReading for Opened {
     ) -> Result<Vec<RecordedEntry>, InMemoryFailure> {
         self.unit
             .latest_entries_of_the_objects(object_kind, object_ids)
+            .await
+    }
+
+    async fn latest_entries_holding(
+        &self,
+        object_kind: &str,
+        object_ids: &[String],
+        fields: &[&str],
+    ) -> Result<Vec<RecordedEntry>, InMemoryFailure> {
+        self.unit
+            .latest_entries_holding(object_kind, object_ids, fields)
+            .await
+    }
+
+    async fn latest_entries_of_what_is_owned(
+        &self,
+        object_kind: &str,
+        owner_field: &str,
+        owners: &[String],
+    ) -> Result<Vec<OwnedEntry>, InMemoryFailure> {
+        self.unit
+            .latest_entries_of_what_is_owned(object_kind, owner_field, owners)
             .await
     }
 

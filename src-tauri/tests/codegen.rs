@@ -1044,3 +1044,28 @@ fn cpt_26_4_the_bindings_carry_the_line_on_the_label_and_the_offer_each_source_n
         );
     }
 }
+
+#[test]
+fn cpt_26_19_ac5_the_bindings_carry_a_recipes_allergens_values_and_label() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "readRecipeAllergens: (id: string, options?: InvokeOptions) => typedError<RecipeAllergensShown, ErrorDto>(__TAURI_INVOKE(\"read_recipe_allergens\", { id }, options))",
+        "readRecipeValues: (id: string, options?: InvokeOptions) => typedError<RecipeValuesShown, ErrorDto>(__TAURI_INVOKE(\"read_recipe_values\", { id }, options))",
+        "readRecipeLabel: (id: string, options?: InvokeOptions) => typedError<RecipeLabelShown, ErrorDto>(__TAURI_INVOKE(\"read_recipe_label\", { id }, options))",
+        "\tstepTotals: string | null,\n\t/**  Its allergens in the narrow column (CPT-26.19). */\n\tallergens: SheetAllergens,\n\t/**  Its values in the narrow column (CPT-26.19). */\n\tvalues: SheetValues,\n\tdayShown: string,",
+        "export type SheetValues = { state: \"none\"; shown: string } | { state: \"drawn\"; givenFor: string; lines: ValuesRow[]; toType: ToType[] };",
+        "export type ToTypeIn = { kind: \"article\"; articleId: string } | { kind: \"base\"; recipeId: string } | { kind: \"yield\" };",
+        "export type RecipeValuesShown = { state: \"none\"; shown: string; text: string } | { state: \"drawn\"; text: string; table: ValuesTable; componentsShown: string; components: ComponentValuesShown[] };",
+        "export type LabelValues = { state: \"none\"; shown: string; text: string } | { state: \"drawn\"; shown: string; table: ValuesTable };",
+        "\tsizeShown: string,\n\tname: string,\n\tlist: LabelRun[],\n\ttraces: string | null,\n\tdeclaration: string | null,\n\tfoot: string,\n};",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

@@ -9,6 +9,7 @@ use std::fmt::Display;
 use comptoir_kernel::{
     StationTime, shown_count, shown_day, shown_quantity, shown_quantity_value, shown_unit,
 };
+use comptoir_labelling::{ArticleFactsToLabel, CompositionsToLabel, LabellingPorts};
 use comptoir_profitability::VenueReading;
 use comptoir_purchasing::{OfferDetail, OfferDetails, OfferReading};
 use comptoir_recipes::{
@@ -17,6 +18,7 @@ use comptoir_recipes::{
 };
 use uuid::Uuid;
 
+use super::recipe_label::{SheetColumn, sheet_column, unknown_recipe};
 use super::recipes::{article_type_of, batch_with_its_weight_shown, unknown_read};
 use super::steps::{step_totals_said, step_totals_shown, steps_on_its_page};
 use super::venue::venue_name_of;
@@ -54,8 +56,9 @@ impl Printing {
 /// that offer and its brand, range and label, read from Purchasing for the articles of those
 /// ingredients alone; its note stays on the page of the article. The foot of the printed page
 /// gives the day and the name of the venue, none while it has none.
-pub async fn read_shown_recipe_sheet_inner<U, I, R, S, A, C, P, V, E>(
+pub async fn read_shown_recipe_sheet_inner<U, I, R, S, A, C, P, V, LC, LA, E>(
     ports: &RecipesPorts<'_, U, I, R, S, A, C>,
+    labelling: LabellingPorts<'_, LC, LA>,
     offers: &P,
     venue: &V,
     station_time: &dyn StationTime,
@@ -67,6 +70,8 @@ where
     S: RecipeAndWhatItHoldsReading<Error = E>,
     P: OfferReading<Error = E>,
     V: VenueReading<Error = E>,
+    LC: CompositionsToLabel<Error = E>,
+    LA: ArticleFactsToLabel<Error = E>,
     E: Display,
 {
     let read = read_recipe(&ports.recipe_reading, id.into())
@@ -104,11 +109,15 @@ where
             );
         }
     }
+    // Read after the recipe: a recipe deleted in between is one the station no longer has.
+    let column = sheet_column(labelling, id)
+        .await?
+        .ok_or_else(|| unknown_recipe(id))?;
     let foot = Foot {
         day_shown: shown_day(&today),
         venue_name: venue_name_of(venue).await?,
     };
-    Ok(sheet_of(&recipe, &suppliers, foot, printing))
+    Ok(sheet_of(&recipe, &suppliers, column, foot, printing))
 }
 
 /// What the foot of the printed page gives: the day written and the name of the venue.
@@ -137,6 +146,7 @@ fn tags_of(details: &OfferDetails) -> Vec<String> {
 fn sheet_of(
     recipe: &RecipeWithComponents,
     suppliers: &HashMap<Uuid, PinnedOffer>,
+    column: SheetColumn,
     foot: Foot,
     printing: Printing,
 ) -> ShownRecipeSheet {
@@ -164,6 +174,8 @@ fn sheet_of(
         ingredients,
         steps: steps_on_its_page(&recipe.steps, &recipe.appliances),
         step_totals: step_totals_shown(&recipe.steps, &recipe.appliances),
+        allergens: column.allergens,
+        values: column.values,
         day_shown: foot.day_shown,
         venue_name: foot.venue_name,
         print_available: printing == Printing::Available,
@@ -256,10 +268,13 @@ fn ingredient_of(
 /// at the station Purchasing is composed with.
 #[cfg(feature = "desktop")]
 pub mod tauri_commands {
+    use comptoir_labelling::LabellingPorts;
+    use comptoir_sqlite::Database;
     use tauri::State;
     use uuid::Uuid;
 
     use crate::contract::{ErrorDto, ShownRecipeSheet};
+    use crate::labelling::LabellingOnSqlite;
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes as RecipesOfTheStation;
 
@@ -269,11 +284,18 @@ pub mod tauri_commands {
     pub async fn read_recipe_sheet(
         purchasing: State<'_, Purchasing>,
         recipes: State<'_, RecipesOfTheStation>,
+        database: State<'_, Database>,
         id: Uuid,
     ) -> Result<ShownRecipeSheet, ErrorDto> {
         let purchasing = purchasing.ports().await;
+        let on = LabellingOnSqlite::on(purchasing.unit, &database, purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
         super::read_shown_recipe_sheet_inner(
             &recipes.ports(),
+            LabellingPorts {
+                compositions: &compositions,
+                articles: &articles,
+            },
             purchasing.unit,
             purchasing.unit,
             purchasing.station_time,

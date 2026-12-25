@@ -46,6 +46,7 @@ mod products_to_sell;
 mod purchase_prices;
 mod recipe_channels;
 mod recipe_draft;
+mod recipe_label;
 mod recipe_list;
 mod recipes;
 mod request_reading;
@@ -230,6 +231,9 @@ pub use recipe_draft::{
     DraftCreationPorts, KnownToADraft, create_recipe_from_draft_inner, draft_of_a_sheet_inner,
     draft_shown, known_to_a_draft,
 };
+pub use recipe_label::{
+    read_recipe_allergens_inner, read_recipe_label_inner, read_recipe_values_inner,
+};
 pub use recipe_list::{list_recipe_tiles_inner, list_shown_recipes_inner, recipes_counted_inner};
 pub use recipes::{
     change_recipe_inner, change_recipe_on_its_page_inner, create_recipe_inner, delete_recipe_inner,
@@ -378,6 +382,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             recipes::tauri_commands::duplicate_recipe,
             recipes::tauri_commands::delete_recipe,
             sheet::tauri_commands::read_recipe_sheet,
+            recipe_label::tauri_commands::read_recipe_allergens,
+            recipe_label::tauri_commands::read_recipe_values,
+            recipe_label::tauri_commands::read_recipe_label,
             components::tauri_commands::add_component,
             components::tauri_commands::change_component,
             components::tauri_commands::check_component_quantity,

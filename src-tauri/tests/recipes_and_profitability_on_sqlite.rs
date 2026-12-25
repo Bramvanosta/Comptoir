@@ -24,10 +24,12 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder};
 use comptoir_journal::{Actor, Entries, Outcome, WriteUnit};
 use comptoir_kernel::Name;
 use comptoir_kernel::testing::FixedStationTime;
+use comptoir_labelling::LabellingPorts;
 use comptoir_lib::commands::{
     Printing, list_appliances_inner, read_recipe_on_its_page_inner, read_shown_recipe_sheet_inner,
     rename_appliance_inner,
 };
+use comptoir_lib::labelling::LabellingOnSqlite;
 use comptoir_lib::recipes::{AppliancesOfProfitability, RecipesAndPurchasing};
 use comptoir_lib::venue::StepsNamingAnAppliance;
 use comptoir_profitability::testing::an_appliance;
@@ -234,9 +236,16 @@ async fn ac2_an_appliance_renamed_is_named_so_by_the_recipe_read_its_page_and_it
             .expect("the page"),
     );
     let station_time = FixedStationTime::at(time(FIRST_OF_DECEMBER), 1);
+    let offers = offers_of(&station);
+    let labelling = LabellingOnSqlite::on(&offers, &station.on.database, &station_time);
+    let (compositions, articles) = (labelling.compositions(), labelling.facts());
     let sheet = json_of(
         read_shown_recipe_sheet_inner(
             &ports,
+            LabellingPorts {
+                compositions: &compositions,
+                articles: &articles,
+            },
             &offers_of(&station),
             &offers_of(&station),
             &station_time,

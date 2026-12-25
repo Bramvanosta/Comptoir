@@ -9,7 +9,7 @@ use chrono::DateTime;
 use comptoir_journal::{
     Actor, ActorKey, ActorWithItsWrites, ChangeAction, ChangeEntry, ChangeJournalReading,
     EntriesAsked, EntryNamingValues, FieldChange, JournalWrite, NamingField, ObjectChange,
-    RecordedEntry, Source, StationId, UndoOfAWrite, ValueAsked, WriteId, WritesAsked,
+    OwnedEntry, RecordedEntry, Source, StationId, UndoOfAWrite, ValueAsked, WriteId, WritesAsked,
 };
 use serde_json::{Value, json};
 
@@ -243,6 +243,40 @@ const LATEST_OF_THE_OBJECTS: &str = concat!(
     "ORDER BY latest.recording_number DESC LIMIT 1)"
 );
 
+/// The latest entry of each object of a kind among those asked (`?2`, a JSON list) that holds one
+/// of the fields asked (`?3`, a JSON list of their names), by the index of the entries of an
+/// object, walked back from its latest.
+const LATEST_HOLDING: &str = concat!(
+    "SELECT entry.recording_number, entry.id, entry.happened_at, entry.station_id, ",
+    "entry.actor_kind, entry.actor_name, entry.object_kind, entry.object_id, entry.action, ",
+    "entry.fields, entry.source, entry.write_id, entry.undoes_write_id ",
+    "FROM json_each(?2) AS asked JOIN change_entry AS entry ON entry.recording_number = (",
+    "SELECT latest.recording_number FROM change_entry AS latest ",
+    "WHERE latest.object_kind = ?1 AND latest.object_id = asked.value AND EXISTS (",
+    "SELECT 1 FROM json_each(latest.fields) AS held JOIN json_each(?3) AS field ",
+    "ON json_extract(held.value, '$.name') = field.value) ",
+    "ORDER BY latest.recording_number DESC LIMIT 1)"
+);
+
+/// The latest entry of each object of a kind (`?1`) that an entry names as owned, by the value of
+/// its field `?2` after or before, by one of the owners asked (`?3`, a JSON list), with that
+/// owner: the entries of the kind read once by the index of the kinds, then each object's latest
+/// by the index of the entries of an object.
+const LATEST_OF_WHAT_IS_OWNED: &str = concat!(
+    "SELECT owned.owner, entry.recording_number, entry.id, entry.happened_at, entry.station_id, ",
+    "entry.actor_kind, entry.actor_name, entry.object_kind, entry.object_id, entry.action, ",
+    "entry.fields, entry.source, entry.write_id, entry.undoes_write_id ",
+    "FROM (SELECT DISTINCT naming.object_id AS object_id, coalesce(",
+    "json_extract(held.value, '$.after'), json_extract(held.value, '$.before')) AS owner ",
+    "FROM change_entry AS naming, json_each(naming.fields) AS held ",
+    "WHERE naming.object_kind = ?1 AND json_extract(held.value, '$.name') = ?2) AS owned ",
+    "JOIN json_each(?3) AS asked ON asked.value = owned.owner ",
+    "JOIN change_entry AS entry ON entry.recording_number = (",
+    "SELECT latest.recording_number FROM change_entry AS latest ",
+    "WHERE latest.object_kind = ?1 AND latest.object_id = owned.object_id ",
+    "ORDER BY latest.recording_number DESC LIMIT 1)"
+);
+
 /// Every entry of the journal, in the order of its recording, for the database of a test.
 #[cfg(feature = "test-support")]
 pub(crate) const ALL_ENTRIES: &str = concat!(
@@ -265,6 +299,35 @@ pub(crate) type EntryRow = (
     Option<String>,
     Option<String>,
 );
+
+/// A row of `LATEST_OF_WHAT_IS_OWNED`: the owner, then the columns of an entry.
+type OwnedRow = (
+    String,
+    i64,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
+/// The owner of a row of `LATEST_OF_WHAT_IS_OWNED`, and its entry.
+fn owned_of(row: OwnedRow) -> (String, EntryRow) {
+    (
+        row.0,
+        (
+            row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10, row.11, row.12,
+            row.13,
+        ),
+    )
+}
 
 /// A row of `NAMING_VALUES`: the recording number, the kind and the identifier of the object of an
 /// entry, and a field that names it with its value, none when the entry holds none.
@@ -565,6 +628,53 @@ impl ChangeJournalReading for SqliteReadUnit {
             .fetch_all(self.pool())
             .await?;
         rows.into_iter().map(recorded_of).collect()
+    }
+
+    async fn latest_entries_holding(
+        &self,
+        object_kind: &str,
+        object_ids: &[String],
+        fields: &[&str],
+    ) -> Result<Vec<RecordedEntry>, sqlx::Error> {
+        if object_ids.is_empty() || fields.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids = serde_json::to_string(object_ids).expect("identifiers are written as JSON");
+        let fields = serde_json::to_string(fields).expect("names are written as JSON");
+        let rows: Vec<EntryRow> = sqlx::query_as(LATEST_HOLDING)
+            .bind(object_kind)
+            .bind(ids)
+            .bind(fields)
+            .fetch_all(self.pool())
+            .await?;
+        rows.into_iter().map(recorded_of).collect()
+    }
+
+    async fn latest_entries_of_what_is_owned(
+        &self,
+        object_kind: &str,
+        owner_field: &str,
+        owners: &[String],
+    ) -> Result<Vec<OwnedEntry>, sqlx::Error> {
+        if owners.is_empty() {
+            return Ok(Vec::new());
+        }
+        let owners = serde_json::to_string(owners).expect("identifiers are written as JSON");
+        let rows: Vec<OwnedRow> = sqlx::query_as(LATEST_OF_WHAT_IS_OWNED)
+            .bind(object_kind)
+            .bind(owner_field)
+            .bind(owners)
+            .fetch_all(self.pool())
+            .await?;
+        rows.into_iter()
+            .map(|row| {
+                let (owner, entry) = owned_of(row);
+                Ok(OwnedEntry {
+                    owner,
+                    latest: recorded_of(entry)?,
+                })
+            })
+            .collect()
     }
 
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, sqlx::Error> {

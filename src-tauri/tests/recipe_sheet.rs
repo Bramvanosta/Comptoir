@@ -1,8 +1,11 @@
 //! The technical sheet of a recipe (CPT-07.7): what `read_shown_recipe_sheet_inner`, which the
 //! command of the window calls, answers, the name of the venue at its foot (CPT-12.6). Examples,
 //! on a fictional tart that nests a fictional dough and holds the example flour and jam, in a
-//! fictional venue; every value is written by the core.
+//! fictional venue; every value is written by the core. Its column of allergens and values
+//! (CPT-26.19), on the tartelette of the example data on SQLite.
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod labelling_support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod recipes_support;
 
@@ -12,7 +15,9 @@ use comptoir_journal::ChangeRecorder;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit};
 use comptoir_kernel::testing::FixedStationTime;
+use comptoir_labelling::LabellingPorts;
 use comptoir_lib::commands::{Printing, add_step_inner, read_shown_recipe_sheet_inner};
+use comptoir_lib::labelling::{CompositionsOfRecipes, FactsOfPurchasing};
 use comptoir_profitability::testing::{InMemoryVenue, a_venue};
 use comptoir_purchasing::testing::InMemoryPurchasing;
 use recipes_support::{
@@ -66,11 +71,27 @@ impl InMemory {
         printing: Printing,
         venue: &InMemoryWriteUnit<InMemoryVenue>,
     ) -> Result<Value, Value> {
+        let (offers, station_time) = (no_offer(), at_the_station());
+        let compositions = CompositionsOfRecipes {
+            recipes: &self.unit,
+            ingredients: &self.ingredients,
+            journal: &self.unit,
+            station_time: &station_time,
+        };
+        let articles = FactsOfPurchasing {
+            articles: &offers,
+            journal: &offers,
+            station_time: &station_time,
+        };
         self.call(read_shown_recipe_sheet_inner(
             &self.ports(),
-            &no_offer(),
+            LabellingPorts {
+                compositions: &compositions,
+                articles: &articles,
+            },
+            &offers,
             venue,
-            &at_the_station(),
+            &station_time,
             printing,
             id_of(recipe),
         ))
@@ -280,4 +301,51 @@ fn cpt_07_7_a_mac_prints_its_webview_from_macos_11_or_the_10_16_it_says_to_an_ol
     assert_eq!(Printing::on_macos(10, 16), Printing::Available);
     assert_eq!(Printing::on_macos(11, 0), Printing::Available);
     assert_eq!(Printing::on_macos(26, 1), Printing::Available);
+}
+
+/// CPT-26.19 AC1: the column of the tartelette's sheet says its allergens, each with its cereals,
+/// and the values of a piece of 100 g in four lines, the citron vert to type.
+#[tokio::test]
+async fn cpt_26_19_ac1_the_column_of_the_sheet_says_the_allergens_and_the_values_of_a_piece() {
+    let on = labelling_support::ExampleOnSqlite::loaded().await;
+    let citron_vert = labelling_support::article_of_the_set("Citron vert");
+
+    let sheet = on
+        .sheet(labelling_support::recipe_of_the_set(
+            "Tartelette citron meringuée",
+        ))
+        .await;
+
+    let allergens = &sheet["allergens"];
+    assert_eq!(allergens["countShown"], "3 sur 14");
+    let tags: Vec<&Value> = (allergens["contained"].as_array().expect("the tags").iter())
+        .map(|tag| &tag["shown"])
+        .collect();
+    assert_eq!(tags, ["Gluten (blé)", "Œufs", "Lait"]);
+    assert_eq!(allergens["traces"], json!([]));
+    assert_eq!(allergens["noneShown"], Value::Null);
+    assert_eq!(
+        allergens["toType"],
+        json!([{
+            "label": "Citron vert",
+            "detail": "allergènes et valeurs pas saisis",
+            "opens": { "kind": "article", "articleId": citron_vert.to_string() },
+        }])
+    );
+    let line =
+        |label: &str, value: &str| json!({ "label": label, "values": [value], "muted": false });
+    assert_eq!(
+        sheet["values"],
+        json!({
+            "state": "drawn",
+            "givenFor": "une pièce de 100 g",
+            "lines": [
+                line("Énergie", "494 kcal"),
+                line("Matières grasses", "27 g"),
+                line("Sucres", "47 g"),
+                line("Sel", "0,13 g"),
+            ],
+            "toType": [],
+        })
+    );
 }

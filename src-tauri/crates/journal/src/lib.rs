@@ -14,7 +14,7 @@ pub mod testing;
 pub use application::deletion_reading::{DeletionReading, LatestWriteReading};
 pub use application::journal_reading::{
     ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
-    UndoOfAWrite, ValueAsked, WritesAsked,
+    OwnedEntry, UndoOfAWrite, ValueAsked, WritesAsked,
 };
 pub use application::list_changes::{
     CHANGES_PER_PAGE, ChangesPage, ListChangesPorts, ListChangesRequest, ListedChange, ListedEntry,
