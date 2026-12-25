@@ -1,0 +1,143 @@
+/* The sheet "Modifier" of the facts of an article for its label (CPT-26.4), as the M2 rows of
+   SCREENS_AL draw it: the name on the label and its line above a hairline, then two columns, the
+   allergens, their kinds, the traces and the source on the left, the seven values on the right in
+   a column of 280 points, 32 apart. Margins rather than gaps: Safari 13.1 has no gap in a flex
+   container. */
+.article-facts-name > * + * {
+  margin-top: var(--space-8);
+}
+
+/* "Sur l'étiquette" and the line the label prints, in the size of a caption. */
+.article-facts-on-the-label {
+  display: flex;
+  align-items: baseline;
+  margin: var(--space-8) 0 0;
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.article-facts-on-the-label > .ui-label {
+  flex: none;
+  margin: 0 var(--space-8) 0 0;
+}
+
+.article-facts-on-the-label b {
+  font-weight: 700;
+}
+
+/* What a name that marks no word means, muted on the tint of the note, as AL-M2-nom-sans-marque
+   draws it. */
+.article-facts-note {
+  color: var(--muted);
+}
+
+.article-facts-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-column-gap: var(--space-32);
+  align-items: start;
+}
+
+.article-facts-choices > * + * {
+  margin-top: var(--space-16);
+}
+
+/* The chips of the allergens and of the traces, 6 apart: the row drawn 3 out on each side. */
+.article-facts-chips-field .ui-chips {
+  margin: -3px;
+}
+
+.article-facts-chips-field .ui-chips > .ui-chip {
+  margin: 3px;
+}
+
+/* The row of the kinds of an allergen, under the chips, on the sunken surface. */
+.article-facts-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: var(--space-8);
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-8);
+  background: var(--surface-sunken);
+}
+
+.article-facts-kinds-label.ui-label {
+  margin: 0 var(--space-10) 0 0;
+}
+
+.article-facts-kinds > .ui-chips {
+  flex: 0 1 auto;
+}
+
+.article-facts-kinds-error {
+  flex: 1 0 100%;
+}
+
+/* The traces, then "Ajouter" on their line. */
+.article-facts-traces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.article-facts-traces > .ui-chips {
+  flex: 0 1 auto;
+  margin-right: var(--space-6);
+}
+
+/* The seven values, each label on the left of its field of 104 points, 8 apart; the two "dont"
+   indented and muted under their lines. */
+.article-facts-values > .ui-label {
+  display: block;
+  margin-bottom: var(--space-8);
+}
+
+.article-facts-value + .article-facts-value {
+  margin-top: var(--space-8);
+}
+
+.article-facts-value .ui-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  grid-column-gap: var(--space-12);
+  align-items: center;
+}
+
+.article-facts-value .ui-field > * {
+  grid-column: 1 / -1;
+}
+
+.article-facts-value .ui-field > .ui-label {
+  grid-column: 1;
+  margin: 0;
+  color: var(--fg);
+  font-family: var(--body-family);
+  font-size: var(--body-size);
+  font-weight: var(--body-weight);
+  letter-spacing: var(--body-tracking);
+}
+
+.article-facts-value .ui-field > .ui-input-with-after,
+.article-facts-value .ui-field > .ui-input {
+  grid-column: 2;
+}
+
+/* "kcal", longer than "g", keeps the figure before it. */
+.article-facts-value[data-kcal] input.ui-input[data-after] {
+  padding-right: calc(var(--space-10) + 4ch);
+}
+
+.article-facts-value[data-detail] .ui-field > .ui-label {
+  padding-left: var(--space-12);
+  color: var(--muted);
+}
+
+.article-facts-values > .ui-hint {
+  margin: var(--space-8) 0 0;
+}
+
+.article-facts-refusal {
+  margin: 0;
+  color: var(--bad);
+}

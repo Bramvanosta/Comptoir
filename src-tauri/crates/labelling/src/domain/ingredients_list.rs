@@ -2,9 +2,10 @@ use std::cmp::Ordering;
 
 use comptoir_kernel::{Quantity, Ratio, Sign, Unit};
 
-use super::allergen::{Allergen, TypedAllergens};
+use super::allergen::{Allergen, ArticleAllergens, TypedAllergens};
 use super::composition::{
     ArticleFacts, ArticleId, ComponentContent, ComponentId, ComponentToLabel, Composition,
+    LabelName,
 };
 use super::recipe_allergens::{ArticleNamed, lowered};
 use super::recipe_values::weight_into_the_bowl;
@@ -179,11 +180,57 @@ fn part_of(
     }
 }
 
-/// An article by its name on the label, its name by default, its first letter lowered; followed
-/// by its allergens in brackets, bold, when it contains some and that name marks no word, which
-/// the second value says.
+/// The name of an article as a label writes it (AL, choice 5): its name on the label, its name by
+/// default, its first letter lowered (choice 23), the words it marks bold; followed by its
+/// allergens in brackets, bold, when it contains some and that name marks no word. The line "Sur
+/// l'étiquette" of the sheet "Modifier" shows it as it is typed (CPT-26.4), and a list writes each
+/// article so (CPT-26.8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NameOnTheLabel {
+    /// The name written, two runs side by side never of the same emphasis.
+    pub runs: Vec<Run>,
+    /// Whether its allergens were added in brackets after it, which leaves the recipes that use it
+    /// to complete until its name names them.
+    pub allergens_added: bool,
+}
+
+impl NameOnTheLabel {
+    /// The name of an article on its label, from its name, its name on the label, none while none
+    /// is typed, and its allergens.
+    pub fn of(name: &str, label_name: Option<&LabelName>, allergens: &ArticleAllergens) -> Self {
+        let (runs, allergens_added) = named(name, label_name, allergens);
+        let mut joined = Vec::new();
+        for run in runs {
+            push(&mut joined, run);
+        }
+        Self {
+            runs: joined,
+            allergens_added,
+        }
+    }
+
+    /// The name as a text without its emphasis: `chocolat noir 64 % (soja, lait)`.
+    pub fn written(&self) -> String {
+        written(&self.runs)
+    }
+}
+
+/// An article of a list by its name on the label, as `NameOnTheLabel` writes it; the second value
+/// says whether its allergens were added.
 fn article_named(held_as: &str, facts: Option<&ArticleFacts>) -> (Vec<Run>, bool) {
-    let label_name = facts.and_then(|facts| facts.label_name.as_ref());
+    let not_typed = ArticleAllergens::NotTyped;
+    named(
+        held_as,
+        facts.and_then(|facts| facts.label_name.as_ref()),
+        facts.map_or(&not_typed, |facts| &facts.allergens),
+    )
+}
+
+fn named(
+    held_as: &str,
+    label_name: Option<&LabelName>,
+    allergens: &ArticleAllergens,
+) -> (Vec<Run>, bool) {
     let mut name: Vec<Run> = match label_name {
         Some(label_name) => (label_name.parts.iter())
             .map(|part| Run {
@@ -195,7 +242,8 @@ fn article_named(held_as: &str, facts: Option<&ArticleFacts>) -> (Vec<Run>, bool
     };
     lower_the_first_letter(&mut name);
     let marks_a_word = label_name.is_some_and(|label_name| label_name.marks_a_word());
-    let contained = (facts.and_then(|facts| facts.allergens.as_typed()))
+    let contained = allergens
+        .as_typed()
         .filter(|typed| !typed.contained.is_empty());
     let Some(typed) = contained.filter(|_| !marks_a_word) else {
         return (name, false);

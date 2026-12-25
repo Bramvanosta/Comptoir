@@ -1096,8 +1096,8 @@ test("CPT-26.3 AC2: the chocolat noir 64 % chosen, its inspector shows Allergèn
   await expect(linesOf(page, "D'après")).toHaveText([
     /^Étiquette du fournisseur\s*Chocolatier exemple, sac de 5 kg\s*30 nov\. 2026$/u,
   ]);
-  // The parts follow the head of the article, in the order of the mockup; "Modifier" waits for
-  // the sheet of CPT-26.4.
+  // The parts follow the head of the article, in the order of the mockup; "Modifier", at the end of
+  // "D'après", opens the sheet of CPT-26.4.
   await expect(inspector(page).locator(".article-inspector-section > h2")).toHaveText([
     /^Allergènes/u,
     /^Valeurs pour 100 g/u,
@@ -1107,7 +1107,9 @@ test("CPT-26.3 AC2: the chocolat noir 64 % chosen, its inspector shows Allergèn
     /^Offres/u,
     /^Sert dans/u,
   ]);
-  await expect(inspector(page).getByRole("button", { name: "Modifier" })).toHaveCount(0);
+  await expect(
+    factsPart(page, "D'après").getByRole("button", { name: "Modifier", exact: true }),
+  ).toBeVisible();
   await keepScreen(page);
 });
 
@@ -1144,6 +1146,10 @@ test("CPT-26.3 AC3: the citron vert chosen, Allergènes and Valeurs pour 100 g s
   await expect(values.locator(".ui-rate")).toHaveText("Pas saisis");
   await expect(values.locator(".ui-rate")).toHaveAttribute("data-tone", "warn");
   await expect(factsPart(page, "D'après")).toHaveCount(0);
+  // "Modifier", the primary button after the values while they are not typed (CPT-26.4).
+  await expect(
+    inspector(page).getByRole("button", { name: "Modifier", exact: true }),
+  ).toBeVisible();
   await keepScreen(page);
 });
 

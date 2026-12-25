@@ -30,6 +30,7 @@ comptoir-profitability = { path = "crates/profitability" }
 comptoir-assistant = { path = "crates/assistant" }
 comptoir-requests = { path = "crates/requests" }
 comptoir-forecast = { path = "crates/forecast" }
+comptoir-labelling = { path = "crates/labelling" }
 comptoir-workbook = { path = "crates/workbook" }
 comptoir-typeset = { path = "crates/typeset" }
 claude-api = { path = "crates/claude-api" }
@@ -176,6 +177,9 @@ comptoir-requests = { workspace = true }
 # The forecast (CPT-27.20): its use cases on the stores of SQLite, and the ports it reads
 # Profitability through, which this crate composes.
 comptoir-forecast = { workspace = true }
+# The labelling (CPT-26.19): a recipe's allergens, values and list of ingredients, and the ports it
+# reads Recipes and Purchasing through, which this crate composes.
+comptoir-labelling = { workspace = true }
 # The workbook of the forecast exported (CPT-27.15): its sheets, cells and layout, written as an
 # .xlsx file, the domain composed here.
 comptoir-workbook = { workspace = true }

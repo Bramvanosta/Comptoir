@@ -1022,3 +1022,25 @@ fn cpt_26_17_ac5_the_bindings_carry_the_facts_of_an_article_their_change_and_the
         );
     }
 }
+
+#[test]
+fn cpt_26_4_the_bindings_carry_the_line_on_the_label_and_the_offer_each_source_names() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "previewLabelName: (typed: LabelNameTyped, options?: InvokeOptions) => typedError<LabelNameShown, ErrorDto>(__TAURI_INVOKE(\"preview_label_name\", { typed }, options))",
+        "export type LabelNameTyped = {\n\tname: string,\n\tlabelName: string,\n\tallergens: string[],\n\tcereals: string[],\n\tnutKinds: string[],\n};",
+        "export type LabelNameShown = {\n\truns: LabelRun[],\n\tnote: string | null,\n};",
+        "export type LabelRun = {\n\ttext: string,\n\tbold: boolean,\n};",
+        "export type SourceChoice = {\n\tkey: string,\n\tname: string,\n\tdetail: string | null,\n};",
+        "\tsourceChoices: SourceChoice[],\n",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

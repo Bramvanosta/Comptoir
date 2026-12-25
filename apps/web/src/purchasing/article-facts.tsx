@@ -1,4 +1,7 @@
 import {
+  Button,
+  ButtonSize,
+  ButtonVariant,
   iconOfKey,
   Line,
   Lines,
@@ -11,14 +14,16 @@ import {
   TextTone,
   TriangleAlertIcon,
 } from "@comptoir/ui";
-import { type ReactElement, type ReactNode, useId } from "react";
+import { type ReactElement, type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   AllergenTag,
   ArticleAllergensShown,
   ArticleFacts,
+  ArticleOnItsPage,
   ArticleValuesShown,
 } from "../api/bindings.ts";
+import { ArticleAllergensSheet } from "./article-allergens-sheet.tsx";
 
 /** A part of the inspector, Prune A's `.pa-isec`: its heading, its meta muted after it, and what it holds. */
 function FactsSection({
@@ -140,16 +145,41 @@ function ValuesShown({ values }: { readonly values: ArticleValuesShown }): React
  * The allergens and the values per 100 g of an ingredient or a product resold, in its inspector
  * after its head, and where the values come from, "D'après": the source, the supplier and the pack
  * of the offer it names, and the day (CPT-26.3). An article not typed has no "D'après". Every word
- * and figure is the core's; "Modifier", which opens the sheet of CPT-26.4, waits for it.
+ * and figure is the core's. "Modifier" opens the sheet of its facts (CPT-26.4): at the end of
+ * "D'après", or as the primary button after the values while they are not typed.
  */
-export function ArticleFactsShown({ facts }: { readonly facts: ArticleFacts }): ReactElement {
+export function ArticleFactsShown({
+  article,
+  facts,
+  onSaved,
+}: {
+  readonly article: ArticleOnItsPage;
+  readonly facts: ArticleFacts;
+  /** The article as the core answered it once the sheet saved its facts. */
+  readonly onSaved: (article: ArticleOnItsPage) => void;
+}): ReactElement {
   const { t } = useTranslation();
+  const [isEditing, setIsEditing] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
   const { allergens, values } = facts;
+  const isTyped = values.state === "typed";
+  const modify = (
+    <Button
+      ref={opener}
+      size={ButtonSize.Small}
+      {...(isTyped ? {} : { variant: ButtonVariant.Primary })}
+      onClick={() => setIsEditing(true)}
+    >
+      {t("purchasing.article.facts.modify")}
+    </Button>
+  );
   return (
     <>
       <AllergensShown allergens={allergens} />
       <ValuesShown values={values} />
-      {values.state === "not_typed" ? null : (
+      {values.state === "not_typed" ? (
+        <div className="article-facts-modify">{modify}</div>
+      ) : (
         <FactsSection title={t("purchasing.article.facts.source")}>
           <Lines>
             <Line
@@ -158,8 +188,19 @@ export function ArticleFactsShown({ facts }: { readonly facts: ArticleFacts }): 
               {...(values.source.detail === null ? {} : { detail: values.source.detail })}
             />
           </Lines>
+          <div className="article-facts-modify" data-end="">
+            {modify}
+          </div>
         </FactsSection>
       )}
+      <ArticleAllergensSheet
+        article={article}
+        facts={facts}
+        isOpen={isEditing}
+        onOpenChange={setIsEditing}
+        opener={opener}
+        onSaved={onSaved}
+      />
     </>
   );
 }

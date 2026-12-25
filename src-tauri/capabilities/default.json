@@ -10,6 +10,7 @@
     "allow-read-article-uses",
     "allow-create-article",
     "allow-change-article",
+    "allow-preview-label-name",
     "allow-delete-article",
     "allow-list-suppliers",
     "allow-read-supplier",

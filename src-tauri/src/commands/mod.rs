@@ -76,6 +76,7 @@ pub use appliances::{
     change_appliance_inner, create_appliance_inner, delete_appliance_inner, list_appliances_inner,
     rename_appliance_inner,
 };
+pub use article_facts::preview_label_name_inner;
 pub use articles::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
     delete_article_inner, list_articles_inner, list_shown_articles_inner, read_article_inner,
@@ -319,6 +320,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             articles::tauri_commands::read_article_uses,
             articles::tauri_commands::create_article,
             articles::tauri_commands::change_article,
+            article_facts::tauri_commands::preview_label_name,
             articles::tauri_commands::delete_article,
             suppliers::tauri_commands::list_suppliers,
             suppliers::tauri_commands::read_supplier,

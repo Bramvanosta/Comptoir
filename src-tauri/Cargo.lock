@@ -935,6 +935,7 @@ dependencies = [
  "comptoir-icons",
  "comptoir-journal",
  "comptoir-kernel",
+ "comptoir-labelling",
  "comptoir-profitability",
  "comptoir-purchasing",
  "comptoir-recipes",

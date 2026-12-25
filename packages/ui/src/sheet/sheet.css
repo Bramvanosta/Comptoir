@@ -73,6 +73,11 @@
   width: 660px;
 }
 
+/* Two columns of a form side by side. */
+.ui-sheet[data-width="940"] {
+  width: 940px;
+}
+
 /* What is read beside what it was read from. */
 .ui-sheet[data-width="980"] {
   width: 980px;

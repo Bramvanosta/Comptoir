@@ -10,10 +10,7 @@ import type { ArticleHeld } from "./article-page-answered.ts";
  * What the sheet "Modifier" offers, the same for every article: the fourteen, the six cereals, the
  * eight nuts and the four sources, in their order.
  */
-const CHOICES: Pick<
-  ArticleFactsForm,
-  "allergenChoices" | "cerealChoices" | "nutChoices" | "sourceChoices"
-> = {
+const CHOICES: Pick<ArticleFactsForm, "allergenChoices" | "cerealChoices" | "nutChoices"> = {
   allergenChoices: [
     {
       icon: "wheat",
@@ -146,25 +143,21 @@ const CHOICES: Pick<
       name: "Noix de macadamia",
     },
   ],
-  sourceChoices: [
-    {
-      key: "supplier_label",
-      name: "Étiquette du fournisseur",
-    },
-    {
-      key: "supplier_sheet",
-      name: "Fiche technique du fournisseur",
-    },
-    {
-      key: "reference_table",
-      name: "Table de référence",
-    },
-    {
-      key: "estimated",
-      name: "Estimé",
-    },
-  ],
 };
+
+/**
+ * The four sources of "D'après" of an article, a supplier's label or sheet naming its preferred
+ * offer, the values keeping it the day they are saved (CPT-26.4).
+ */
+export function sourcesNaming(offer: string | null): ArticleFactsForm["sourceChoices"] {
+  const detail = offer === null ? null : `${offer}, l'offre retenue le jour de l'enregistrement`;
+  return [
+    { key: "supplier_label", name: "Étiquette du fournisseur", detail },
+    { key: "supplier_sheet", name: "Fiche technique du fournisseur", detail },
+    { key: "reference_table", name: "Table de référence", detail: null },
+    { key: "estimated", name: "Estimé", detail: null },
+  ];
+}
 
 /** The facts of the beurre doux 82 %. */
 export const FACTS_OF_THE_BUTTER: ArticleFacts = {
@@ -218,6 +211,7 @@ export const FACTS_OF_THE_BUTTER: ArticleFacts = {
   },
   form: {
     ...CHOICES,
+    sourceChoices: sourcesNaming("Laiterie exemple, plaque de 1 kg"),
     allergens: ["milk"],
     cereals: [],
     labelName: "*beurre*",
@@ -300,6 +294,7 @@ export const FACTS_OF_THE_CHOCOLATE: ArticleFacts = {
   },
   form: {
     ...CHOICES,
+    sourceChoices: sourcesNaming("Chocolatier exemple, sac de 5 kg"),
     allergens: ["soybeans", "milk"],
     cereals: [],
     labelName:
@@ -333,6 +328,7 @@ export const FACTS_OF_THE_LIME: ArticleFacts = {
   },
   form: {
     ...CHOICES,
+    sourceChoices: sourcesNaming("Primeur exemple, filet de 1 kg"),
     allergens: [],
     cereals: [],
     labelName: "",
@@ -404,6 +400,7 @@ export const FACTS_OF_THE_FLOUR: ArticleFacts = {
   },
   form: {
     ...CHOICES,
+    sourceChoices: sourcesNaming("Minoterie exemple, sac de 25 kg"),
     allergens: ["gluten"],
     cereals: ["wheat"],
     labelName: "farine de *blé*",
@@ -469,6 +466,7 @@ export const FACTS_OF_THE_SUGAR: ArticleFacts = {
   },
   form: {
     ...CHOICES,
+    sourceChoices: sourcesNaming("Grossiste exemple, sac de 10 kg"),
     allergens: [],
     cereals: [],
     labelName: "sucre",
