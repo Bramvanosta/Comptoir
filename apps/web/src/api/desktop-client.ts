@@ -374,6 +374,14 @@ const KINDS_OF_THE_CORE = {
   unknown_document: "unknown_document",
   unknown_printer: "unknown_printer",
   print_failed: "print_failed",
+  invalid_allergen: "invalid_allergen",
+  invalid_traces: "invalid_traces",
+  kinds_missing: "kinds_missing",
+  kinds_without_allergen: "kinds_without_allergen",
+  incomplete_values: "incomplete_values",
+  invalid_values: "invalid_values",
+  invalid_label_name: "invalid_label_name",
+  not_a_food: "not_a_food",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

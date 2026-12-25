@@ -70,8 +70,8 @@ pub enum ChangeArticleOutcome {
     /// or it is not one line of 500 characters at most.
     InvalidLabelName,
     /// `not_a_food`: allergens, values or a name on the label given to a packaging, which holds
-    /// none (AL, choice 1).
-    NotAFood,
+    /// none (AL, choice 1): the field of what was given, `allergens`, `nutrition` or `labelName`.
+    NotAFood { field: ArticleField },
     /// `unknown_article`: no article has the identifier.
     UnknownArticle,
 }
@@ -92,8 +92,8 @@ impl ChangeArticleOutcome {
             Self::InvalidTraces { .. } => Some(ArticleField::Traces),
             Self::InvalidAllergen { .. }
             | Self::KindsMissing { .. }
-            | Self::KindsWithoutAllergen { .. }
-            | Self::NotAFood => Some(ArticleField::Allergens),
+            | Self::KindsWithoutAllergen { .. } => Some(ArticleField::Allergens),
+            Self::NotAFood { field } => Some(*field),
             Self::InvalidValues {
                 field: ValuesField::Source,
             } => Some(ArticleField::ValuesSource),
@@ -124,7 +124,9 @@ impl From<AllergensOutcome> for ChangeArticleOutcome {
             AllergensOutcome::KindsWithoutAllergen { allergens } => {
                 Self::KindsWithoutAllergen { allergens }
             }
-            AllergensOutcome::NotAFood => Self::NotAFood,
+            AllergensOutcome::NotAFood => Self::NotAFood {
+                field: ArticleField::Allergens,
+            },
         }
     }
 }
@@ -134,7 +136,9 @@ impl From<ValuesOutcome> for ChangeArticleOutcome {
         match outcome {
             ValuesOutcome::IncompleteValues { missing } => Self::IncompleteValues { missing },
             ValuesOutcome::InvalidValues { field } => Self::InvalidValues { field },
-            ValuesOutcome::NotAFood => Self::NotAFood,
+            ValuesOutcome::NotAFood => Self::NotAFood {
+                field: ArticleField::Nutrition,
+            },
         }
     }
 }
@@ -143,7 +147,9 @@ impl From<LabelNameOutcome> for ChangeArticleOutcome {
     fn from(outcome: LabelNameOutcome) -> Self {
         match outcome {
             LabelNameOutcome::InvalidLabelName => Self::InvalidLabelName,
-            LabelNameOutcome::NotAFood => Self::NotAFood,
+            LabelNameOutcome::NotAFood => Self::NotAFood {
+                field: ArticleField::LabelName,
+            },
         }
     }
 }

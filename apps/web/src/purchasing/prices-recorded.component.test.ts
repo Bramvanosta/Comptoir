@@ -261,6 +261,7 @@ test("CPT-29.8: Annuler while the mascarpone the recording created is selected s
       litreWeight: null,
       conversions: ["pieceWeight", "litreWeight"],
       variants: [],
+      facts: null,
     },
   });
   answerCommand(page, {

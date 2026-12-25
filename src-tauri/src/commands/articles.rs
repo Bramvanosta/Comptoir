@@ -24,16 +24,19 @@ use comptoir_purchasing::{
 };
 use uuid::Uuid;
 
+use super::article_facts::{
+    KeysGiven, allergens_in_a_row, energy_in_a_row, facts_on_its_page, facts_refused, typed_values,
+};
 use super::input::{
     LONGEST_NAME_READ, LONGEST_PACK_NAME_READ, name_refused, typed_amount, typed_bounded,
     typed_quantity,
 };
 use super::invoice_recorded::{invoices_of_the_prices, since_said};
 use super::offers::{detail_refused, pack_name_refused, pack_size_refused};
-use super::offers::{offers_of_article, shown_pack};
+use super::offers::{offers_and_variants_of_article, offers_of_article, shown_pack};
 use super::purchase_prices::amount_refused;
 use super::unit_prices::unit_price_of;
-use super::variants::shown_variants_of;
+use super::variants::shown_variant;
 use crate::contract::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
     ArticleOnItsPage, ArticleType, ArticleUse, ArticleUseKind, ArticleUses, Articles,
@@ -116,6 +119,8 @@ where
         kept_shown: articles_shown(list.kept.len()),
         without_price_shown: (list.count_without_price > 0)
             .then(|| shown_number(counted(list.count_without_price).into())),
+        to_complete_shown: (list.count_to_complete > 0)
+            .then(|| shown_number(counted(list.count_to_complete).into())),
         days_old_of_every_price: list
             .priced_on
             .iter()
@@ -169,6 +174,9 @@ fn shown_article(
                     .map(|name| name.value().to_string()),
             }),
         unit_price: shown_unit_price_of(&listed.unit_price, today, invoices),
+        allergens_shown: allergens_in_a_row(&listed.article),
+        energy_shown: energy_in_a_row(&listed.article),
+        to_complete: listed.article.is_to_complete(),
     }
 }
 
@@ -226,7 +234,8 @@ where
     Ok(article_of(&article_read(ports, id).await?))
 }
 
-/// The article that has the identifier as its page shows it, its conversions written.
+/// The article that has the identifier as its page shows it, its conversions written, and its
+/// facts for the label.
 pub async fn read_article_on_its_page_inner<U, A, R, C, E>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
@@ -236,8 +245,24 @@ where
     E: Display,
 {
     let article = article_read(ports, id).await?;
-    let variants = shown_variants_of(ports, id).await?;
-    Ok(article_on_its_page(&article, variants))
+    page_of(ports, &article).await
+}
+
+/// The article as its page shows it, its offers and its variants read once.
+async fn page_of<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    article: &purchasing::Article,
+) -> Result<ArticleOnItsPage, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
+    let listed = offers_and_variants_of_article(ports, article.id().into()).await?;
+    let variants = listed.variants.iter().map(shown_variant).collect();
+    Ok(ArticleOnItsPage {
+        facts: facts_on_its_page(article, &listed.offers),
+        ..article_on_its_page(article, variants)
+    })
 }
 
 async fn article_read<U, A, R, C, E>(
@@ -423,8 +448,7 @@ where
     E: Display,
 {
     let article = article_changed(ports, id, change).await?;
-    let variants = shown_variants_of(ports, id).await?;
-    Ok(article_on_its_page(&article, variants))
+    page_of(ports, &article).await
 }
 
 async fn article_changed<U, A, R, C, E>(
@@ -448,6 +472,13 @@ where
         litre: litre_weight.clone().flatten(),
     };
     let typed_name = change.name.clone().unwrap_or_default();
+    let nutrition = change.nutrition.as_ref().map(typed_values).transpose()?;
+    let keys = KeysGiven {
+        allergens: change.allergens.clone(),
+        cereals: change.cereals.clone(),
+        nut_kinds: change.nut_kinds.clone(),
+        traces: change.traces.clone(),
+    };
     let request = ChangeArticleRequest {
         id: id.into(),
         change: purchasing::ArticleChange {
@@ -457,7 +488,13 @@ where
             article_type: change.article_type.map(Into::into),
             unit: change.unit.map(Into::into),
             icon: change.icon,
-            ..purchasing::ArticleChange::default()
+            allergens: change.allergens,
+            cereals: change.cereals,
+            nut_kinds: change.nut_kinds,
+            traces: change.traces,
+            nutrition,
+            values_source: change.values_source,
+            label_name: change.label_name,
         },
         actor: ports.actor.clone(),
     };
@@ -470,6 +507,9 @@ where
     };
     let changed = change_article(ports, request).await.map_err(failed)?;
     changed.map(|changing| changing.article).map_err(|refusal| {
+        if let Some(refused) = facts_refused(&refusal, &keys) {
+            return refused;
+        }
         let message = sentence_of(&refusal.message);
         match refusal.outcome {
             ChangeArticleOutcome::InvalidName => {
@@ -502,22 +542,16 @@ where
             ChangeArticleOutcome::UnitChangesThroughItsDose => {
                 ErrorDto::invalid_input("unit", &refusal.message)
             }
-            // No command gives allergens yet: CPT-26.17 gives these refusals their codes.
+            // Said by `facts_refused` above, each by its own kind: never met here.
             ChangeArticleOutcome::InvalidAllergen { .. }
             | ChangeArticleOutcome::InvalidTraces { .. }
             | ChangeArticleOutcome::KindsMissing { .. }
             | ChangeArticleOutcome::KindsWithoutAllergen { .. }
-            | ChangeArticleOutcome::NotAFood => {
+            | ChangeArticleOutcome::IncompleteValues { .. }
+            | ChangeArticleOutcome::InvalidValues { .. }
+            | ChangeArticleOutcome::InvalidLabelName
+            | ChangeArticleOutcome::NotAFood { .. } => {
                 ErrorDto::invalid_input("allergens", &refusal.message)
-            }
-            // No command gives values nor a name on the label yet: CPT-26.17 gives these refusals
-            // their codes.
-            ChangeArticleOutcome::IncompleteValues { .. }
-            | ChangeArticleOutcome::InvalidValues { .. } => {
-                ErrorDto::invalid_input("nutrition", &refusal.message)
-            }
-            ChangeArticleOutcome::InvalidLabelName => {
-                ErrorDto::invalid_input("labelName", &refusal.message)
             }
         }
     })
@@ -795,6 +829,7 @@ fn article_on_its_page(
         litre_weight: article.litre_weight().map(weight),
         conversions: conversions.into_iter().flatten().collect(),
         variants,
+        facts: None,
     }
 }
 

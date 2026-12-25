@@ -51,6 +51,9 @@ class ShownArticleBuilder {
       variantName: null,
     },
     unitPrice: pricedUnit("0,92 € / kg", "3 nov. 2026"),
+    allergensShown: { shown: "Gluten (blé)", tone: "plain" },
+    energyShown: "349 kcal",
+    toComplete: false,
   };
 
   withId(id: string): this {

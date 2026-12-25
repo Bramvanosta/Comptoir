@@ -44,6 +44,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         outcome: "not_priced",
         reason: "no_offer",
       },
+      allergensShown: { shown: "aucun", tone: "muted" },
+      energyShown: "50 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000002",
@@ -70,6 +73,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 18,
         sinceShown: "depuis le 12 nov., facture EX-2026",
       },
+      allergensShown: { shown: "Lait", tone: "plain" },
+      energyShown: "745 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000008",
@@ -96,6 +102,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 83,
         sinceShown: "depuis le 8 sept.",
       },
+      allergensShown: null,
+      energyShown: null,
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000015",
@@ -122,6 +131,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 27,
         sinceShown: "depuis le 3 nov., facture GR-55102",
       },
+      allergensShown: { shown: "aucun", tone: "muted" },
+      energyShown: "350 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000016",
@@ -148,6 +160,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 27,
         sinceShown: "depuis le 3 nov.",
       },
+      allergensShown: { shown: "Traces de lait", tone: "plain" },
+      energyShown: "400 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000007",
@@ -174,6 +189,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 59,
         sinceShown: "depuis le 2 oct., facture CH-331",
       },
+      allergensShown: { shown: "Soja, lait, traces de fruits à coque", tone: "plain" },
+      energyShown: "565 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000006",
@@ -200,6 +218,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 13,
         sinceShown: "depuis le 17 nov., facture PR-0898",
       },
+      allergensShown: { shown: "aucun", tone: "muted" },
+      energyShown: "29 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000001",
@@ -226,6 +247,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 13,
         sinceShown: "depuis le 17 nov., facture PR-0898",
       },
+      allergensShown: { shown: "Pas saisis", tone: "warn" },
+      energyShown: null,
+      toComplete: true,
     },
     {
       id: "20000000-0000-4000-8000-000000000003",
@@ -252,6 +276,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 27,
         sinceShown: "depuis le 3 nov., facture MX-7702",
       },
+      allergensShown: { shown: "Gluten (blé)", tone: "plain" },
+      energyShown: "349 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000014",
@@ -278,6 +305,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 27,
         sinceShown: "depuis le 3 nov., facture EM-1201",
       },
+      allergensShown: null,
+      energyShown: null,
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000013",
@@ -304,6 +334,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 13,
         sinceShown: "depuis le 17 nov., facture EX-2033",
       },
+      allergensShown: { shown: "Lait", tone: "plain" },
+      energyShown: "65 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000012",
@@ -330,6 +363,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 27,
         sinceShown: "depuis le 3 nov., facture GR-55102",
       },
+      allergensShown: { shown: "aucun", tone: "muted" },
+      energyShown: "40 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000005",
@@ -356,6 +392,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 41,
         sinceShown: "depuis le 20 oct., facture GR-54870",
       },
+      allergensShown: { shown: "Œufs", tone: "plain" },
+      energyShown: "140 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000011",
@@ -382,6 +421,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 83,
         sinceShown: "depuis le 8 sept.",
       },
+      allergensShown: null,
+      energyShown: null,
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000004",
@@ -408,6 +450,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 27,
         sinceShown: "depuis le 3 nov., facture GR-55102",
       },
+      allergensShown: { shown: "aucun", tone: "muted" },
+      energyShown: "400 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000017",
@@ -434,6 +479,9 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 27,
         sinceShown: "depuis le 3 nov., facture GR-55102",
       },
+      allergensShown: { shown: "aucun", tone: "muted" },
+      energyShown: "320 kcal",
+      toComplete: false,
     },
     {
       id: "20000000-0000-4000-8000-000000000009",
@@ -460,12 +508,16 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         daysOld: 83,
         sinceShown: "depuis le 8 sept.",
       },
+      allergensShown: { shown: "aucun", tone: "muted" },
+      energyShown: "290 kcal",
+      toComplete: false,
     },
   ],
   count: 17,
   countShown: "17 articles",
   keptShown: "17 articles",
   withoutPriceShown: "1",
+  toCompleteShown: "1",
   daysOldOfEveryPrice: [18, 83, 27, 27, 59, 13, 13, 27, 27, 13, 27, 41, 83, 27, 27, 83],
 };
 
@@ -481,6 +533,7 @@ const BUTTER_ON_ITS_PAGE: ArticleOnItsPage = {
   litreWeight: null,
   conversions: ["pieceWeight", "litreWeight"],
   variants: [],
+  facts: null,
 };
 
 /** The butter's two offers, the plaque preferred, as the inspector reads them. */
@@ -1641,6 +1694,7 @@ const CUP_ON_ITS_PAGE: ArticleOnItsPage = {
   litreWeight: null,
   conversions: ["pieceWeight"],
   variants: [],
+  facts: null,
 };
 
 /** The paper cup's one offer. */

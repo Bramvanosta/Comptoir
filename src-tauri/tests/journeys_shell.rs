@@ -4678,3 +4678,150 @@ async fn cpt_26_20_ac4_a_print_asked_over_the_loopback_is_written_into_the_folde
         (422, json!("unknown_document"))
     );
 }
+
+/// The shell on the example data set, loaded in the database of `folder`, served in this process.
+async fn shell_on_the_example_data(folder: &Path) -> (Arc<Shell>, SocketAddr) {
+    {
+        let database = Database::open(folder).await.expect("the database");
+        let station = database
+            .station(&UuidV7Generator)
+            .await
+            .expect("the station");
+        comptoir_lib::example_data::load_example_data(
+            &database,
+            station,
+            &comptoir_example_data::example_data(),
+        )
+        .await
+        .expect("the set loaded");
+    }
+    shell_on(folder).await
+}
+
+/// CPT-26.17 AC5: on the example data, the list of the articles, the page of the chocolat noir
+/// 64 % and the change of the citron vert asked over the loopback answer as their operations do,
+/// with the facts for the label; each refusal of the facts is its kind of the typed error, on its
+/// field, as the operation refuses it.
+#[tokio::test]
+async fn cpt_26_17_ac5_the_facts_of_an_article_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    use comptoir_example_data::article_id;
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on_the_example_data(folder.path()).await;
+    let ports = shell.purchasing.ports().await;
+    let filter = json!({ "search": "", "type": null, "without": null });
+    let chocolate = article_id::CHOCOLAT.to_string();
+    let lime = article_id::CITRON_VERT.to_string();
+
+    let listed = invoke(address, "list_articles", &json!({ "filter": filter })).await;
+    let listed_by_the_operation = as_json(
+        list_shown_articles_inner(
+            &ports,
+            serde_json::from_value(filter.clone()).expect("a filter"),
+        )
+        .await,
+    );
+    let read = invoke(address, "read_article", &json!({ "id": chocolate })).await;
+    let read_by_the_operation =
+        as_json(read_article_on_its_page_inner(&ports, article_id::CHOCOLAT).await);
+    let change = json!({
+        "allergens": [], "traces": [],
+        "nutrition": {
+            "energy": "30", "fat": "0,2", "saturates": "0", "carbohydrate": "1,9",
+            "sugars": "1,7", "protein": "0,7", "salt": "0",
+        },
+        "valuesSource": "reference_table",
+    });
+    let changed = invoke(
+        address,
+        "change_article",
+        &json!({ "id": lime, "change": change }),
+    )
+    .await;
+    let changed_by_the_operation =
+        as_json(read_article_on_its_page_inner(&ports, article_id::CITRON_VERT).await);
+
+    assert_eq!(
+        [
+            (listed.status, listed.json()),
+            (read.status, read.json()),
+            (changed.status, changed.json()),
+        ],
+        [
+            (200, listed_by_the_operation.clone()),
+            (200, read_by_the_operation.clone()),
+            (200, changed_by_the_operation.clone()),
+        ]
+    );
+    assert_eq!(
+        (
+            &read_by_the_operation["facts"]["allergens"]["countShown"],
+            &changed_by_the_operation["facts"]["allergens"]["countShown"],
+            &listed_by_the_operation["toCompleteShown"],
+        ),
+        (&json!("2 sur 14"), &json!("aucun sur 14"), &json!("1"))
+    );
+
+    let a_box = article_id::BOITE_A_TARTELETTE;
+    let refusals = [
+        (
+            lime.clone(),
+            json!({ "nutrition": { "energy": "30" }, "valuesSource": "estimated" }),
+        ),
+        (lime.clone(), json!({ "allergens": ["gluten"] })),
+        (
+            lime.clone(),
+            json!({ "allergens": ["nuts"], "nutKinds": ["almonds"], "cereals": ["wheat"] }),
+        ),
+        (lime.clone(), json!({ "allergens": ["shellfish"] })),
+        (
+            lime.clone(),
+            json!({ "allergens": ["milk"], "traces": ["milk"] }),
+        ),
+        (
+            lime.clone(),
+            json!({ "nutrition": { "energy": "beaucoup" } }),
+        ),
+        (lime.clone(), json!({ "labelName": "*lait" })),
+        (a_box.to_string(), json!({ "labelName": "bo\u{EE}te" })),
+    ];
+    let mut kinds = Vec::new();
+    for (id, change) in refusals {
+        let answer = invoke(
+            address,
+            "change_article",
+            &json!({ "id": id, "change": change }),
+        )
+        .await;
+        let operation = as_json(
+            comptoir_lib::commands::change_article_on_its_page_inner(
+                &ports,
+                id.parse().expect("an identifier"),
+                serde_json::from_value(change.clone()).expect("a change"),
+            )
+            .await,
+        );
+        assert_eq!(
+            (answer.status, answer.json()),
+            (422, operation.clone()),
+            "{change}"
+        );
+        kinds.push((
+            operation["kind"].clone(),
+            operation["data"]["field"].clone(),
+        ));
+    }
+    assert_eq!(
+        kinds,
+        [
+            (json!("incomplete_values"), json!("fat")),
+            (json!("kinds_missing"), json!("cereals")),
+            (json!("kinds_without_allergen"), json!("cereals")),
+            (json!("invalid_allergen"), json!("allergens")),
+            (json!("invalid_traces"), json!("traces")),
+            (json!("invalid_input"), json!("energy")),
+            (json!("invalid_label_name"), json!("labelName")),
+            (json!("not_a_food"), json!("labelName")),
+        ]
+    );
+}

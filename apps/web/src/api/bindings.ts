@@ -673,6 +673,27 @@ export type AidChangeGiven = {
 	note?: string | null,
 };
 
+/**
+ *  One of the fourteen as the sheet offers it: its key, its name by the words of Annex II, and the
+ *  key of its icon.
+ */
+export type AllergenChoice = {
+	key: string,
+	name: string,
+	icon: string,
+};
+
+/**
+ *  An allergen as a tag shows it: its key, the key of its icon in the catalogue, and its words,
+ *  a gluten or fruits à coque contained followed by its cereals or its nuts (`Gluten (blé)`), a
+ *  trace said as one (`traces de fruits à coque`).
+ */
+export type AllergenTag = {
+	key: string,
+	icon: string,
+	shown: string,
+};
+
 /**  An amount as typed. */
 export type AmountGiven = {
 	amount: string,
@@ -835,8 +856,21 @@ export type Article = {
 };
 
 /**
+ *  The allergens of an article as its inspector shows them, told apart by `state`: not typed,
+ *  said `Pas saisis`; or typed, with their count (`2 sur 14`, `aucun sur 14`), the tags of those
+ *  it contains and of its traces, in the order of Annex II, and, when it contains none and has no
+ *  trace, what that means (`Ne contient aucun des 14, ni trace.`).
+ */
+export type ArticleAllergensShown = { state: "not_typed"; shown: string } | { state: "typed"; countShown: string; contained: AllergenTag[]; traces: AllergenTag[]; noneShown: string | null };
+
+/**
  *  What changes an article: only the fields given change, the name and the weights as typed, a
- *  weight given as `null` is removed, and the icon is a key of the catalogue.
+ *  weight given as `null` is removed, and the icon is a key of the catalogue. Its facts for the
+ *  label (CPT-26.17): the keys of the allergens it contains, of the cereals of its gluten, of the
+ *  nuts of its fruits à coque and of its traces, each list given replacing what was typed, the
+ *  article typed from then on, an empty list meaning none; its seven values as typed, together or
+ *  none of them to take them away, and the key of their source; and its name on the label, the
+ *  words to emphasise between asterisks, empty for its name.
  */
 export type ArticleChange = {
 	name?: string,
@@ -845,6 +879,13 @@ export type ArticleChange = {
 	pieceWeight?: TypedQuantity | null,
 	litreWeight?: TypedQuantity | null,
 	icon?: string,
+	allergens?: string[],
+	cereals?: string[],
+	nutKinds?: string[],
+	traces?: string[],
+	nutrition?: TypedValues,
+	valuesSource?: string,
+	labelName?: string,
 };
 
 /**  An article a draft created, by its identifier and its name. */
@@ -882,6 +923,39 @@ export type ArticleDoseTyped = {
 	pieceWeight?: TypedQuantity | null,
 	litreWeight?: TypedQuantity | null,
 	values?: DoseValueTyped[],
+};
+
+/**
+ *  The facts of an ingredient or a product resold for its label, as its page shows them: its
+ *  allergens, its values per 100 g, and the form of the sheet "Modifier".
+ */
+export type ArticleFacts = {
+	allergens: ArticleAllergensShown,
+	values: ArticleValuesShown,
+	form: ArticleFactsForm,
+};
+
+/**
+ *  The facts of an article as the sheet "Modifier" holds them, and what it offers: its name on the
+ *  label as typed, its asterisks kept, empty when its name stands for it, which is the
+ *  placeholder; the keys of the allergens it contains, of the cereals of its gluten, of the nuts of
+ *  its fruits à coque and of its traces; its seven values in their fields and the key of their
+ *  source, `null` while they are not typed; and the fourteen, the six cereals and the eight nuts of
+ *  Annex II, and the four sources, in their order.
+ */
+export type ArticleFactsForm = {
+	labelName: string,
+	labelNamePlaceholder: string,
+	allergens: string[],
+	cereals: string[],
+	nutKinds: string[],
+	traces: string[],
+	values: ValuesInTheirFields,
+	valuesSource: string | null,
+	allergenChoices: AllergenChoice[],
+	cerealChoices: FactChoice[],
+	nutChoices: FactChoice[],
+	sourceChoices: FactChoice[],
 };
 
 /**
@@ -938,7 +1012,8 @@ export type ArticleOfAnInvoiceLine = {
  *  article is dosed by volume, the weight of a litre unless it is dosed in pieces, since no
  *  conversion links a volume and pieces, and a weight it holds whatever its unit, so that it can be
  *  seen and removed. Its variants, the variant for the article first, then by name in the order of
- *  French; none for an article without variants.
+ *  French; none for an article without variants. Its facts for the label, its allergens, its
+ *  values and the form of the sheet "Modifier", `null` for a packaging, which holds none.
  */
 export type ArticleOnItsPage = {
 	id: string,
@@ -951,6 +1026,7 @@ export type ArticleOnItsPage = {
 	litreWeight: ShownWeight | null,
 	conversions: Conversion[],
 	variants: ShownVariant[],
+	facts: ArticleFacts | null,
 };
 
 /**  What an article is bought for. */
@@ -992,6 +1068,14 @@ export type ArticleUses = {
 	recipesShown: string,
 	offersShown: string,
 };
+
+/**
+ *  The values of an article per 100 g as its inspector shows them, told apart by `state`: not
+ *  typed, said `Pas saisis`; or typed, as five lines, the energy, the fat, the carbohydrate, the
+ *  protein and the salt, the saturates and the sugars as the detail of their line, and where they
+ *  come from.
+ */
+export type ArticleValuesShown = { state: "not_typed"; shown: string } | { state: "typed"; lines: ValuesLine[]; source: ValuesSourceShown };
 
 /**
  *  What the settings of the assistant answer: whether a photo may be read, and the last four
@@ -2215,7 +2299,44 @@ export type ErrorDto =
 /**  The system no longer lists the printer chosen: the field it is on, `printer`. */
 { kind: "unknown_printer"; message: string; data: RefusedField } | 
 /**  The system did not send the print: what it said goes to the log. */
-{ kind: "print_failed"; message: string };
+{ kind: "print_failed"; message: string } | 
+/**
+ *  A key of an allergen, a cereal or a nut is none of those of Annex II (CPT-26.17): the field
+ *  it is given in, `allergens`, `cereals`, `nutKinds` or `traces`.
+ */
+{ kind: "invalid_allergen"; message: string; data: RefusedField } | 
+/**  An allergen is given both as contained and as a trace: the field it is on, `traces`. */
+{ kind: "invalid_traces"; message: string; data: RefusedField } | 
+/**
+ *  Gluten is contained without a cereal, or fruits à coque without a nut: the field of the
+ *  kinds missing, `cereals` or `nutKinds`.
+ */
+{ kind: "kinds_missing"; message: string; data: RefusedField } | 
+/**
+ *  A cereal is given without gluten contained, or a nut without fruits à coque: the field of
+ *  those kinds, `cereals` or `nutKinds`.
+ */
+{ kind: "kinds_without_allergen"; message: string; data: RefusedField } | 
+/**
+ *  The values are typed together with their source, or not at all: the first part missing,
+ *  `energy` to `salt` in the order of the declaration, or `valuesSource`.
+ */
+{ kind: "incomplete_values"; message: string; data: RefusedField } | 
+/**
+ *  A value is below zero, the saturates above the fat, the sugars above the carbohydrate, or
+ *  the source none of the four: the field it is on.
+ */
+{ kind: "invalid_values"; message: string; data: RefusedField } | 
+/**
+ *  The name on the label leaves an asterisk open, marks nothing between two, or is not one
+ *  line of 500 characters at most: the field it is on, `labelName`.
+ */
+{ kind: "invalid_label_name"; message: string; data: RefusedField } | 
+/**
+ *  Allergens, values or a name on the label given to a packaging, which holds none: the field
+ *  of what was given, `allergens`, `nutrition` or `labelName`.
+ */
+{ kind: "not_a_food"; message: string; data: RefusedField };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -2243,6 +2364,15 @@ export type ExpandedRecipeComponent = {
 };
 
 /**
+ *  A choice of a list the sheet offers by its key and its words: a cereal of gluten (`Blé`), a
+ *  nut (`Noix du Brésil`), a source of the values (`Étiquette du fournisseur`).
+ */
+export type FactChoice = {
+	key: string,
+	name: string,
+};
+
+/**
  *  What a fact of the head of a printed sheet is: the batch, or the total of a kind of time of the
  *  steps, which its icon tells.
  */
@@ -2257,6 +2387,12 @@ export type FactOfASheet = {
 	value: string,
 	said: string,
 };
+
+/**
+ *  The tone the allergens of an article are said in, in its row: as they are, muted for `aucun`,
+ *  or warn for `Pas saisis`, an article to complete.
+ */
+export type FactsTone = "plain" | "muted" | "warn";
 
 /**
  *  What the screen says of a reading that failed, as the core writes it: what happened, then what
@@ -4949,6 +5085,15 @@ export type ShownAid = {
 };
 
 /**
+ *  The allergens of an article as its row writes them (`Soja, lait, traces de fruits à coque`,
+ *  `Gluten (blé)`, `Traces de lait`, `aucun`, `Pas saisis`), with their tone.
+ */
+export type ShownAllergens = {
+	shown: string,
+	tone: FactsTone,
+};
+
+/**
  *  An appliance of the venue: its name, its rated power written (`6 kW`) and as its field holds it
  *  (`6`), its utilisation written (`60 %`) and as its field holds it (`60`), and the key of its icon
  *  in the catalogue (`four`).
@@ -4977,7 +5122,10 @@ export type ShownApplianceEnergy = {
  *  many offers it has, as
  *  a number the screen decides by and written (`2 offres`), how many variants it has, the same way
  *  (`3 variantes`, `null` for an article without variants), its preferred offer, `null` without an
- *  offer, and its unit price today at the venue.
+ *  offer, and its unit price today at the venue. Its allergens as its row writes them and its
+ *  energy per 100 g (`565 kcal`), `null` for a packaging and the energy `null` while its values
+ *  are not typed; and whether it is to complete, its allergens or its values not typed (AL,
+ *  choice 8).
  */
 export type ShownArticle = {
 	id: string,
@@ -4990,6 +5138,9 @@ export type ShownArticle = {
 	variantsShown: string | null,
 	preferredOffer: ShownPreferredOffer | null,
 	unitPrice: ShownUnitPrice,
+	allergensShown: ShownAllergens | null,
+	energyShown: string | null,
+	toComplete: boolean,
 };
 
 /**
@@ -5063,8 +5214,9 @@ export type ShownArticleMerge = {
  *  those without a unit price first, then in the order of French; `count` the number of every
  *  article, whatever the filter keeps, and written (`9 articles`), `keptShown` the number of the
  *  articles kept written, and `withoutPriceShown` the number of every article without a unit
- *  price written (`1`), `null` when every article has one, and the age in days of the price of
- *  every article that has one.
+ *  price written (`1`), `null` when every article has one, the number of every article to
+ *  complete written (`1`), `null` when none is, and the age in days of the price of every article
+ *  that has one.
  */
 export type ShownArticles = {
 	articles: ShownArticle[],
@@ -5072,6 +5224,7 @@ export type ShownArticles = {
 	countShown: string,
 	keptShown: string,
 	withoutPriceShown: string | null,
+	toCompleteShown: string | null,
 	/**
 	 *  How many days before today the price of every article that has one is, kept or not: the
 	 *  window counts those grown old.
@@ -7213,6 +7366,21 @@ export type TypedStepChange = {
 };
 
 /**
+ *  The seven values per 100 g a change gives, each as typed (`8,1`): the energy in kcal, the six
+ *  others in grams. A value left out or blank is not given: the seven are given together, or none
+ *  of them to take the values away.
+ */
+export type TypedValues = {
+	energy?: string,
+	fat?: string,
+	saturates?: string,
+	carbohydrate?: string,
+	sugars?: string,
+	protein?: string,
+	salt?: string,
+};
+
+/**
  *  What "Évolution des prix" says when no offer has more than one price since the day: its title
  *  (`Aucun prix n'a changé`) and its text (`Un seul prix par offre, depuis le 8 sept. 2026.`).
  */
@@ -7303,6 +7471,43 @@ export type UsesAsAnIngredient = {
 export type UsesOfAnArticle = {
 	uses: ArticleUse[],
 	usesShown: string,
+};
+
+/**
+ *  The seven values per 100 g as the fields of the sheet hold them (`8,1`), each empty while the
+ *  values are not typed: the energy in kcal, the six others in grams.
+ */
+export type ValuesInTheirFields = {
+	energy: string,
+	fat: string,
+	saturates: string,
+	carbohydrate: string,
+	sugars: string,
+	protein: string,
+	salt: string,
+};
+
+/**
+ *  A line of the values per 100 g: its label (`Matières grasses`), its value (`41 g`) and its
+ *  detail, the saturates of the fat and the sugars of the carbohydrate (`dont saturées 25 g`),
+ *  `null` for the other lines.
+ */
+export type ValuesLine = {
+	label: string,
+	value: string,
+	detail: string | null,
+};
+
+/**
+ *  Where the values of an article come from, as "D'après" says it: the source
+ *  (`Étiquette du fournisseur`), the supplier and the pack of the offer it names
+ *  (`Chocolatier exemple, sac de 5 kg`), `null` for a source that names none or an offer the
+ *  article no longer has, and the day of their last change (`30 nov. 2026`).
+ */
+export type ValuesSourceShown = {
+	source: string,
+	detail: string | null,
+	day: string,
 };
 
 /**

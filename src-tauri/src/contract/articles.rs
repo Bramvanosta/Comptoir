@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
+use super::article_facts::{ArticleFacts, ShownAllergens, TypedValues};
 use super::quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
 use super::reading::{given, present};
 use super::variants::ShownVariant;
@@ -223,7 +224,10 @@ pub enum ShownUnitPrice {
 /// many offers it has, as
 /// a number the screen decides by and written (`2 offres`), how many variants it has, the same way
 /// (`3 variantes`, `null` for an article without variants), its preferred offer, `null` without an
-/// offer, and its unit price today at the venue.
+/// offer, and its unit price today at the venue. Its allergens as its row writes them and its
+/// energy per 100 g (`565 kcal`), `null` for a packaging and the energy `null` while its values
+/// are not typed; and whether it is to complete, its allergens or its values not typed (AL,
+/// choice 8).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownArticle {
@@ -238,14 +242,18 @@ pub struct ShownArticle {
     pub variants_shown: Option<String>,
     pub preferred_offer: Option<ShownPreferredOffer>,
     pub unit_price: ShownUnitPrice,
+    pub allergens_shown: Option<ShownAllergens>,
+    pub energy_shown: Option<String>,
+    pub to_complete: bool,
 }
 
 /// The list of the articles as a person reads it: the articles its filter keeps, in its order,
 /// those without a unit price first, then in the order of French; `count` the number of every
 /// article, whatever the filter keeps, and written (`9 articles`), `keptShown` the number of the
 /// articles kept written, and `withoutPriceShown` the number of every article without a unit
-/// price written (`1`), `null` when every article has one, and the age in days of the price of
-/// every article that has one.
+/// price written (`1`), `null` when every article has one, the number of every article to
+/// complete written (`1`), `null` when none is, and the age in days of the price of every article
+/// that has one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownArticles {
@@ -254,6 +262,7 @@ pub struct ShownArticles {
     pub count_shown: String,
     pub kept_shown: String,
     pub without_price_shown: Option<String>,
+    pub to_complete_shown: Option<String>,
     /// How many days before today the price of every article that has one is, kept or not: the
     /// window counts those grown old.
     pub days_old_of_every_price: Vec<u32>,
@@ -282,7 +291,8 @@ pub enum Conversion {
 /// article is dosed by volume, the weight of a litre unless it is dosed in pieces, since no
 /// conversion links a volume and pieces, and a weight it holds whatever its unit, so that it can be
 /// seen and removed. Its variants, the variant for the article first, then by name in the order of
-/// French; none for an article without variants.
+/// French; none for an article without variants. Its facts for the label, its allergens, its
+/// values and the form of the sheet "Modifier", `null` for a packaging, which holds none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ArticleOnItsPage {
@@ -297,6 +307,7 @@ pub struct ArticleOnItsPage {
     pub litre_weight: Option<ShownWeight>,
     pub conversions: Vec<Conversion>,
     pub variants: Vec<ShownVariant>,
+    pub facts: Option<ArticleFacts>,
 }
 
 /// What creates an article: its name as typed, which the core trims and whose runs of spaces it
@@ -342,8 +353,13 @@ pub struct FirstOfferCreation {
 }
 
 /// What changes an article: only the fields given change, the name and the weights as typed, a
-/// weight given as `null` is removed, and the icon is a key of the catalogue.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+/// weight given as `null` is removed, and the icon is a key of the catalogue. Its facts for the
+/// label (CPT-26.17): the keys of the allergens it contains, of the cereals of its gluten, of the
+/// nuts of its fruits à coque and of its traces, each list given replacing what was typed, the
+/// article typed from then on, an empty list meaning none; its seven values as typed, together or
+/// none of them to take them away, and the key of their source; and its name on the label, the
+/// words to emphasise between asterisks, empty for its name.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ArticleChange {
     #[serde(default, deserialize_with = "present")]
@@ -364,6 +380,27 @@ pub struct ArticleChange {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub icon: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Vec<String>, optional)]
+    pub allergens: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Vec<String>, optional)]
+    pub cereals: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Vec<String>, optional)]
+    pub nut_kinds: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Vec<String>, optional)]
+    pub traces: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = TypedValues, optional)]
+    pub nutrition: Option<TypedValues>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub values_source: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub label_name: Option<String>,
 }
 
 /// What uses an article: one of its offers, or a recipe it is a component of.

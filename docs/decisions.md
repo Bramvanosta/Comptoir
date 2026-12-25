@@ -3300,6 +3300,18 @@ Claude's calls of 2026-12-25, made while building CPT-26.6 where choices 3, 9, 1
 - **The ports carry what the values need.** `CompositionsToLabel` gives each recipe's yield, the weight of a piece after baking and its mark; `ArticleFactsToLabel` an article's six values per 100 g, its typed energy left out (choice 3), and the conversions its cost converts with, so that Labelling weighs a component as the total weight of the ingredients does without reading Profitability.
 - **The kernel writes the decimals.** The rounding of a value to its decimals, half away from zero, its zeros kept ("0,30 g", "4,0 g"), is the kernel's `shown_number_to_decimals`; the thresholds of table 4 are Labelling's.
 
+### The allergens and values of an article on the commands
+
+Claude's calls of 2026-12-25, made while building CPT-26.17 where the ticket and the calls of CPT-26.1, CPT-26.2 and CPT-26.16 leave a detail open; Bram can reverse each.
+
+- **Each refusal on its field.** The refusals of the facts are kinds of their own, each on the field of the arguments it is about: `invalid_allergen` on the list holding the key (`allergens`, `cereals`, `nutKinds`, `traces`), `invalid_traces` on `traces`, `kinds_missing` and `kinds_without_allergen` on `cereals` when gluten is the allergen, `nutKinds` otherwise, `incomplete_values` on the first value missing (`salt`, or `valuesSource`), `invalid_values` on the value refused, `invalid_label_name` on `labelName`. `not_a_food` names the field given, `allergens`, `nutrition` or `labelName`: the core's refusal carries the field of the article. A value that is not a number is refused by its own key before the core, as every typed number is.
+- **The values typed as text.** A change gives the seven values as typed (`8,1`), each read as every typed number is; a value left out or blank is not given, the core then refusing the values incomplete.
+- **An offer deleted names no supplier.** "D'après" names the supplier and the pack of the offer the values were typed against when the article still has that offer; an offer deleted since names none, the source and the day still said, until its undo brings it back.
+- **What the facts say.** In its row an article says its allergens with their kinds, its traces after them ("Soja, lait, traces de fruits à coque"), its traces alone ("Traces de lait"), "aucun" muted, "Pas saisis" in the warn tone, nothing for a packaging; its energy "565 kcal". It is to complete while its allergens or its values are not typed, a packaging never; the toolbar counts them. The inspector counts "2 sur 14", "aucun sur 14", and says "Ne contient aucun des 14, ni trace." for an article typed with none. The note of the mockup naming the recipes an article not typed leaves incomplete is CPT-26.3's.
+- **The icons of the fourteen.** Each allergen has the icon of the group "Allergènes" of the catalogue that draws it, which its tags and the choices of the sheet give.
+- **Activité says each field on its line** (G-26.17-1): "Allergènes", "Traces", "Valeurs pour 100 g", "D'après" with the day, and "Nom sur l'étiquette", as every other field of an article is said; the traces first typed with none, or given up with the allergens, say nothing beside the allergens.
+- **The assistant later.** The tools of the assistant give no facts yet; CPT-26.14 gives them.
+
 ### The reading of the Code de la consommation and of Annex V
 
 Decided by Bram on 2026-12-24 ("Oui, tes recos"), on the three questions of the reading of R412-11 to R412-14 of the Code de la consommation and of Regulation (EU) 1169/2011 made that day, which answers choice 26 of "The choices of the tickets of AL". It is a reading of the texts against the tickets, not legal advice.

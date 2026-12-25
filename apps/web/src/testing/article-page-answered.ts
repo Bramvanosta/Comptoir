@@ -205,6 +205,7 @@ export function answerTheArticle(
       count: 1,
       countShown: "1 article",
       withoutPriceShown: row.unitPrice.outcome === "priced" ? null : "1",
+      toCompleteShown: row.toComplete ? "1" : null,
       keptShown: "1 article",
       daysOldOfEveryPrice: row.unitPrice.outcome === "priced" ? [row.unitPrice.daysOld] : [],
     },

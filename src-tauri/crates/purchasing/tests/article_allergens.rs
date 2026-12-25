@@ -18,10 +18,10 @@ use comptoir_kernel::Refusal;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_purchasing::testing::{InMemoryArticleSales, InMemoryArticleUses, InMemoryPurchasing};
 use comptoir_purchasing::{
-    Allergen, Allergens, Article, ArticleChange, ArticleChanging, ArticleId, ArticleReading,
-    Cereal, ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest, DeleteArticlePorts,
-    DeleteArticleRequest, UndoPurchasingWritePorts, UndoPurchasingWriteRequest, change_article,
-    delete_article, undo_purchasing_write,
+    Allergen, Allergens, Article, ArticleChange, ArticleChanging, ArticleField, ArticleId,
+    ArticleReading, Cereal, ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest,
+    DeleteArticlePorts, DeleteArticleRequest, UndoPurchasingWritePorts, UndoPurchasingWriteRequest,
+    change_article, delete_article, undo_purchasing_write,
 };
 use serde_json::{Value, json};
 use support::the_example_data;
@@ -119,6 +119,37 @@ fn ac1_the_example_data_reads_with_its_allergens_its_cereals_and_its_traces() {
     );
     assert_eq!(sugar.allergens(), &Allergens::none());
     assert_eq!(lime.allergens(), &Allergens::NotTyped);
+}
+
+/// CPT-26.17 (choice 8): an ingredient or a product resold is to complete while its allergens or
+/// its values are not typed, a packaging never; in the example data, the citron vert alone.
+#[test]
+fn an_article_is_to_complete_while_its_allergens_or_its_values_are_not_typed() {
+    let given = Given::new();
+    let to_complete = |id| given.article(id).is_to_complete();
+
+    assert_eq!(
+        (
+            to_complete(article_id::CITRON_VERT),
+            to_complete(article_id::CHOCOLAT),
+            to_complete(article_id::SUCRE),
+            to_complete(article_id::BOITE_A_TARTELETTE),
+        ),
+        (true, false, false, false)
+    );
+    let typed_alone = given
+        .change(
+            article_id::CITRON_VERT,
+            ArticleChange {
+                allergens: keys(&[]),
+                ..ArticleChange::default()
+            },
+        )
+        .expect("the change");
+    assert!(
+        typed_alone.article.is_to_complete(),
+        "its values are still to type"
+    );
 }
 
 /// AC2: the citron vert's allergens changed to none: it is typed with none and one entry of the
@@ -338,7 +369,9 @@ fn ac5_allergens_given_to_a_packaging_are_refused_not_a_food() {
     assert_eq!(
         refused,
         Err(Refusal {
-            outcome: ChangeArticleOutcome::NotAFood,
+            outcome: ChangeArticleOutcome::NotAFood {
+                field: ArticleField::Allergens,
+            },
             message: "the article \"Boîte à tartelette\" is packaging, which holds no allergens"
                 .to_string(),
         })

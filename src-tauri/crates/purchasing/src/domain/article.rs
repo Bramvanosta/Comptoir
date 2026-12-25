@@ -470,6 +470,13 @@ impl Article {
         self.facts.label_name.as_ref()
     }
 
+    /// Whether it is to complete: an ingredient or a product resold whose allergens or values are
+    /// not typed (AL, choice 8); a packaging never is (choice 1).
+    pub fn is_to_complete(&self) -> bool {
+        self.article_type != ArticleType::Packaging
+            && (!self.allergens().is_typed() || self.values().is_none())
+    }
+
     /// The name its label writes: its name on the label, or its name with nothing marked.
     pub fn name_on_the_label(&self) -> LabelName {
         self.label_name()

@@ -17,6 +17,36 @@ fn outcome(change: AllergensChange) -> AllergensOutcome {
     typed(change).expect_err("a refusal").outcome
 }
 
+/// CPT-26.17: each of the fourteen has its icon of the group "Allergènes" of the catalogue, as
+/// `print.mjs` draws them.
+#[test]
+fn each_of_the_fourteen_has_its_icon_of_the_group_allergenes() {
+    let icons: Vec<(&str, &str)> = Allergen::ALL
+        .iter()
+        .map(|allergen| (allergen.key(), allergen.icon().as_str()))
+        .collect();
+
+    assert_eq!(
+        icons,
+        [
+            ("gluten", "wheat"),
+            ("crustaceans", "shrimp"),
+            ("eggs", "egg"),
+            ("fish", "fish"),
+            ("peanuts", "arachide"),
+            ("soybeans", "bean"),
+            ("milk", "milk"),
+            ("nuts", "nut"),
+            ("celery", "celeri"),
+            ("mustard", "moutarde"),
+            ("sesame", "sesame"),
+            ("sulphites", "sulfites"),
+            ("lupin", "lupin"),
+            ("molluscs", "shell"),
+        ]
+    );
+}
+
 #[test]
 fn the_fourteen_are_those_of_annex_ii_in_its_order_with_their_keys_and_its_words() {
     let said: Vec<(&str, &str)> = Allergen::ALL

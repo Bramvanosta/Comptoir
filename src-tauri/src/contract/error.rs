@@ -416,6 +416,29 @@ pub enum ErrorDto {
     UnknownPrinter { message: String, data: RefusedField },
     /// The system did not send the print: what it said goes to the log.
     PrintFailed { message: String },
+    /// A key of an allergen, a cereal or a nut is none of those of Annex II (CPT-26.17): the field
+    /// it is given in, `allergens`, `cereals`, `nutKinds` or `traces`.
+    InvalidAllergen { message: String, data: RefusedField },
+    /// An allergen is given both as contained and as a trace: the field it is on, `traces`.
+    InvalidTraces { message: String, data: RefusedField },
+    /// Gluten is contained without a cereal, or fruits à coque without a nut: the field of the
+    /// kinds missing, `cereals` or `nutKinds`.
+    KindsMissing { message: String, data: RefusedField },
+    /// A cereal is given without gluten contained, or a nut without fruits à coque: the field of
+    /// those kinds, `cereals` or `nutKinds`.
+    KindsWithoutAllergen { message: String, data: RefusedField },
+    /// The values are typed together with their source, or not at all: the first part missing,
+    /// `energy` to `salt` in the order of the declaration, or `valuesSource`.
+    IncompleteValues { message: String, data: RefusedField },
+    /// A value is below zero, the saturates above the fat, the sugars above the carbohydrate, or
+    /// the source none of the four: the field it is on.
+    InvalidValues { message: String, data: RefusedField },
+    /// The name on the label leaves an asterisk open, marks nothing between two, or is not one
+    /// line of 500 characters at most: the field it is on, `labelName`.
+    InvalidLabelName { message: String, data: RefusedField },
+    /// Allergens, values or a name on the label given to a packaging, which holds none: the field
+    /// of what was given, `allergens`, `nutrition` or `labelName`.
+    NotAFood { message: String, data: RefusedField },
 }
 
 /// The message of a failure of the database, the interface's own: what SQLite said (a path, a

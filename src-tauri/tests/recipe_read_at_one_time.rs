@@ -149,11 +149,7 @@ async fn a_recipe_is_read_as_it_was_at_the_first_read_whatever_is_written_meanwh
                 flour,
                 ArticleChange {
                     name: Some("Farine exemple renommée".to_string()),
-                    article_type: None,
-                    unit: None,
-                    piece_weight: None,
-                    litre_weight: None,
-                    icon: None,
+                    ..ArticleChange::default()
                 },
             )
             .await

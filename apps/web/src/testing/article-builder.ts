@@ -22,6 +22,7 @@ class ArticleBuilder {
     referenceUnit: "kilogram",
     conversions: ["pieceWeight", "litreWeight"],
     variants: [],
+    facts: null,
   };
 
   withId(id: string): this {

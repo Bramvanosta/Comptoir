@@ -284,12 +284,15 @@ impl ArticlesKept {
 }
 
 /// The list of the articles as a person reads it: the articles it keeps, in its order, and how
-/// many articles there are and how many of them have no unit price, whatever it keeps.
+/// many articles there are, how many of them have no unit price and how many are to complete,
+/// whatever it keeps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListOfArticles {
     pub kept: Vec<ArticleWithItsUnitPrice>,
     pub count: usize,
     pub count_without_price: usize,
+    /// The articles whose allergens or values are not typed (AL, choice 8).
+    pub count_to_complete: usize,
     /// The day of the price behind the unit price of every article that has one, kept or not, in
     /// no order that is promised.
     pub priced_on: Vec<CalendarDay>,
@@ -310,6 +313,10 @@ where
     let listed = list_articles_with_their_unit_prices(ports).await?;
     let count = listed.len();
     let count_without_price = listed.iter().filter(|one| one.unit_price.is_err()).count();
+    let count_to_complete = listed
+        .iter()
+        .filter(|one| one.article.is_to_complete())
+        .count();
     let priced_on = listed
         .iter()
         .filter_map(|one| one.unit_price.as_ref().ok())
@@ -332,6 +339,7 @@ where
         kept: shown,
         count,
         count_without_price,
+        count_to_complete,
         priced_on,
     })
 }
