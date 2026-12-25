@@ -26,9 +26,10 @@ use uuid::Uuid;
 use crate::{
     Allergens, Article, ArticleDescription, ArticleId, ArticleType, Invoice, InvoiceDescription,
     InvoiceFile, InvoiceFileKind, InvoiceId, InvoiceLineDescription, InvoiceLineId,
-    InvoiceLineLink, InvoiceState, Offer, OfferDescription, OfferDetails, OfferId, OfferVariant,
-    PurchasePrice, PurchasePriceDescription, PurchasePriceId, ReadingByAi, Supplier,
-    SupplierDescription, SupplierId, Variant, VariantDescription, VariantId,
+    InvoiceLineLink, InvoiceState, LabelName, Offer, OfferDescription, OfferDetails, OfferId,
+    OfferVariant, PurchasePrice, PurchasePriceDescription, PurchasePriceId, ReadingByAi,
+    SourcedValues, Supplier, SupplierDescription, SupplierId, Variant, VariantDescription,
+    VariantId,
 };
 
 /// An example article, valid as it is: an ingredient dosed in grams, without any weight.
@@ -45,10 +46,17 @@ pub fn an_article() -> ArticleBuilder {
             icon: None,
         },
         Allergens::NotTyped,
+        None,
+        None,
     )
 }
 
-pub struct ArticleBuilder(ArticleDescription, Allergens);
+pub struct ArticleBuilder(
+    ArticleDescription,
+    Allergens,
+    Option<SourcedValues>,
+    Option<String>,
+);
 
 impl ArticleBuilder {
     pub fn with_id(mut self, id: ArticleId) -> Self {
@@ -92,11 +100,30 @@ impl ArticleBuilder {
         self
     }
 
+    /// Its values per 100 g, with their source, their day and their offer.
+    pub fn with_values(mut self, values: SourcedValues) -> Self {
+        self.2 = Some(values);
+        self
+    }
+
+    /// Its name on the label as typed: `with_label_name("farine de *blé*")`.
+    pub fn with_label_name(mut self, typed: &str) -> Self {
+        self.3 = Some(typed.to_string());
+        self
+    }
+
     /// The article, or a panic: a builder builds no article the domain refuses.
     pub fn build(self) -> Article {
+        let label_name = self.3.map(|typed| {
+            LabelName::parse(&typed).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+        });
         Article::define(self.0)
             .unwrap_or_else(|refusal| panic!("{}", refusal.message))
             .with_allergens(self.1)
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+            .with_values(self.2)
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+            .with_label_name(label_name.flatten())
             .unwrap_or_else(|refusal| panic!("{}", refusal.message))
     }
 }

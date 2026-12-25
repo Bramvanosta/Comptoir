@@ -5,7 +5,9 @@ use comptoir_kernel::{Conversion, Dimension, Name, Quantity, Refusal, Sign, Unit
 use uuid::Uuid;
 
 use super::allergen::{Allergens, AllergensChange, AllergensOutcome};
+use super::label_name::{LabelName, LabelNameOutcome};
 use super::named;
+use super::nutrition::{NutritionChange, SourcedValues, ValuesOutcome, ValuesStamp};
 use super::variant::Variant;
 
 /// The identifier of an article, made by the core (UUID v7).
@@ -77,11 +79,17 @@ pub enum ArticleField {
     Allergens,
     /// Its traces.
     Traces,
+    /// Its seven values per 100 g.
+    Nutrition,
+    /// Where its values come from, with the day of their last change and the offer of that day.
+    ValuesSource,
+    /// Its name on the label.
+    LabelName,
 }
 
 impl ArticleField {
     /// Every field, in the order a change lists those that differ.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 11] = [
         Self::Name,
         Self::Type,
         Self::Unit,
@@ -90,6 +98,9 @@ impl ArticleField {
         Self::Icon,
         Self::Allergens,
         Self::Traces,
+        Self::Nutrition,
+        Self::ValuesSource,
+        Self::LabelName,
     ];
 
     /// The fields an article is defined with, which its creation journals: an article is created
@@ -189,6 +200,15 @@ pub struct ArticleChange {
     pub nut_kinds: Option<Vec<String>>,
     /// The keys of its traces, the "peut contenir" its supplier prints.
     pub traces: Option<Vec<String>>,
+    /// Its seven values per 100 g, typed together, or none of them to take them away (AL,
+    /// choice 2). Only an ingredient or a product resold holds them.
+    pub nutrition: Option<NutritionChange>,
+    /// The key of where its values come from, `supplier_label`, `supplier_sheet`,
+    /// `reference_table` or `estimated` (AL, choice 6).
+    pub values_source: Option<String>,
+    /// Its name on the label, the words to emphasise between single asterisks; an empty text
+    /// gives it its name (AL, choice 5).
+    pub label_name: Option<String>,
 }
 
 impl ArticleChange {
@@ -202,11 +222,14 @@ impl ArticleChange {
     }
 }
 
-/// Why a change of an article is refused: as a definition is, or for its allergens.
+/// Why a change of an article is refused: as a definition is, for its allergens, for its values or
+/// for its name on the label.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ArticleChangeOutcome {
     Definition(ArticleDefinitionOutcome),
     Allergens(AllergensOutcome),
+    Values(ValuesOutcome),
+    LabelName(LabelNameOutcome),
 }
 
 impl ArticleChangeOutcome {
@@ -216,7 +239,20 @@ impl ArticleChangeOutcome {
             Self::Definition(outcome) => outcome.field(),
             Self::Allergens(AllergensOutcome::InvalidTraces { .. }) => ArticleField::Traces,
             Self::Allergens(_) => ArticleField::Allergens,
+            Self::Values(ValuesOutcome::InvalidValues {
+                field: super::nutrition::ValuesField::Source,
+            }) => ArticleField::ValuesSource,
+            Self::Values(_) => ArticleField::Nutrition,
+            Self::LabelName(_) => ArticleField::LabelName,
         }
+    }
+}
+
+impl ArticleChange {
+    /// Whether it gives the values or their source, which are then stamped with the day and the
+    /// preferred offer of the article.
+    pub fn gives_values(&self) -> bool {
+        self.nutrition.is_some() || self.values_source.is_some()
     }
 }
 
@@ -268,7 +304,18 @@ pub struct Article {
     piece_weight: Option<Quantity>,
     litre_weight: Option<Quantity>,
     icon: IconKey,
+    /// Boxed together: seven exact values and a name on the label are far larger than the other
+    /// fields, which an article is moved with.
+    facts: Box<FoodFacts>,
+}
+
+/// What an ingredient or a product resold holds for its label: its allergens and its traces, its
+/// values with their source, and its name on the label.
+#[derive(Debug, Clone, Default)]
+struct FoodFacts {
     allergens: Allergens,
+    values: Option<SourcedValues>,
+    label_name: Option<LabelName>,
 }
 
 /// Two articles are equal when every field is, the name as it is written: `Name` alone is equal
@@ -314,7 +361,7 @@ impl Article {
             piece_weight: description.piece_weight,
             litre_weight: description.litre_weight,
             icon,
-            allergens: Allergens::NotTyped,
+            facts: Box::default(),
         })
     }
 
@@ -322,9 +369,57 @@ impl Article {
     /// them typed.
     pub fn with_allergens(self, allergens: Allergens) -> Result<Self, Refusal<AllergensOutcome>> {
         if allergens.is_typed() && self.article_type == ArticleType::Packaging {
-            return Err(not_a_food(&self.name));
+            return Err(not_a_food(
+                &self.name,
+                "allergens",
+                AllergensOutcome::NotAFood,
+            ));
         }
-        Ok(Self { allergens, ..self })
+        let facts = Box::new(FoodFacts {
+            allergens,
+            ..*self.facts
+        });
+        Ok(Self { facts, ..self })
+    }
+
+    /// This article with these values, refused `not_a_food` for a packaging that would be given
+    /// some.
+    pub fn with_values(
+        self,
+        values: Option<SourcedValues>,
+    ) -> Result<Self, Refusal<ValuesOutcome>> {
+        if values.is_some() && self.article_type == ArticleType::Packaging {
+            return Err(not_a_food(
+                &self.name,
+                "nutrition values",
+                ValuesOutcome::NotAFood,
+            ));
+        }
+        let facts = Box::new(FoodFacts {
+            values,
+            ..*self.facts
+        });
+        Ok(Self { facts, ..self })
+    }
+
+    /// This article with this name on the label, refused `not_a_food` for a packaging that would
+    /// be given one.
+    pub fn with_label_name(
+        self,
+        label_name: Option<LabelName>,
+    ) -> Result<Self, Refusal<LabelNameOutcome>> {
+        if label_name.is_some() && self.article_type == ArticleType::Packaging {
+            return Err(not_a_food(
+                &self.name,
+                "name on a label",
+                LabelNameOutcome::NotAFood,
+            ));
+        }
+        let facts = Box::new(FoodFacts {
+            label_name,
+            ..*self.facts
+        });
+        Ok(Self { facts, ..self })
     }
 
     pub fn id(&self) -> ArticleId {
@@ -361,31 +456,79 @@ impl Article {
 
     /// Its allergens and its traces, not typed while they are not, always for a packaging.
     pub fn allergens(&self) -> &Allergens {
-        &self.allergens
+        &self.facts.allergens
     }
 
-    /// The fields its creation or its deletion journals: those of its definition, and its
-    /// allergens and its traces once typed.
+    /// Its values per 100 g with their source, their day and their offer; none while they are not
+    /// typed, always for a packaging.
+    pub fn values(&self) -> Option<&SourcedValues> {
+        self.facts.values.as_ref()
+    }
+
+    /// Its name on the label as typed; none when its name stands for it.
+    pub fn label_name(&self) -> Option<&LabelName> {
+        self.facts.label_name.as_ref()
+    }
+
+    /// The name its label writes: its name on the label, or its name with nothing marked.
+    pub fn name_on_the_label(&self) -> LabelName {
+        self.label_name()
+            .cloned()
+            .unwrap_or_else(|| LabelName::of_the_name(&self.name))
+    }
+
+    /// The fields its creation or its deletion journals: those of its definition, its allergens
+    /// and its traces once typed, its values and their source once typed, and its name on the
+    /// label once typed.
     pub fn journaled_fields(&self) -> Vec<ArticleField> {
-        let typed = self.allergens.is_typed();
         ArticleField::ALL
             .into_iter()
-            .filter(|&field| {
-                typed || !matches!(field, ArticleField::Allergens | ArticleField::Traces)
+            .filter(|&field| match field {
+                ArticleField::Allergens | ArticleField::Traces => self.allergens().is_typed(),
+                ArticleField::Nutrition | ArticleField::ValuesSource => self.values().is_some(),
+                ArticleField::LabelName => self.label_name().is_some(),
+                _ => true,
             })
             .collect()
     }
 
     /// This article with the fields a change gives, and which of them differ: none when every
     /// field given has the value it had, and the article is then this one. A new name keeps the
-    /// icon. Refused as a definition is, then as its allergens are (`Allergens::changed_by`), and
-    /// `not_a_food` when allergens are given to a packaging. An article that becomes packaging
-    /// gives up its allergens, which are then not typed.
+    /// icon. Refused as a definition is, then as its allergens are (`Allergens::changed_by`), its
+    /// values (`SourcedValues::changed_by`, stamped with the day and the offer given) and its name
+    /// on the label (`LabelName::parse`), and `not_a_food` when any of them is given to a
+    /// packaging. An article that becomes packaging gives up its allergens, its values and its
+    /// name on the label.
     pub fn changed_by(
         &self,
         change: ArticleChange,
+        stamp: &ValuesStamp,
+    ) -> Result<ArticleChanging, Refusal<ArticleChangeOutcome>> {
+        self.changed_on(change, Some(stamp))
+    }
+
+    /// This article with the fields of its definition a change gives, as `changed_by` changes
+    /// them: for a change of its dose, which gives neither values nor their source.
+    pub(crate) fn changed_in_its_definition(
+        &self,
+        change: ArticleChange,
+    ) -> Result<ArticleChanging, Refusal<ArticleChangeOutcome>> {
+        debug_assert!(!change.gives_values(), "a change of dose gives no values");
+        self.changed_on(change, None)
+    }
+
+    fn changed_on(
+        &self,
+        change: ArticleChange,
+        stamp: Option<&ValuesStamp>,
     ) -> Result<ArticleChanging, Refusal<ArticleChangeOutcome>> {
         let allergens_change = change.allergens_change();
+        let gives_values = change.gives_values();
+        let (nutrition, values_source, label_name) = (
+            change.nutrition.clone(),
+            change.values_source.clone(),
+            change.label_name.clone(),
+        );
         let article = Self::define(ArticleDescription {
             id: self.id,
             name: change.name.unwrap_or_else(|| self.name.value().to_string()),
@@ -411,18 +554,59 @@ impl Article {
             outcome: ArticleChangeOutcome::Allergens(refusal.outcome),
             message: refusal.message,
         };
-        let allergens = if article.article_type == ArticleType::Packaging {
+        if article.article_type == ArticleType::Packaging {
+            let name = &article.name;
             if Allergens::changed_by_any(&allergens_change) {
-                return Err(refused_allergens(not_a_food(&article.name)));
+                let refusal = not_a_food(name, "allergens", AllergensOutcome::NotAFood);
+                return Err(refused_allergens(refusal));
             }
-            Allergens::NotTyped
-        } else {
-            self.allergens
-                .changed_by(&allergens_change)
-                .map_err(refused_allergens)?
+            if gives_values {
+                let refusal = not_a_food(name, "nutrition values", ValuesOutcome::NotAFood);
+                return Err(Refusal {
+                    outcome: ArticleChangeOutcome::Values(refusal.outcome),
+                    message: refusal.message,
+                });
+            }
+            if label_name.is_some() {
+                let refusal = not_a_food(name, "name on a label", LabelNameOutcome::NotAFood);
+                return Err(Refusal {
+                    outcome: ArticleChangeOutcome::LabelName(refusal.outcome),
+                    message: refusal.message,
+                });
+            }
+            return Ok(self.changed_to(article));
+        }
+        let allergens = self
+            .allergens()
+            .changed_by(&allergens_change)
+            .map_err(refused_allergens)?;
+        let values = match stamp {
+            Some(stamp) => SourcedValues::changed_by(
+                self.values(),
+                nutrition.as_ref(),
+                values_source.as_deref(),
+                stamp,
+            ),
+            // A change without a stamp gives no values: they stay as they are.
+            None => Ok(self.values().cloned()),
+        }
+        .map_err(|refusal| Refusal {
+            outcome: ArticleChangeOutcome::Values(refusal.outcome),
+            message: refusal.message,
+        })?;
+        let label_name = match label_name {
+            Some(text) => LabelName::parse(&text).map_err(|refusal| Refusal {
+                outcome: ArticleChangeOutcome::LabelName(refusal.outcome),
+                message: refusal.message,
+            })?,
+            None => self.label_name().cloned(),
         };
         let article = Self {
-            allergens,
+            facts: Box::new(FoodFacts {
+                allergens,
+                values,
+                label_name,
+            }),
             ..article
         };
         Ok(self.changed_to(article))
@@ -482,7 +666,7 @@ impl Article {
             ArticleField::LitreWeight => self.litre_weight == other.litre_weight,
             ArticleField::Icon => self.icon == other.icon,
             ArticleField::Allergens => {
-                match (self.allergens.as_typed(), other.allergens.as_typed()) {
+                match (self.allergens().as_typed(), other.allergens().as_typed()) {
                     (None, None) => true,
                     (Some(mine), Some(theirs)) => {
                         mine.contained() == theirs.contained()
@@ -494,17 +678,29 @@ impl Article {
             }
             ArticleField::Traces => {
                 let traces = |allergens: &Allergens| allergens.as_typed().map(|t| t.traces());
-                traces(&self.allergens) == traces(&other.allergens)
+                traces(self.allergens()) == traces(other.allergens())
+            }
+            ArticleField::Nutrition => {
+                self.values().map(SourcedValues::values)
+                    == other.values().map(SourcedValues::values)
+            }
+            ArticleField::ValuesSource => match (self.values(), other.values()) {
+                (None, None) => true,
+                (Some(mine), Some(theirs)) => mine.has_same_source(theirs),
+                _ => false,
+            },
+            ArticleField::LabelName => {
+                self.label_name().map(LabelName::typed) == other.label_name().map(LabelName::typed)
             }
         }
     }
 }
 
-fn not_a_food(name: &Name) -> Refusal<AllergensOutcome> {
+fn not_a_food<O>(name: &Name, what: &str, outcome: O) -> Refusal<O> {
     Refusal {
-        outcome: AllergensOutcome::NotAFood,
+        outcome,
         message: format!(
-            "the article \"{}\" is packaging, which holds no allergens",
+            "the article \"{}\" is packaging, which holds no {what}",
             name.value()
         ),
     }

@@ -466,6 +466,7 @@ where
         writes: ports.unit,
         uses: ports.uses,
         sales: ports.sales,
+        station_time: ports.station_time,
     };
     let changed = change_article(ports, request).await.map_err(failed)?;
     changed.map(|changing| changing.article).map_err(|refusal| {
@@ -508,6 +509,15 @@ where
             | ChangeArticleOutcome::KindsWithoutAllergen { .. }
             | ChangeArticleOutcome::NotAFood => {
                 ErrorDto::invalid_input("allergens", &refusal.message)
+            }
+            // No command gives values nor a name on the label yet: CPT-26.17 gives these refusals
+            // their codes.
+            ChangeArticleOutcome::IncompleteValues { .. }
+            | ChangeArticleOutcome::InvalidValues { .. } => {
+                ErrorDto::invalid_input("nutrition", &refusal.message)
+            }
+            ChangeArticleOutcome::InvalidLabelName => {
+                ErrorDto::invalid_input("labelName", &refusal.message)
             }
         }
     })

@@ -1,5 +1,8 @@
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
-use comptoir_kernel::{Dimension, Name, Refusal, said_packaging_on, said_sold_on, said_used_by};
+use comptoir_kernel::{
+    CalendarDay, Dimension, Name, Refusal, StationTime, said_packaging_on, said_sold_on,
+    said_used_by,
+};
 
 use super::article_ports::{
     ArticleReading, ArticleReplacement, ArticleRepository, ArticleUse, ArticleUses,
@@ -7,6 +10,7 @@ use super::article_ports::{
 use super::article_writes::{
     JOURNALED_ARTICLE, name_already_used, said_uses, unknown_article_message,
 };
+use super::offer_ports::OfferRepository;
 use super::sale_ports::ArticleSales;
 use crate::domain::allergen::{Allergen, AllergensOutcome};
 use crate::domain::article::{
@@ -14,6 +18,9 @@ use crate::domain::article::{
     ArticleField, ArticleId, ArticleType, WeightField,
 };
 use crate::domain::channel::{NamedChannel, channels_in_the_order_of_their_names, said_channels};
+use crate::domain::label_name::LabelNameOutcome;
+use crate::domain::nutrition::{ValuesField, ValuesOutcome, ValuesStamp};
+use crate::domain::offer::Offer;
 
 /// Why changing an article is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,7 +60,17 @@ pub enum ChangeArticleOutcome {
     /// `kinds_without_allergen`: a cereal given without gluten contained, or a nut without fruits
     /// à coque, the allergen named.
     KindsWithoutAllergen { allergens: Vec<Allergen> },
-    /// `not_a_food`: allergens given to a packaging, which holds none (AL, choice 1).
+    /// `incomplete_values`: the values are typed together with their source, or not at all (AL,
+    /// choice 2): these parts are missing.
+    IncompleteValues { missing: Vec<ValuesField> },
+    /// `invalid_values`: the value is below zero, the saturates above the fat, the sugars above
+    /// the carbohydrate, or the source none of the four.
+    InvalidValues { field: ValuesField },
+    /// `invalid_label_name`: an asterisk of the name on the label is left open, two mark nothing,
+    /// or it is not one line of 500 characters at most.
+    InvalidLabelName,
+    /// `not_a_food`: allergens, values or a name on the label given to a packaging, which holds
+    /// none (AL, choice 1).
     NotAFood,
     /// `unknown_article`: no article has the identifier.
     UnknownArticle,
@@ -77,6 +94,13 @@ impl ChangeArticleOutcome {
             | Self::KindsMissing { .. }
             | Self::KindsWithoutAllergen { .. }
             | Self::NotAFood => Some(ArticleField::Allergens),
+            Self::InvalidValues {
+                field: ValuesField::Source,
+            } => Some(ArticleField::ValuesSource),
+            Self::IncompleteValues { .. } | Self::InvalidValues { .. } => {
+                Some(ArticleField::Nutrition)
+            }
+            Self::InvalidLabelName => Some(ArticleField::LabelName),
         }
     }
 }
@@ -105,23 +129,45 @@ impl From<AllergensOutcome> for ChangeArticleOutcome {
     }
 }
 
+impl From<ValuesOutcome> for ChangeArticleOutcome {
+    fn from(outcome: ValuesOutcome) -> Self {
+        match outcome {
+            ValuesOutcome::IncompleteValues { missing } => Self::IncompleteValues { missing },
+            ValuesOutcome::InvalidValues { field } => Self::InvalidValues { field },
+            ValuesOutcome::NotAFood => Self::NotAFood,
+        }
+    }
+}
+
+impl From<LabelNameOutcome> for ChangeArticleOutcome {
+    fn from(outcome: LabelNameOutcome) -> Self {
+        match outcome {
+            LabelNameOutcome::InvalidLabelName => Self::InvalidLabelName,
+            LabelNameOutcome::NotAFood => Self::NotAFood,
+        }
+    }
+}
+
 impl From<ArticleChangeOutcome> for ChangeArticleOutcome {
     fn from(outcome: ArticleChangeOutcome) -> Self {
         match outcome {
             ArticleChangeOutcome::Definition(outcome) => outcome.into(),
             ArticleChangeOutcome::Allergens(outcome) => outcome.into(),
+            ArticleChangeOutcome::Values(outcome) => outcome.into(),
+            ArticleChangeOutcome::LabelName(outcome) => outcome.into(),
         }
     }
 }
 
 /// What changing an article goes through: the articles read outside any unit, the write unit,
 /// what tells what uses an article and where it is sold, both asked through the stores of the
-/// unit.
+/// unit, and the time at the station, whose day at the venue stamps its values.
 pub struct ChangeArticlePorts<'a, R, U, A, C> {
     pub articles: &'a R,
     pub writes: &'a U,
     pub uses: &'a A,
     pub sales: &'a C,
+    pub station_time: &'a dyn StationTime,
 }
 
 /// The article a person changes, what changes of it, and who changes it, as the change journal
@@ -131,7 +177,10 @@ pub struct ChangeArticleRequest {
     pub id: ArticleId,
     /// Only the fields given change; a weight given as `Some(None)` is removed. Its allergens, the
     /// cereals of its gluten, the nuts of its fruits à coque and its traces, journaled on the fields
-    /// `allergens` and `traces`, type its allergens from then on.
+    /// `allergens` and `traces`, type its allergens from then on. Its values and their source,
+    /// journaled on the fields `nutrition` and `valuesSource`, are kept with the day at the venue
+    /// and, for a supplier's label or sheet, the preferred offer of the article that day; its name
+    /// on the label is journaled on `labelName`.
     pub change: ArticleChange,
     pub actor: Actor,
 }
@@ -145,11 +194,13 @@ pub(super) enum UnitChange {
     Undone,
 }
 
-/// What a change asks of the article: the fields a person changes, or every field back as it was
-/// before a write, which the undo of that write asks, its allergens included, typed or not.
+/// What a change asks of the article: the fields a person changes on a day at the venue, or every
+/// field back as it was before a write, which the undo of that write asks, its allergens, its
+/// values with their day and offer, and its name on the label included, typed or not.
 pub(super) enum Asked {
-    Change(ArticleChange),
-    Back(Article),
+    /// Both boxed: a change, which may give seven values, is far larger than an article.
+    Change(Box<ArticleChange>, CalendarDay),
+    Back(Box<Article>),
 }
 
 /// What the unit gives back: the article as it is now, a refusal, or the name another article has
@@ -168,23 +219,27 @@ pub(super) enum Changing {
 /// offers do not prevent it. An article sold on a channel becomes neither packaging nor dosed in a
 /// mass or a volume: the refusal names the channels (Q-1102). An article that packs a product on a
 /// channel does not stop being packaging: the refusal names the channels. Its unit changes through
-/// a change of its dose alone (`change_article_dose`): a unit given that differs is refused.
+/// a change of its dose alone (`change_article_dose`): a unit given that differs is refused. Its
+/// values given, or their source, take the day at the venue, read before the unit starts, and the
+/// preferred offer of the article read inside the unit; values and a source as they were keep
+/// theirs.
 pub async fn change_article<R, U, A, C>(
     ports: ChangeArticlePorts<'_, R, U, A, C>,
     request: ChangeArticleRequest,
 ) -> Result<Result<ArticleChanging, Refusal<ChangeArticleOutcome>>, WriteFailure<U::Error>>
 where
     U: WriteUnit,
-    U::Stores: ArticleRepository<Error = U::Error>,
+    U::Stores: ArticleRepository<Error = U::Error> + OfferRepository<Error = U::Error>,
     R: ArticleReading<Error = U::Error>,
     A: ArticleUses<U::Stores, Error = U::Error>,
     C: ArticleSales<U::Stores, Error = U::Error>,
 {
     let ChangeArticleRequest { id, change, actor } = request;
     let (uses, sales) = (ports.uses, ports.sales);
+    let today = ports.station_time.today();
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         let units = UnitChange::Refused;
-        let asked = Asked::Change(change);
+        let asked = Asked::Change(Box::new(change), today);
         change_with_its_entry(stores, entries, (uses, sales), (id, units), asked).await
     };
     let changing = ports.writes.run(&actor, work).await?;
@@ -206,26 +261,38 @@ pub(super) async fn change_with_its_entry<S, A, C>(
     (uses, sales): (&A, &C),
     (id, units): (ArticleId, UnitChange),
     asked: Asked,
-) -> Result<Outcome<Changing>, S::Error>
+) -> Result<Outcome<Changing>, <S as ArticleRepository>::Error>
 where
-    S: ArticleRepository,
-    A: ArticleUses<S, Error = S::Error>,
-    C: ArticleSales<S, Error = S::Error>,
+    S: ArticleRepository + OfferRepository<Error = <S as ArticleRepository>::Error>,
+    A: ArticleUses<S, Error = <S as ArticleRepository>::Error>,
+    C: ArticleSales<S, Error = <S as ArticleRepository>::Error>,
 {
     let Some(before) = stores.find_article_for_change(id).await? else {
         return Ok(undone(unknown_article(id)));
     };
     let changing = match asked {
-        Asked::Change(change) => match before.changed_by(change) {
-            Ok(changing) => changing,
-            Err(refusal) => {
-                return Ok(undone(Refusal {
-                    outcome: refusal.outcome.into(),
-                    message: refusal.message,
-                }));
+        Asked::Change(change, day) => {
+            let preferred_offer = if change.gives_values() {
+                let offers = stores.list_offers_of_article(id).await?;
+                offers.iter().find(|o| o.is_preferred()).map(Offer::id)
+            } else {
+                None
+            };
+            let stamp = ValuesStamp {
+                day,
+                preferred_offer,
+            };
+            match before.changed_by(*change, &stamp) {
+                Ok(changing) => changing,
+                Err(refusal) => {
+                    return Ok(undone(Refusal {
+                        outcome: refusal.outcome.into(),
+                        message: refusal.message,
+                    }));
+                }
             }
-        },
-        Asked::Back(was) => before.changed_to(was),
+        }
+        Asked::Back(was) => before.changed_to(*was),
     };
     let after = &changing.article;
     if units == UnitChange::Refused && after.unit() != before.unit() {

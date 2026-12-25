@@ -1,12 +1,20 @@
 //! The cases of the TypeScript that judge an article (removed in CPT-06.20), each kept.
 
-use comptoir_kernel::{Dimension, Quantity, QuantityOutcome, Ratio, Refusal, Unit};
+use comptoir_kernel::{CalendarDay, Dimension, Quantity, QuantityOutcome, Ratio, Refusal, Unit};
 use comptoir_purchasing::testing::an_article;
 use comptoir_purchasing::{
     Article, ArticleChange, ArticleChangeOutcome, ArticleChanging, ArticleDefinitionOutcome,
-    ArticleDescription, ArticleField, ArticleId, ArticleType, WeightField,
+    ArticleDescription, ArticleField, ArticleId, ArticleType, ValuesStamp, WeightField,
 };
 use uuid::Uuid;
+
+/// The day a change is made, which stamps the values it gives: these changes give none.
+fn a_stamp() -> ValuesStamp {
+    ValuesStamp {
+        day: CalendarDay::parse("2026-03-02").expect("a day"),
+        preferred_offer: None,
+    }
+}
 
 fn sixty_grams() -> Quantity {
     Quantity::of(60, Unit::Gram)
@@ -166,11 +174,14 @@ fn gives_no_conversion_when_it_holds_no_weight() {
 fn changes_only_the_fields_a_change_gives_and_says_which_differ() {
     let article = an_article().with_piece_weight(sixty_grams()).build();
 
-    let changing = article.changed_by(ArticleChange {
-        name: Some("Farine exemple T65".to_string()),
-        unit: Some(Unit::Kilogram),
-        ..ArticleChange::default()
-    });
+    let changing = article.changed_by(
+        ArticleChange {
+            name: Some("Farine exemple T65".to_string()),
+            unit: Some(Unit::Kilogram),
+            ..ArticleChange::default()
+        },
+        &a_stamp(),
+    );
 
     assert_eq!(
         changing,
@@ -187,10 +198,13 @@ fn changes_only_the_fields_a_change_gives_and_says_which_differ() {
 
 #[test]
 fn changes_its_type() {
-    let changing = an_article().build().changed_by(ArticleChange {
-        article_type: Some(ArticleType::Packaging),
-        ..ArticleChange::default()
-    });
+    let changing = an_article().build().changed_by(
+        ArticleChange {
+            article_type: Some(ArticleType::Packaging),
+            ..ArticleChange::default()
+        },
+        &a_stamp(),
+    );
 
     assert_eq!(
         changing,
@@ -216,15 +230,15 @@ fn gains_the_weight_of_a_litre_changes_it_and_loses_it_the_one_field_that_differ
     };
 
     assert_eq!(
-        unweighed.changed_by(litre_weight(weighed.litre_weight())),
+        unweighed.changed_by(litre_weight(weighed.litre_weight()), &a_stamp()),
         Ok(defined(weighed.clone(), &[ArticleField::LitreWeight]))
     );
     assert_eq!(
-        weighed.changed_by(litre_weight(heavier.litre_weight())),
+        weighed.changed_by(litre_weight(heavier.litre_weight()), &a_stamp()),
         Ok(defined(heavier.clone(), &[ArticleField::LitreWeight]))
     );
     assert_eq!(
-        heavier.changed_by(litre_weight(None)),
+        heavier.changed_by(litre_weight(None), &a_stamp()),
         Ok(defined(unweighed, &[ArticleField::LitreWeight]))
     );
 }
@@ -233,10 +247,13 @@ fn gains_the_weight_of_a_litre_changes_it_and_loses_it_the_one_field_that_differ
 fn takes_as_a_change_a_weight_of_another_value_in_the_same_unit_60_g_to_70_g() {
     let article = an_article().with_piece_weight(sixty_grams()).build();
 
-    let changing = article.changed_by(ArticleChange {
-        piece_weight: Some(Some(Quantity::of(70, Unit::Gram))),
-        ..ArticleChange::default()
-    });
+    let changing = article.changed_by(
+        ArticleChange {
+            piece_weight: Some(Some(Quantity::of(70, Unit::Gram))),
+            ..ArticleChange::default()
+        },
+        &a_stamp(),
+    );
 
     assert_eq!(
         changing,
@@ -257,11 +274,14 @@ fn takes_as_a_change_a_weight_of_the_same_value_in_another_unit_60_g_to_60_kg() 
         .build();
     let sixty_kilograms = Quantity::of(60, Unit::Kilogram);
 
-    let changing = article.changed_by(ArticleChange {
-        piece_weight: Some(Some(sixty_kilograms.clone())),
-        litre_weight: Some(Some(sixty_kilograms.clone())),
-        ..ArticleChange::default()
-    });
+    let changing = article.changed_by(
+        ArticleChange {
+            piece_weight: Some(Some(sixty_kilograms.clone())),
+            litre_weight: Some(Some(sixty_kilograms.clone())),
+            ..ArticleChange::default()
+        },
+        &a_stamp(),
+    );
 
     assert_eq!(
         changing,
@@ -279,15 +299,18 @@ fn takes_as_a_change_a_weight_of_the_same_value_in_another_unit_60_g_to_60_kg() 
 fn is_the_same_article_when_every_field_given_has_the_value_it_had() {
     let article = an_article().with_piece_weight(sixty_grams()).build();
 
-    let changing = article.changed_by(ArticleChange {
-        name: Some("  Farine exemple T55 ".to_string()),
-        article_type: Some(ArticleType::Ingredient),
-        unit: None,
-        piece_weight: Some(Some(Quantity::of(Ratio::of(120, 2), Unit::Gram))),
-        litre_weight: Some(None),
-        icon: Some("farine".to_string()),
-        ..ArticleChange::default()
-    });
+    let changing = article.changed_by(
+        ArticleChange {
+            name: Some("  Farine exemple T55 ".to_string()),
+            article_type: Some(ArticleType::Ingredient),
+            unit: None,
+            piece_weight: Some(Some(Quantity::of(Ratio::of(120, 2), Unit::Gram))),
+            litre_weight: Some(None),
+            icon: Some("farine".to_string()),
+            ..ArticleChange::default()
+        },
+        &a_stamp(),
+    );
 
     assert_eq!(changing, Ok(defined(article, &[])));
 }
@@ -298,11 +321,14 @@ fn takes_as_a_change_a_name_written_in_another_case_and_a_weight_written_in_anot
         .with_piece_weight(Quantity::of(1000, Unit::Gram))
         .build();
 
-    let changing = article.changed_by(ArticleChange {
-        name: Some("FARINE exemple T55".to_string()),
-        piece_weight: Some(Some(Quantity::of(1, Unit::Kilogram))),
-        ..ArticleChange::default()
-    });
+    let changing = article.changed_by(
+        ArticleChange {
+            name: Some("FARINE exemple T55".to_string()),
+            piece_weight: Some(Some(Quantity::of(1, Unit::Kilogram))),
+            ..ArticleChange::default()
+        },
+        &a_stamp(),
+    );
 
     assert_eq!(
         changing.map(|changing| changing.changed_fields),
@@ -314,10 +340,13 @@ fn takes_as_a_change_a_name_written_in_another_case_and_a_weight_written_in_anot
 fn loses_a_weight_that_a_change_gives_as_none() {
     let article = an_article().with_piece_weight(sixty_grams()).build();
 
-    let changing = article.changed_by(ArticleChange {
-        piece_weight: Some(None),
-        ..ArticleChange::default()
-    });
+    let changing = article.changed_by(
+        ArticleChange {
+            piece_weight: Some(None),
+            ..ArticleChange::default()
+        },
+        &a_stamp(),
+    );
 
     assert_eq!(
         changing,
@@ -333,7 +362,7 @@ fn refuses_a_change_as_it_refuses_a_definition_and_stays_as_it_was() {
         article.changed_by(ArticleChange {
             litre_weight: Some(Some(Quantity::of(1, Unit::Piece))),
             ..ArticleChange::default()
-        }),
+        }, &a_stamp()),
         Err(refused_weight(
             WeightField::LitreWeight,
             "the weight of a litre is a mass, in grams or kilograms, such as 60 g: it was given in piece",
@@ -443,16 +472,22 @@ fn cpt_25_7_ac3_a_change_of_the_icon_is_a_changed_field_and_a_new_name_keeps_the
     let egg = Article::define(an_egg()).expect("the egg");
 
     let lemon = egg
-        .changed_by(ArticleChange {
-            icon: Some("citron".to_string()),
-            ..ArticleChange::default()
-        })
+        .changed_by(
+            ArticleChange {
+                icon: Some("citron".to_string()),
+                ..ArticleChange::default()
+            },
+            &a_stamp(),
+        )
         .expect("the change of the icon");
     let renamed = egg
-        .changed_by(ArticleChange {
-            name: Some("Beurre exemple".to_string()),
-            ..ArticleChange::default()
-        })
+        .changed_by(
+            ArticleChange {
+                name: Some("Beurre exemple".to_string()),
+                ..ArticleChange::default()
+            },
+            &a_stamp(),
+        )
         .expect("the change of the name");
 
     assert_eq!(lemon.changed_fields, [ArticleField::Icon]);

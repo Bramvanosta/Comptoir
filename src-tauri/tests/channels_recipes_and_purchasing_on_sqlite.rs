@@ -354,6 +354,7 @@ impl Composed {
             writes,
             uses: &WhatUsesAnArticle,
             sales: &SalesOfProfitability,
+            station_time: &FixedStationTime::at(time(NOW), 1),
         };
         let request = ChangeArticleRequest {
             id: article.into(),

@@ -3266,6 +3266,19 @@ Claude's calls of 2026-12-25, made while building CPT-26.5 where choices 9, 10, 
 - **The reservation.** "sous réserve de" is followed by the articles to complete, in the order they are reached, joined as French joins a list ("sous réserve de Citron vert et Purée de framboise", an example), "de" written "d'" before a vowel. An article whose facts Purchasing does not give is read as not typed.
 - **The ports.** `CompositionsToLabel` gives a recipe's composition whole, each base with its own at any depth, and `ArticleFactsToLabel` the facts of the articles reached in one call, so that a recipe is read in two calls whatever its depth.
 
+### The values and the name on the label of an article in the core
+
+Claude's calls of 2026-12-25, made while building CPT-26.2 where choices 1, 2, 5 and 6 of "The choices of the tickets of AL" and the mockup `AL-article-modifier` leave a detail open; Bram can reverse each.
+
+- **The values come with their source.** `change_article` takes `nutrition`, the seven values, and `valuesSource` apart. Values first typed without a source, or a source given to an article without values, are refused `incomplete_values`, naming `valuesSource` or the seven; a source none of the four is refused `invalid_values` on `valuesSource`.
+- **None of the seven takes them away.** The seven given empty take the values away with their source, the article without values again, as the hint of the sheet says ("Les sept ensemble, ou aucune.").
+- **The day and the offer.** The day is the day at the venue of the change; the preferred offer is read inside the unit and kept for a supplier's label or sheet alone, by its identifier, its supplier and its pack read from it (CPT-26.17). Values and a source given as they were keep their day and their offer, and nothing is journaled; values or a source that differ take the day and the offer of the change. An offer deleted later leaves its identifier on the values, which CPT-26.16 and CPT-26.17 settle.
+- **A packaging holds neither.** An article made packaging gives up its values and its name on the label with its allergens, journaled with its type and given back by the undo of that write; values or a name on the label given to a packaging are refused `not_a_food`.
+- **The name on the label** is one line of 500 characters at most, trimmed, its runs of spaces made one; two asterisks around nothing are refused `invalid_label_name` as an asterisk left open is. The article's name stands for it with nothing marked, an asterisk in that name written as it is.
+- **No other bound.** The values are kept exactly as typed, with the ticket's rules alone: none below zero, the saturates within the fat, the sugars within the carbohydrate. A sum above 100 g is not refused.
+- **The journal.** The field `nutrition` holds the exact wire form of each of the seven, `valuesSource` `{"source": "supplier_label", "day": "2026-11-30", "offerId": "..."}`, both `null` while there are no values, and `labelName` the name as typed, its asterisks kept, `null` for the name. A creation journals none of them; a deletion journals them once typed, so that its undo gives the article back whole.
+- **The contract cases on their own.** The cases of the values and the name on the label are a suite of their own, `article_values_contract!`, run in memory beside `article_allergens_contract!`; CPT-26.16 runs both on SQLite.
+
 ### The reading of the Code de la consommation and of Annex V
 
 Decided by Bram on 2026-12-24 ("Oui, tes recos"), on the three questions of the reading of R412-11 to R412-14 of the Code de la consommation and of Regulation (EU) 1169/2011 made that day, which answers choice 26 of "The choices of the tickets of AL". It is a reading of the texts against the tickets, not legal advice.

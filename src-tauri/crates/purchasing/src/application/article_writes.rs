@@ -1,10 +1,11 @@
-use comptoir_journal::{Journaled, journaled_quantity};
+use comptoir_journal::{Journaled, journaled_quantity, journaled_ratio};
 use comptoir_kernel::{Name, Refusal};
 use serde_json::{Value, json};
 
 use super::article_ports::{ArticleReading, ArticleUse};
 use crate::domain::allergen::Allergens;
 use crate::domain::article::{Article, ArticleDefinitionOutcome, ArticleField, ArticleId};
+use crate::domain::nutrition::{SourcedValues, ValuesField};
 
 /// The kind of object an article is in the change journal.
 pub const ARTICLE_OBJECT_KIND: &str = "article";
@@ -19,6 +20,9 @@ fn name_of(field: ArticleField) -> &'static str {
         ArticleField::Icon => "icon",
         ArticleField::Allergens => "allergens",
         ArticleField::Traces => "traces",
+        ArticleField::Nutrition => "nutrition",
+        ArticleField::ValuesSource => "valuesSource",
+        ArticleField::LabelName => "labelName",
     }
 }
 
@@ -27,7 +31,11 @@ fn name_of(field: ArticleField) -> &'static str {
 /// when the article has none, the icon by its key; its allergens as the keys of those it contains,
 /// of the cereals of its gluten and of the nuts of its fruits à coque, `{"contained": ["gluten"],
 /// "cereals": ["wheat"], "nuts": []}`, and its traces as their keys, `["nuts"]`, each in the order
-/// of Annex II, both `null` while they are not typed.
+/// of Annex II, both `null` while they are not typed; its values as the exact wire form of each,
+/// `{"energy": {"numerator": "565", "denominator": "1"}, "fat": ..., "salt": ...}`, their source
+/// as its key with its day and its offer, `{"source": "supplier_label", "day": "2026-11-30",
+/// "offerId": "..."}`, both `null` while they are not typed, and its name on the label as typed,
+/// its asterisks kept, or `null` when its name stands for it.
 fn value_of(article: &Article, field: ArticleField) -> Value {
     match field {
         ArticleField::Name => json!(article.name().value()),
@@ -38,7 +46,31 @@ fn value_of(article: &Article, field: ArticleField) -> Value {
         ArticleField::Icon => json!(article.icon().as_str()),
         ArticleField::Allergens => journaled_allergens(article.allergens()),
         ArticleField::Traces => journaled_traces(article.allergens()),
+        ArticleField::Nutrition => article.values().map_or(Value::Null, journaled_values),
+        ArticleField::ValuesSource => article.values().map_or(Value::Null, journaled_source),
+        ArticleField::LabelName => article
+            .label_name()
+            .map_or(Value::Null, |name| json!(name.typed())),
     }
+}
+
+fn journaled_values(values: &SourcedValues) -> Value {
+    let values = values.values();
+    let fields = ValuesField::VALUES.into_iter().map(|field| {
+        (
+            field.key().to_string(),
+            journaled_ratio(values.value(field)),
+        )
+    });
+    Value::Object(fields.collect())
+}
+
+fn journaled_source(values: &SourcedValues) -> Value {
+    json!({
+        "source": values.source().key(),
+        "day": values.day().to_string(),
+        "offerId": values.offer().map(|offer| offer.to_string()),
+    })
 }
 
 fn journaled_allergens(allergens: &Allergens) -> Value {

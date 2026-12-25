@@ -15,6 +15,7 @@ use comptoir_journal::testing::{
 };
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, RecordedEntry, WriteId};
 use comptoir_kernel::Refusal;
+use comptoir_kernel::testing::FixedStationTime;
 use comptoir_purchasing::testing::{InMemoryArticleSales, InMemoryArticleUses, InMemoryPurchasing};
 use comptoir_purchasing::{
     Allergen, Allergens, Article, ArticleChange, ArticleChanging, ArticleId, ArticleReading,
@@ -63,6 +64,7 @@ impl Given {
             writes: &self.unit,
             uses: &InMemoryArticleUses::default(),
             sales: &InMemoryArticleSales::default(),
+            station_time: &FixedStationTime::at(time(NOW), 1),
         };
         let request = ChangeArticleRequest {
             id: ArticleId::from(id),
@@ -368,14 +370,25 @@ fn an_ingredient_made_packaging_gives_up_its_allergens_and_gets_them_back_with_i
     );
     let entry = given.recorded().pop().expect("an entry").entry;
     let names: Vec<&str> = entry.fields().iter().map(FieldChange::name).collect();
-    assert_eq!(names, ["type", "allergens", "traces"]);
+    // Its values and its name on the label go with them (CPT-26.2).
+    assert_eq!(
+        names,
+        [
+            "type",
+            "allergens",
+            "traces",
+            "nutrition",
+            "valuesSource",
+            "labelName"
+        ]
+    );
 
     given.undo(entry.write().expect("its write"));
 
-    assert_eq!(
-        given.article(article_id::SUCRE).allergens(),
-        &Allergens::none()
-    );
+    let sugar = given.article(article_id::SUCRE);
+    assert_eq!(sugar.allergens(), &Allergens::none());
+    assert!(sugar.values().is_some());
+    assert_eq!(sugar.label_name().map(|n| n.typed()), Some("sucre"));
 }
 
 /// The chocolat noir 64 % deleted, its deletion undone: it comes back with its allergens and its
