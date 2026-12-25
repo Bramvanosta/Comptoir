@@ -31,6 +31,7 @@ import type { LabelShown } from "./recipe-label.ts";
 import { RecipeMode } from "./recipe-mode-switch.tsx";
 import { RecipeReadingToolbar } from "./recipe-sheet.tsx";
 import { useRecipesInTheSidebar } from "./recipes-in-the-sidebar.ts";
+import { badgeOfTheRecipe } from "./window-labels.tsx";
 import { YIELD_ASKED } from "./yield-asked.ts";
 import "./recipe-facts.css";
 import "./recipe-label.css";
@@ -175,7 +176,18 @@ export function RecipeLabel({
       <Content focusableAs={sheet.name}>
         <RecipeReadingToolbar shown={shown} mode={RecipeMode.Label}>
           <ToolbarSeparator />
-          <PrintSheet recipeId={sheet.id} name={sheet.name} />
+          <PrintSheet
+            recipe={{
+              id: sheet.id,
+              name: sheet.name,
+              badge: badgeOfTheRecipe(
+                sheet.icon,
+                sheet.categoryId === null
+                  ? undefined
+                  : shown.categories.get(sheet.categoryId)?.colour,
+              ),
+            }}
+          />
         </RecipeReadingToolbar>
         <div className="recipe-label">
           <Section>

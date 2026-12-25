@@ -20,9 +20,9 @@ use comptoir_labelling::LabellingPorts;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
     Printing, allergen_poster_inner, read_recipe_allergens_inner, read_recipe_label_inner,
-    read_recipe_values_inner, read_shown_recipe_sheet_inner,
+    read_recipe_values_inner, read_shown_recipe_sheet_inner, window_labels_inner,
 };
-use comptoir_lib::contract::{ErrorDto, PrintColour};
+use comptoir_lib::contract::{ErrorDto, PrintColour, WindowLabelsOfARecipe};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::labelling::LabellingOnSqlite;
 use comptoir_lib::printing::WrittenDocument;
@@ -226,6 +226,29 @@ impl ExampleOnSqlite {
             &self.station_time,
             recipe,
             colour,
+        )
+        .await
+        .map_err(|error| serde_json::to_value(error).expect("an error serialises"))
+    }
+
+    /// The window labels of the recipes given, each with its number of labels, and what the
+    /// sheet says before printing them.
+    pub async fn window_labels(
+        &self,
+        recipes: &[WindowLabelsOfARecipe],
+    ) -> Result<(WrittenDocument, Option<String>), Value> {
+        let purchasing = self.purchasing.ports().await;
+        let on = LabellingOnSqlite::on(purchasing.unit, &self.database, &self.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let labelling = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        window_labels_inner(
+            &self.recipes.ports(),
+            labelling,
+            &self.station_time,
+            recipes,
         )
         .await
         .map_err(|error| serde_json::to_value(error).expect("an error serialises"))

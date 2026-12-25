@@ -70,6 +70,7 @@ mod unit_prices;
 mod updates;
 mod variants;
 mod venue;
+mod window_labels;
 mod work_settings;
 
 pub use about::{StationSource, about_inner};
@@ -151,6 +152,9 @@ pub use forecast_scenarios::{
     list_scenario_choices_inner, list_scenarios_inner, read_base_scenario_inner,
     read_scenario_inner, read_sensitivity_inner, remove_scenario_change_inner,
     rename_scenario_inner,
+};
+pub use window_labels::{
+    LabelSheet, WINDOW_LABELS, window_labels_inner, write_window_labels_inner,
 };
 // The reads of the forecast with the exact values beside their figures, for the assistant
 // (CPT-27.17).
@@ -392,6 +396,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             recipe_label::tauri_commands::read_recipe_values,
             recipe_label::tauri_commands::read_recipe_label,
             allergen_poster::tauri_commands::write_allergen_poster,
+            window_labels::tauri_commands::write_window_labels,
             components::tauri_commands::add_component,
             components::tauri_commands::change_component,
             components::tauri_commands::check_component_quantity,

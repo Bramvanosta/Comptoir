@@ -207,6 +207,11 @@ export const commands = {
 	 */
 	writeAllergenPoster: (recipeId: string, colour: PrintColour, options?: InvokeOptions) => typedError<PosterWritten, ErrorDto>(__TAURI_INVOKE("write_allergen_poster", { recipeId, colour }, options)),
 	/**
+	 *  The window labels of the recipes given written, held for "Imprimer" and "Enregistrer en
+	 *  PDF", the sheet asked drawn.
+	 */
+	writeWindowLabels: (labels: WindowLabelsOfARecipe[], sheet: number, options?: InvokeOptions) => typedError<WindowLabelsWritten, ErrorDto>(__TAURI_INVOKE("write_window_labels", { labels, sheet }, options)),
+	/**
 	 *  Adds an ingredient or a nested recipe to a recipe, after its components, and answers it as
 	 *  the page of the recipe shows it.
 	 */
@@ -7920,6 +7925,30 @@ export type WhatPaysTheStart = {
  *  strikes through.
  */
 export type WholeObjectChange = "added" | "removed";
+
+/**  A recipe on the sheet of window labels, with its number of labels, 1 to 99. */
+export type WindowLabelsOfARecipe = {
+	recipeId: string,
+	labels: number,
+};
+
+/**
+ *  The window labels written by the core (CPT-26.11): the document it holds, which "Imprimer" and
+ *  "Enregistrer en PDF" name, none while no label is on the sheet; the sheet asked drawn, its cuts
+ *  marked, none when it could not be; that sheet and how many there are, counted from 1; what a
+ *  sheet is ("A4, 8 étiquettes de 105 × 74 mm"); how many labels are on the sheets, of how many
+ *  places ("12 sur 16, 2 feuilles"); and, for each recipe whose allergens are not all typed or that
+ *  has none, what its labels print, said before printing (AL, choice 12).
+ */
+export type WindowLabelsWritten = {
+	document: string | null,
+	preview: PagePicture | null,
+	sheet: number,
+	sheets: number,
+	pageShown: string,
+	countShown: string,
+	said: string | null,
+};
 
 /**
  *  The reason of a refused undo of a write, and its sentence as the core writes it, which the

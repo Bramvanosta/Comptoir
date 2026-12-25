@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-write-window-labels"
+description = "Enables the write_window_labels command without any pre-configured scope."
+commands.allow = ["write_window_labels"]
+
+[[permission]]
+identifier = "deny-write-window-labels"
+description = "Denies the write_window_labels command without any pre-configured scope."
+commands.deny = ["write_window_labels"]

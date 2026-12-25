@@ -133,6 +133,7 @@ use crate::commands::{
 };
 use crate::commands::{
     list_printers_inner, print_document_inner, save_document_inner, write_allergen_poster_inner,
+    write_window_labels_inner,
 };
 use crate::commands::{read_channels_of_recipe_inner, read_margin_of_a_sale_inner};
 use crate::commands::{
@@ -141,7 +142,7 @@ use crate::commands::{
 };
 use crate::commands::{read_purchases_of_supplier_inner, read_supplier_report_inner};
 use crate::commands::{read_spending_inner, read_spending_of_supplier_inner};
-use crate::contract::ErrorDto;
+use crate::contract::{ErrorDto, WindowLabelsOfARecipe};
 use crate::export::{ExportDialogs, ExportSaid, SavedFile};
 use crate::forecast_ports;
 use crate::labelling::LabellingOnSqlite;
@@ -491,6 +492,29 @@ routes! { shell;
                 &super::JourneysPages,
                 recipe_id,
                 colour,
+            )
+            .await,
+        )
+    };
+    // No `sips` in the journeys: the sheet of the labels is drawn as a white page.
+    "write_window_labels" (labels, sheet) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let on = LabellingOnSqlite::on(purchasing.unit, &shell.database, purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let labelling = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        let labels: Vec<WindowLabelsOfARecipe> = labels;
+        answer(
+            write_window_labels_inner(
+                &recipes,
+                labelling,
+                purchasing.station_time,
+                &shell.documents,
+                &super::JourneysPages,
+                &labels,
+                sheet,
             )
             .await,
         )

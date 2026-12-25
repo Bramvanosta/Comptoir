@@ -60,6 +60,7 @@ mod undo;
 mod updates;
 mod variants;
 mod venue;
+mod window_labels;
 
 pub use about::About;
 pub use appearance::{Appearance, AppearanceSetting};
@@ -301,3 +302,4 @@ pub use venue::{
     ShownVenueColour, ShownVenueMark, ShownWorkSettings, ShownWorkshopHourlyCost,
     TypedChargeAmount, VenueChange,
 };
+pub use window_labels::{WindowLabelsOfARecipe, WindowLabelsWritten};
