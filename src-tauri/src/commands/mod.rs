@@ -42,6 +42,7 @@ mod offer_comparison;
 mod offers;
 mod old_prices;
 mod photo_reading;
+mod printed_sheet;
 mod printing;
 mod products_to_sell;
 mod purchase_prices;
@@ -223,6 +224,7 @@ pub use photo_reading::{
     PhotoReader, cancel_photo_reading_inner, forgotten_once_created, read_photo_reading_inner,
     read_reading_photo_inner, start_photo_reading_inner,
 };
+pub use printed_sheet::{printed_sheet_inner, write_printed_sheet_inner};
 pub use printing::{
     A_DOCUMENT, COPIES_MESSAGE, PRINT_FAILED_MESSAGE, UNKNOWN_DOCUMENT_MESSAGE,
     list_printers_inner, print_document_inner, save_document_inner, unknown_printer_message,
@@ -392,6 +394,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             recipes::tauri_commands::duplicate_recipe,
             recipes::tauri_commands::delete_recipe,
             sheet::tauri_commands::read_recipe_sheet,
+            printed_sheet::tauri_commands::write_printed_sheet,
             recipe_label::tauri_commands::read_recipe_allergens,
             recipe_label::tauri_commands::read_recipe_values,
             recipe_label::tauri_commands::read_recipe_label,

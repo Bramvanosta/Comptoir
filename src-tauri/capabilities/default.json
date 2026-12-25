@@ -64,6 +64,7 @@
     "allow-duplicate-recipe",
     "allow-delete-recipe",
     "allow-read-recipe-sheet",
+    "allow-write-printed-sheet",
     "allow-read-recipe-allergens",
     "allow-read-recipe-values",
     "allow-read-recipe-label",

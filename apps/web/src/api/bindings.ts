@@ -192,6 +192,11 @@ export const commands = {
 	deleteRecipe: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_recipe", { id }, options)),
 	/**  The technical sheet of a recipe, every value written, on the day at the station. */
 	readRecipeSheet: (id: string, options?: InvokeOptions) => typedError<ShownRecipeSheet, ErrorDto>(__TAURI_INVOKE("read_recipe_sheet", { id }, options)),
+	/**
+	 *  The technical sheet of a recipe written as a PDF, held for "Imprimer" and "Enregistrer en
+	 *  PDF", its first page drawn.
+	 */
+	writePrintedSheet: (recipeId: string, colour: PrintColour, options?: InvokeOptions) => typedError<PrintedSheetWritten, ErrorDto>(__TAURI_INVOKE("write_printed_sheet", { recipeId, colour }, options)),
 	/**  The detail of a recipe's allergens, every word written. */
 	readRecipeAllergens: (id: string, options?: InvokeOptions) => typedError<RecipeAllergensShown, ErrorDto>(__TAURI_INVOKE("read_recipe_allergens", { id }, options)),
 	/**  The detail of a recipe's values, every word written. */
@@ -4025,6 +4030,20 @@ export type PricedLineOnItsPage = {
  *  sign beside, so that black and white reads the same (`AL-R-affiche`, "Couleur").
  */
 export type PrintColour = "colour" | "black_and_white";
+
+/**
+ *  The technical sheet of a recipe written by the core as a PDF (CPT-26.13): the document the core
+ *  holds, which "Imprimer" and "Enregistrer en PDF" name; its first page drawn, none when it could
+ *  not be; what its pages are ("A4, une page", "A4, deux pages"); and, for a recipe whose allergens
+ *  are not all typed or that has none, what the sheet prints of them, said before printing (AL,
+ *  choice 12).
+ */
+export type PrintedSheetWritten = {
+	document: string,
+	preview: PagePicture | null,
+	pageShown: string,
+	said: string | null,
+};
 
 /**
  *  A printer the system lists: its name, and whether it is the default one, which comes first and
