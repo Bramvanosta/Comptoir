@@ -1,0 +1,57 @@
+/* The format "Étiquettes vitrine" of the sheet "Imprimer" (CPT-26.11, `AL-imprimer-vitrine`,
+   `AL-R-ajouter`): "Sur la feuille" and its count on a line, the recipes, then "Ajouter une
+   recette", 8 points apart; the pager under what a sheet is. Margins rather than the gap of a flex
+   box, which the oldest Safari does not lay out. */
+.window-labels-picks > * + *,
+.window-labels-picks > .ui-list {
+  margin-top: var(--space-8);
+}
+
+/* On a line of 20 points, as Prune A sets its text. */
+.window-labels-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+}
+
+.window-labels-count {
+  margin-left: var(--space-12);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The search of the popover, 320 points wide with its padding, as `AL-R-ajouter` draws it. */
+.window-labels-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  width: 296px;
+  max-width: 100%;
+}
+
+.window-labels-search > .ui-search {
+  width: 100%;
+}
+
+.window-labels-search > .ui-proposal-list {
+  margin: 0 calc(0px - var(--space-8));
+  /* Seven recipes, past which the list scrolls. */
+  max-height: 352px;
+}
+
+/* Each recipe 48 points high, as `AL-R-ajouter` draws them. */
+.window-labels-search .ui-proposal {
+  min-height: 48px;
+  padding: var(--space-6) var(--space-10);
+}
+
+.window-labels-search .ui-proposal > .ui-badge {
+  margin-right: var(--space-10);
+}
+
+.window-labels-pager {
+  display: flex;
+  justify-content: center;
+}

@@ -209,6 +209,8 @@ import {
   type VariantsCreation,
   type VatRateChoice,
   type VenueChange,
+  type WindowLabelsOfARecipe,
+  type WindowLabelsWritten,
   type WriteUndone,
 } from "./bindings.ts";
 import type { Answer } from "./sent.ts";
@@ -1215,6 +1217,14 @@ export const desktopApi = {
    */
   writeAllergenPoster: (recipeId: string, colour: PrintColour): Promise<PosterWritten> =>
     answered(() => commands.writeAllergenPoster(recipeId, colour)),
+  /**
+   * The window labels of the recipes given written, each with its number of labels, held for
+   * "Imprimer" and "Enregistrer en PDF", the sheet asked drawn with its cuts (CPT-26.11).
+   */
+  writeWindowLabels: (
+    labels: WindowLabelsOfARecipe[],
+    sheet: number,
+  ): Promise<WindowLabelsWritten> => answered(() => commands.writeWindowLabels(labels, sheet)),
   /** The printers of the system, the default one first (CPT-26.20). */
   listPrinters: (): Promise<PrinterShown[]> => answered(() => commands.listPrinters()),
   /** A document the core wrote sent to a printer with its copies (CPT-26.20). */

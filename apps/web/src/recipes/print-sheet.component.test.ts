@@ -15,7 +15,12 @@ import {
   TART_LABEL_OF_THE_EXAMPLE,
   TART_SHEET_OF_THE_EXAMPLE,
 } from "../testing/recipes-facts-answered-by-the-core.ts";
+import { RECIPES } from "../testing/sales-of-the-forecast.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import {
+  VITRINE_TARTELETTE,
+  WINDOW_LABELS_ANSWERED,
+} from "../testing/window-labels-answered-by-the-core.ts";
 
 // Examples, on the fictional example data set (CPT-26.15): the sheet "Imprimer" of the tab
 // Étiquette of the tartelette and of the cookie, their posters as the core writes them on the
@@ -86,6 +91,7 @@ test("CPT-26.10 AC1, AC2: « Imprimer » on the tartelette's tab opens the sheet
   await expect(sheet).toHaveAccessibleDescription("Tartelette citron meringuée");
   await expect(sheet.getByRole("radiogroup", { name: "Format" }).getByRole("radio")).toHaveText([
     "Affiche",
+    "Étiquettes vitrine",
   ]);
   await expect(sheet.getByRole("radio", { name: "Affiche" })).toBeChecked();
   await expect(previewOf(page)).toHaveAccessibleName(
@@ -211,4 +217,240 @@ test("CPT-26.10 AC5: « Enregistrer en PDF » asks the core to save the poster h
   });
   await save.click();
   await expect(sheetOf(page)).toBeHidden();
+});
+
+// Examples, on the fictional example data set (CPT-26.15): the format "Étiquettes vitrine" of the
+// tartelette's sheet "Imprimer", the labels as the core writes them on the example data for each
+// sheet the steps reach, word for word (window-labels-answered-by-the-core.ts), and the recipes of
+// the station as the core lists them, laid out as `AL-imprimer-vitrine` and `AL-R-ajouter` draw
+// them.
+
+const EVERY_RECIPE = { search: "", toLookAt: false, categoryId: null };
+const EVERY_PART = { labour: true, energy: true, workshop: true };
+
+const rowsOf = (page: Page) =>
+  sheetOf(page).getByRole("list", { name: "Sur la feuille" }).getByRole("listitem");
+const countOf = (page: Page) => sheetOf(page).locator(".window-labels-count");
+const stepperOf = (page: Page, name: string) =>
+  sheetOf(page).getByRole("group", { name: `Étiquettes de ${name}` });
+const popoverOf = (page: Page) => page.getByRole("dialog", { name: "Ajouter une recette" });
+
+/** The poster's sheet answered, then the labels of every sheet the steps reach, and the recipes. */
+function answerTheLabels(page: Page) {
+  answerThePrint(page, TART);
+  answerCommand(page, {
+    command: "listRecipes",
+    arguments: [EVERY_RECIPE, null, EVERY_PART],
+    answer: RECIPES,
+  });
+  for (const { labels, sheet, answer } of WINDOW_LABELS_ANSWERED) {
+    answerCommand(page, { command: "writeWindowLabels", arguments: [labels, sheet], answer });
+  }
+}
+
+/** Opens the sheet of the tartelette's tab, then chooses "Étiquettes vitrine". */
+async function openTheLabels(page: Page, state: string): Promise<void> {
+  await openTheSheet(page, state, TART);
+  await sheetOf(page).getByRole("radio", { name: "Étiquettes vitrine" }).click();
+  await expect(countOf(page)).toHaveText("1 sur 8");
+  await expect(previewOf(page)).toBeVisible();
+}
+
+/** Adds a recipe from the popover of "Ajouter une recette", then waits for its count. */
+async function add(page: Page, name: string, count: string): Promise<void> {
+  await sheetOf(page).getByRole("button", { name: "Ajouter une recette" }).click();
+  await popoverOf(page)
+    .getByRole("option", { name: new RegExp(`^${name}`, "u") })
+    .click();
+  await expect(popoverOf(page)).toBeHidden();
+  await expect(countOf(page)).toHaveText(count);
+}
+
+/** One label more of a recipe, then waits for the count. */
+async function more(page: Page, name: string, count: string): Promise<void> {
+  await stepperOf(page, name).getByRole("button", { name: "Une étiquette de plus" }).click();
+  await expect(countOf(page)).toHaveText(count);
+}
+
+/** The flan, the cookie and the financier added, then each recipe raised to 2: "8 sur 8". */
+async function fillTheSheet(page: Page): Promise<void> {
+  await add(page, "Flan vanille", "2 sur 8");
+  await add(page, "Cookie chocolat", "3 sur 8");
+  await add(page, "Financier", "4 sur 8");
+  await more(page, "Tartelette citron meringuée", "5 sur 8");
+  await more(page, "Flan vanille", "6 sur 8");
+  await more(page, "Cookie chocolat", "7 sur 8");
+  await more(page, "Financier", "8 sur 8");
+}
+
+test("CPT-26.11 AC1, AC5: « Étiquettes vitrine » starts on the tartelette at 1 label, « 1 sur 8 »; « Ajouter une recette » opens the recipes of the station without the tartelette, as AL-R-ajouter lays it out", async ({
+  page,
+}) => {
+  answerTheLabels(page);
+  await openTheLabels(page, "label-print-window-add");
+
+  const sheet = sheetOf(page);
+  await expect(sheet.getByRole("radiogroup", { name: "Format" }).getByRole("radio")).toHaveText([
+    "Affiche",
+    "Étiquettes vitrine",
+  ]);
+  await expect(sheet.getByRole("radio", { name: "Étiquettes vitrine" })).toBeChecked();
+  await expect(rowsOf(page)).toHaveText(["Tartelette citron meringuée1"]);
+  await expect(sheet.locator(".print-sheet-caption")).toHaveText("A4, 8 étiquettes de 105 × 74 mm");
+  await expect(previewOf(page)).toHaveAccessibleName(
+    "Aperçu de la feuille 1 des étiquettes vitrine",
+  );
+  await expect(sheet.getByRole("group", { name: "Feuilles" })).toContainText("1");
+  await expect(sheet.locator(".ui-callout")).toHaveText(VITRINE_TARTELETTE.said ?? "");
+  await expect(sheet.locator(".ui-pager")).toHaveCount(0);
+
+  await sheet.getByRole("button", { name: "Ajouter une recette" }).click();
+  await expect(
+    popoverOf(page).getByRole("combobox", { name: "Chercher une recette" }),
+  ).toBeFocused();
+  const options = popoverOf(page).getByRole("option");
+  await expect(options.first()).toHaveText("Flan vanilleTartes et flans");
+  await expect(options.filter({ hasText: "Tartelette citron meringuée" })).toHaveCount(0);
+  await expect(options).toHaveCount(14);
+  await keepScreen(page);
+});
+
+test("CPT-26.11 AC1: the flan, the cookie and the financier added and each recipe raised to 2, it says « 8 sur 8 » and the preview is full, as AL-imprimer-vitrine lays it out", async ({
+  page,
+}) => {
+  answerTheLabels(page);
+  await openTheLabels(page, "label-print-window");
+
+  await fillTheSheet(page);
+
+  await expect(rowsOf(page)).toHaveText([
+    "Tartelette citron meringuée2",
+    "Flan vanille2",
+    "Cookie chocolat2",
+    "Financier2",
+  ]);
+  await expect(previewOf(page)).toBeVisible();
+  await expect(sheetOf(page).locator(".ui-callout")).toHaveText(VITRINE_TARTELETTE.said ?? "");
+  // The pointer off the last stepper pressed, as the mockup draws no hover.
+  await page.mouse.move(0, 0);
+  await keepScreen(page);
+  // The recipes on the sheet are not offered again.
+  await sheetOf(page).getByRole("button", { name: "Ajouter une recette" }).click();
+  await expect(popoverOf(page).getByRole("option")).toHaveCount(11);
+  await page.keyboard.press("Escape");
+  await expect(popoverOf(page)).toBeHidden();
+  await checkScreen(page);
+});
+
+test("CPT-26.11 AC3: the tartelette raised to 6, it says « 12 sur 16, 2 feuilles » and the pager shows the second sheet", async ({
+  page,
+}) => {
+  answerTheLabels(page);
+  await openTheLabels(page, "label-print-window-two-sheets");
+  await fillTheSheet(page);
+
+  await more(page, "Tartelette citron meringuée", "9 sur 16, 2 feuilles");
+  await more(page, "Tartelette citron meringuée", "10 sur 16, 2 feuilles");
+  await more(page, "Tartelette citron meringuée", "11 sur 16, 2 feuilles");
+  await more(page, "Tartelette citron meringuée", "12 sur 16, 2 feuilles");
+  await expect(sheetOf(page).locator(".ui-pager")).toContainText("Feuille 1 sur 2");
+
+  await sheetOf(page).getByRole("button", { name: "Feuille suivante" }).click();
+
+  await expect(sheetOf(page).locator(".ui-pager")).toContainText("Feuille 2 sur 2");
+  await expect(previewOf(page)).toHaveAccessibleName(
+    "Aperçu de la feuille 2 des étiquettes vitrine",
+  );
+  await keepScreen(page);
+});
+
+test("CPT-26.11 AC3: a recipe brought to 0 leaves the sheet, the tab's recipe included, and nothing is left to print", async ({
+  page,
+}) => {
+  answerTheLabels(page);
+  await openTheLabels(page, "label-print-window-empty");
+  await add(page, "Flan vanille", "2 sur 8");
+
+  await stepperOf(page, "Flan vanille")
+    .getByRole("button", { name: "Une étiquette de moins" })
+    .click();
+  await expect(countOf(page)).toHaveText("1 sur 8");
+  await expect(rowsOf(page)).toHaveText(["Tartelette citron meringuée1"]);
+  await stepperOf(page, "Tartelette citron meringuée")
+    .getByRole("button", { name: "Une étiquette de moins" })
+    .click();
+
+  await expect(countOf(page)).toHaveText("0 sur 8");
+  await expect(rowsOf(page)).toHaveCount(0);
+  await expect(sheetOf(page).getByRole("button", { name: "Imprimer", exact: true })).toBeDisabled();
+  await expect(sheetOf(page).getByRole("button", { name: "Enregistrer en PDF" })).toBeDisabled();
+  await expect(sheetOf(page).locator(".ui-callout")).toHaveCount(0);
+  await checkScreen(page);
+});
+
+test("CPT-26.11 AC4: « Imprimer » with « Feuilles » at 2 sends the labels held and 2 copies to the printer, and the sheet closes", async ({
+  page,
+}) => {
+  answerTheLabels(page);
+  const printed = answerCommand(page, {
+    command: "printDocument",
+    arguments: [VITRINE_TARTELETTE.document ?? "", "Imprimante du bureau", 2],
+    answer: null,
+  });
+  await openTheLabels(page, "label-print-window-sheets");
+
+  await sheetOf(page).getByRole("button", { name: "Une feuille de plus" }).click();
+  await expect(sheetOf(page).getByRole("group", { name: "Feuilles" })).toContainText("2");
+  await sheetOf(page).getByRole("button", { name: "Imprimer", exact: true }).click();
+
+  await expect.poll(() => printed.length).toBe(1);
+  await expect(sheetOf(page)).toBeHidden();
+});
+
+test("CPT-26.11 AC4: « Enregistrer en PDF » asks the core to save the labels held", async ({
+  page,
+}) => {
+  answerTheLabels(page);
+  const saved = answerCommand(page, {
+    command: "saveDocument",
+    arguments: [VITRINE_TARTELETTE.document ?? ""],
+    answer: { outcome: "written", file: "/Exemple/Étiquettes vitrine.pdf" },
+  });
+  await openTheLabels(page, "label-print-window-save");
+
+  await sheetOf(page).getByRole("button", { name: "Enregistrer en PDF" }).click();
+
+  await expect.poll(() => saved.length).toBe(1);
+  await expect(sheetOf(page)).toBeHidden();
+});
+
+test("CPT-26.11 AC5: « Ajouter une recette » is reached with the keyboard, and Enter adds the recipe highlighted", async ({
+  page,
+}) => {
+  answerTheLabels(page);
+  await openTheLabels(page, "label-print-window-keyboard");
+  const more = stepperOf(page, "Tartelette citron meringuée").getByRole("button", {
+    name: "Une étiquette de plus",
+  });
+  await more.focus();
+
+  await page.keyboard.press("Tab");
+  await expect(sheetOf(page).getByRole("button", { name: "Ajouter une recette" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const search = popoverOf(page).getByRole("combobox", { name: "Chercher une recette" });
+  await expect(search).toBeFocused();
+  await expect(popoverOf(page).getByRole("option")).toHaveCount(14);
+  await page.keyboard.press("ArrowDown");
+  await expect(popoverOf(page).getByRole("option", { selected: true })).toHaveText(
+    "Cookie chocolatBiscuits",
+  );
+  await page.keyboard.press("ArrowUp");
+  await expect(popoverOf(page).getByRole("option", { selected: true })).toHaveText(
+    "Flan vanilleTartes et flans",
+  );
+  await page.keyboard.press("Enter");
+
+  await expect(countOf(page)).toHaveText("2 sur 8");
+  await expect(rowsOf(page)).toHaveText(["Tartelette citron meringuée1", "Flan vanille1"]);
+  await checkScreen(page);
 });

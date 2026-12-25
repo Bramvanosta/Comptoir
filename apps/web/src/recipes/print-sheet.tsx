@@ -7,7 +7,6 @@ import {
   PrinterField,
   PrinterIcon,
   printerChosen,
-  Segmented,
   Sheet,
   SheetActions,
   SheetPart,
@@ -15,100 +14,26 @@ import {
   StepDirection,
   Stepper,
 } from "@comptoir/ui";
-import { type ReactElement, useEffect, useMemo, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PagePicture, PosterWritten, PrintColour, PrinterShown } from "../api/bindings.ts";
-import { answerOrError, desktopApi } from "../api/desktop-client.ts";
-import { sent } from "../api/sent.ts";
+import type { PosterWritten, PrintColour, PrinterShown } from "../api/bindings.ts";
+import { desktopApi } from "../api/desktop-client.ts";
 import "../creation/creation.css";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import {
+  FormatField,
+  LabelledSegmented,
+  PaperPreview,
+  PrintFormat,
+  printerErrorOf,
+  usePrinting,
+} from "./print-sheet-parts.tsx";
+import { type RecipeOnTheSheet, WindowLabelsForm } from "./window-labels.tsx";
 import "./print-sheet.css";
 
 /** The copies a print takes, as the core accepts them. */
 const COPIES = { fewest: 1, most: 99 } as const;
-
-/** The one format of the sheet so far: the poster of the allergens (CPT-26.10). */
-const POSTER = "poster";
-
-/** The address in the page of the picture of the page the core drew, revoked once not shown. */
-function useAddressOf(picture: PagePicture | null | undefined): string | undefined {
-  const address = useMemo(() => {
-    if (picture === null || picture === undefined) {
-      return undefined;
-    }
-    const read = atob(picture.base64);
-    const bytes = new Uint8Array(read.length);
-    for (let index = 0; index < read.length; index += 1) {
-      bytes[index] = read.charCodeAt(index);
-    }
-    return URL.createObjectURL(new Blob([bytes], { type: picture.mediaType }));
-  }, [picture]);
-  useEffect(
-    () => () => {
-      if (address !== undefined) {
-        URL.revokeObjectURL(address);
-      }
-    },
-    [address],
-  );
-  return address;
-}
-
-/** A segmented control under its label, as Prune A's `field` draws it. */
-function LabelledSegmented({
-  label,
-  options,
-  value,
-  onValueChange,
-}: {
-  readonly label: string;
-  readonly options: readonly { readonly value: string; readonly label: string }[];
-  readonly value: string;
-  readonly onValueChange: (value: string) => void;
-}): ReactElement {
-  return (
-    <div className="ui-field">
-      <span className="ui-label" aria-hidden="true">
-        {label}
-      </span>
-      <Segmented label={label} options={options} value={value} onValueChange={onValueChange} />
-    </div>
-  );
-}
-
-/** The page of the poster as the core drew it, on its paper, and what the page is under it. */
-function Preview({
-  name,
-  poster,
-}: {
-  readonly name: string;
-  readonly poster: PosterWritten | undefined;
-}): ReactElement {
-  const { t } = useTranslation();
-  const address = useAddressOf(poster?.preview);
-  return (
-    <div className="print-sheet-preview">
-      <div className="print-sheet-paper">
-        {address === undefined ? (
-          poster === undefined ? null : (
-            <p className="print-sheet-missing">{t("recipes.print.previewMissing")}</p>
-          )
-        ) : (
-          <img src={address} alt={t("recipes.print.preview", { name })} />
-        )}
-      </div>
-      {poster === undefined ? null : (
-        <span className="print-sheet-caption">{poster.pageShown}</span>
-      )}
-    </div>
-  );
-}
-
-/** What became of the last "Imprimer" or "Enregistrer en PDF", for the sheet to say it. */
-type Refusal =
-  | { readonly on: "printer"; readonly message: string }
-  | { readonly on: "sheet"; readonly message: string };
 
 /**
  * The form of the sheet: the page of the poster on the left; on the right "Format", "Imprimante",
@@ -120,61 +45,30 @@ type Refusal =
 function PrintForm({
   recipeId,
   name,
+  onFormat,
   onClose,
 }: {
   readonly recipeId: string;
   readonly name: string;
+  readonly onFormat: (format: PrintFormat) => void;
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const [colour, setColour] = useState<PrintColour>("black_and_white");
   const [printer, setPrinter] = useState<string | undefined>(undefined);
   const [copies, setCopies] = useState<number>(COPIES.fewest);
-  const [doing, setDoing] = useState<"printing" | "saving" | undefined>(undefined);
-  const [refusal, setRefusal] = useState<Refusal | undefined>(undefined);
   const printers = useAskedListing<PrinterShown[]>(() => desktopApi.listPrinters());
   const written = useAskedListing<PosterWritten>(
     () => desktopApi.writeAllergenPoster(recipeId, colour),
     { atOnce: colour },
   );
+  const { doing, refusal, print, save } = usePrinting(onClose, printers.readAgain, {
+    print: t("recipes.print.printFailed"),
+    save: t("recipes.print.saveFailed"),
+  });
   const listed = printers.listed ?? [];
   const chosen = printerChosen(listed, printer);
   const poster = written.isAsking ? undefined : written.listed;
-
-  async function print(document: string, on: string): Promise<void> {
-    setDoing("printing");
-    setRefusal(undefined);
-    const done = await sent(() => answerOrError(desktopApi.printDocument(document, on, copies)));
-    setDoing(undefined);
-    if ("data" in done) {
-      onClose();
-      return;
-    }
-    if ("failure" in done && done.failure.kind === "unknown_printer") {
-      setRefusal({ on: "printer", message: done.failure.message });
-      printers.readAgain();
-      return;
-    }
-    setRefusal({
-      on: "sheet",
-      message: "failure" in done ? done.failure.message : t("recipes.print.printFailed"),
-    });
-  }
-
-  async function save(document: string): Promise<void> {
-    setDoing("saving");
-    setRefusal(undefined);
-    const done = await sent(() => answerOrError(desktopApi.saveDocument(document)));
-    setDoing(undefined);
-    if ("data" in done) {
-      // Written, the sheet closes; cancelled or failed, the dialog of the system has said it.
-      if (done.data.outcome === "written") {
-        onClose();
-      }
-      return;
-    }
-    setRefusal({ on: "sheet", message: t("recipes.print.saveFailed") });
-  }
 
   if (written.listed === undefined && written.hasFailed) {
     return (
@@ -183,24 +77,19 @@ function PrintForm({
       </SheetPart>
     );
   }
-  const printerError =
-    refusal?.on === "printer"
-      ? refusal.message
-      : printers.listed !== undefined && listed.length === 0
-        ? t("recipes.print.noPrinter")
-        : undefined;
+  const printerError = printerErrorOf(refusal, printers.listed, t("recipes.print.noPrinter"));
   return (
     <>
       <SheetPart>
         <div className="print-sheet">
-          <Preview name={name} poster={poster} />
+          <PaperPreview
+            picture={poster?.preview}
+            isAnswered={poster !== undefined}
+            name={t("recipes.print.preview", { name })}
+            caption={poster?.pageShown}
+          />
           <div className="print-sheet-fields">
-            <LabelledSegmented
-              label={t("recipes.print.format")}
-              options={[{ value: POSTER, label: t("recipes.print.poster") }]}
-              value={POSTER}
-              onValueChange={() => undefined}
-            />
+            <FormatField format={PrintFormat.Poster} onFormat={onFormat} />
             <PrinterField
               label={t("recipes.print.printer")}
               printers={listed}
@@ -275,7 +164,7 @@ function PrintForm({
           disabled={poster === undefined || chosen === undefined || doing !== undefined}
           onClick={() => {
             if (poster !== undefined && chosen !== undefined) {
-              void print(poster.document, chosen);
+              void print(poster.document, chosen, copies);
             }
           }}
         >
@@ -288,30 +177,34 @@ function PrintForm({
 
 /**
  * "Imprimer", the last button of the toolbar of the tab Étiquette, and the sheet "Imprimer" it
- * opens (`AL-R-affiche`, CPT-26.10): the poster of the allergens of the recipe, one A4 page the
- * core writes, printed on a printer of the system or saved as a PDF.
+ * opens (`AL-R-affiche`, CPT-26.10; `AL-imprimer-vitrine`, CPT-26.11): the poster of the allergens
+ * of the recipe, one A4 page the core writes, or its window labels with those of the recipes
+ * added, printed on a printer of the system or saved as a PDF. It opens on the poster.
  */
-export function PrintSheet({
-  recipeId,
-  name,
-}: {
-  readonly recipeId: string;
-  readonly name: string;
-}): ReactElement {
+export function PrintSheet({ recipe }: { readonly recipe: RecipeOnTheSheet }): ReactElement {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const [format, setFormat] = useState<PrintFormat>(PrintFormat.Poster);
+  const close = () => setIsOpen(false);
   return (
     <Sheet
       trigger={{ label: t("recipes.print.open"), icon: PrinterIcon }}
       title={t("recipes.print.title")}
-      text={name}
+      text={recipe.name}
       badge={{ colour: BadgeColour.Amber, icon: PrinterIcon }}
       width={SheetWidth.Print}
       open={isOpen}
-      onOpenChange={setIsOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        setFormat(PrintFormat.Poster);
+      }}
     >
       {isOpen ? (
-        <PrintForm recipeId={recipeId} name={name} onClose={() => setIsOpen(false)} />
+        format === PrintFormat.Poster ? (
+          <PrintForm recipeId={recipe.id} name={recipe.name} onFormat={setFormat} onClose={close} />
+        ) : (
+          <WindowLabelsForm recipe={recipe} onFormat={setFormat} onClose={close} />
+        )
       ) : null}
     </Sheet>
   );

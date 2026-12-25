@@ -396,6 +396,29 @@ export const catalog = {
       loadFailed: "L'affiche n'a pas pu être écrite.",
       printFailed: "L'affiche n'a pas pu être imprimée.",
       saveFailed: "L'affiche n'a pas pu être enregistrée.",
+      // The format "Étiquettes vitrine" (CPT-26.11): its count, its sheets and what its labels
+      // print of a recipe incomplete written by the core.
+      windowLabels: "Étiquettes vitrine",
+      labelsPreview: "Aperçu de la feuille {{sheet}} des étiquettes vitrine",
+      sheetAt: "Feuille {{sheet}} sur {{sheets}}",
+      previousSheet: "Feuille précédente",
+      nextSheet: "Feuille suivante",
+      onTheSheet: "Sur la feuille",
+      // The stepper of a recipe on the sheet: `Étiquettes de Flan vanille`.
+      labelsOf: "Étiquettes de {{name}}",
+      labelsShown: "{{count}}",
+      fewerLabels: "Une étiquette de moins",
+      moreLabels: "Une étiquette de plus",
+      addRecipe: "Ajouter une recette",
+      searchRecipe: "Chercher une recette",
+      recipesFound: "Recettes",
+      recipesFailed: "Les recettes n'ont pas pu être lues.",
+      sheets: "Feuilles",
+      fewerSheets: "Une feuille de moins",
+      moreSheets: "Une feuille de plus",
+      labelsLoadFailed: "Les étiquettes n'ont pas pu être écrites.",
+      labelsPrintFailed: "Les étiquettes n'ont pas pu être imprimées.",
+      labelsSaveFailed: "Les étiquettes n'ont pas pu être enregistrées.",
     },
     // The chip of the category of a recipe and its popover: the choice of a category.
     category: {
