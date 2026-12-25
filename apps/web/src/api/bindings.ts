@@ -5126,8 +5126,9 @@ export type ScenarioValueChoice = {
 export type ScenarioValueTyped = "percentage" | "number" | "months" | "amount";
 
 /**
- *  An item of the menu bar that applies on some screens only, greyed on the others: the screen
- *  shown says which apply (`enable_menu_items`).
+ *  An item of the menu bar that applies on some screens only, greyed on the others, or that is
+ *  checked on some screens only: the screen shown says which apply and which are checked
+ *  (`enable_menu_items`).
  */
 export type ScreenAction = 
 /**  Imprimer la fiche technique, on the page of a recipe. */
@@ -5145,7 +5146,11 @@ export type ScreenAction =
 /**  Rechercher, on a list that has a search field. */
 "search" | 
 /**  Fiche technique ou édition, on the page of a recipe. */
-"sheet_or_editing";
+"sheet_or_editing" | 
+/**  Étiquette, on the page of a recipe. */
+"label" | 
+/**  The tab Étiquette of a recipe shown, which checks "Étiquette". */
+"label_shown";
 
 /**
  *  A result: what it opens or runs, the key of its icon, its name, and its detail written

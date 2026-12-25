@@ -108,6 +108,10 @@ pub struct Item {
     /// The action of a screen the item waits for: greyed until the screen shown says it applies.
     /// `None` for an item that always applies.
     pub applies_on: Option<ScreenAction>,
+    /// The action of a screen that checks an item drawn with a check mark: checked while the
+    /// screen shown says it, unchecked otherwise. `None` for an item whose mark nothing but its
+    /// menu sets.
+    pub checked_on: Option<ScreenAction>,
 }
 
 /// What a submenu holds, in order.
@@ -174,6 +178,8 @@ pub const PROFITABILITY_MENU_ITEM: &str = "profitability";
 pub const ACTIVITY_MENU_ITEM: &str = "activity";
 /// The id of "Fiche technique ou édition" in Présentation.
 pub const SHEET_OR_EDITING_MENU_ITEM: &str = "sheet-or-editing";
+/// The id of "Étiquette" in Présentation, which opens the tab Étiquette of a recipe (CPT-26.9).
+pub const LABEL_MENU_ITEM: &str = "label";
 /// The id of the submenu "Marge sur le canal" in Présentation.
 pub const CHANNEL_SUBMENU: &str = "channel-of-the-margins";
 /// What the id of a channel under "Marge sur le canal" starts with, its identifier after it.
@@ -249,6 +255,7 @@ pub fn presentation_entries(presentation: &Presentation) -> Vec<Entry> {
                 },
                 shortcut: None,
                 applies_on: None,
+                checked_on: None,
             })
         })
         .collect();
@@ -284,6 +291,14 @@ pub fn menu_bar_showing(presentation: &Presentation) -> Vec<Submenu> {
             Some("CmdOrCtrl+E"),
             Some(ScreenAction::SheetOrEditing),
         ),
+        Entry::Item(Item {
+            id: LABEL_MENU_ITEM.to_string(),
+            title: "Étiquette".to_string(),
+            behaviour: Behaviour::Unchecked,
+            shortcut: Some("Alt+CmdOrCtrl+E"),
+            applies_on: Some(ScreenAction::Label),
+            checked_on: Some(ScreenAction::LabelShown),
+        }),
     ];
     view.extend(presentation_entries(presentation));
     view.extend([
@@ -443,6 +458,7 @@ pub fn recipe_card_menu(menu: &RecipeCardMenu) -> Vec<Entry> {
                 },
                 shortcut: None,
                 applies_on: None,
+                checked_on: None,
             })
         })
         .collect();
@@ -495,6 +511,7 @@ pub fn component_menu(menu: &ComponentMenu) -> Vec<Entry> {
         },
         shortcut: None,
         applies_on: None,
+        checked_on: None,
     })]
 }
 
@@ -527,6 +544,19 @@ pub fn menu_items_enabled(applying: &[ScreenAction]) -> Vec<(String, bool)> {
         .flat_map(Submenu::items)
         .filter_map(|item| {
             item.applies_on
+                .map(|action| (item.id.clone(), applying.contains(&action)))
+        })
+        .collect()
+}
+
+/// Each item of the bar that a screen checks, by its id, with whether the screen shown says it is
+/// checked: the others are unchecked.
+pub fn menu_items_checked(applying: &[ScreenAction]) -> Vec<(String, bool)> {
+    menu_bar()
+        .iter()
+        .flat_map(Submenu::items)
+        .filter_map(|item| {
+            item.checked_on
                 .map(|action| (item.id.clone(), applying.contains(&action)))
         })
         .collect()
@@ -614,6 +644,7 @@ fn own(
         behaviour: Behaviour::Own,
         shortcut,
         applies_on,
+        checked_on: None,
     })
 }
 
@@ -624,5 +655,6 @@ fn native(item: NativeItem, title: &str) -> Entry {
         behaviour: Behaviour::Native(item),
         shortcut: None,
         applies_on: None,
+        checked_on: None,
     })
 }
