@@ -1,7 +1,7 @@
-//! The technical sheet of a recipe (CPT-07.7): the recipe as the window reads it and prints it,
-//! its bases to prepare apart from what to weigh, its steps and the facts of its head written, and
-//! the day at the station, without a cost. The window alone reads it; the local MCP server reads a
-//! recipe through `read_recipe_inner`.
+//! The technical sheet of a recipe (CPT-07.7): the recipe as the window reads it and as the core
+//! prints it (CPT-26.13), its bases to prepare apart from what to weigh, its steps and the facts of
+//! its head written, and the day at the station, without a cost. The window alone reads it; the
+//! local MCP server reads a recipe through `read_recipe_inner`.
 
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -27,32 +27,8 @@ use crate::contract::{
 };
 use crate::recipes::{RecipesPorts, RecipesUnit};
 
-/// Whether the window can print on the system it runs on.
-///
-/// On macOS, `window.print()` reaches Tauri's command `print` of the webview, which wry runs as a
-/// print operation of WKWebView, `printOperation(with:)`, only from macOS 11; before, it does
-/// nothing and says nothing. Elsewhere, and in the browser of the journeys, the page prints itself.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Printing {
-    Available,
-    Unavailable,
-}
-
-impl Printing {
-    /// Printing on the macOS of this version: from 11, or 10.16, which a macOS 11 or later says
-    /// to an application built against an older SDK.
-    #[must_use]
-    pub fn on_macos(major: isize, minor: isize) -> Self {
-        if (major, minor) >= (10, 16) {
-            Self::Available
-        } else {
-            Self::Unavailable
-        }
-    }
-}
-
-/// The technical sheet of the recipe that has the identifier, on the day it is at the station,
-/// saying whether it can be printed there. An ingredient pinned on an offer says the supplier of
+/// The technical sheet of the recipe that has the identifier, on the day it is at the station. An
+/// ingredient pinned on an offer says the supplier of
 /// that offer and its brand, range and label, read from Purchasing for the articles of those
 /// ingredients alone; its note stays on the page of the article. The foot of the printed page
 /// gives the day and the name of the venue, none while it has none.
@@ -62,7 +38,6 @@ pub async fn read_shown_recipe_sheet_inner<U, I, R, S, A, C, P, V, LC, LA, E>(
     offers: &P,
     venue: &V,
     station_time: &dyn StationTime,
-    printing: Printing,
     id: Uuid,
 ) -> Result<ShownRecipeSheet, ErrorDto>
 where
@@ -75,7 +50,7 @@ where
     E: Display,
 {
     let (sheet, _) =
-        sheet_with_its_recipe(ports, labelling, offers, venue, station_time, printing, id).await?;
+        sheet_with_its_recipe(ports, labelling, offers, venue, station_time, id).await?;
     Ok(sheet)
 }
 
@@ -87,7 +62,6 @@ pub(super) async fn sheet_with_its_recipe<U, I, R, S, A, C, P, V, LC, LA, E>(
     offers: &P,
     venue: &V,
     station_time: &dyn StationTime,
-    printing: Printing,
     id: Uuid,
 ) -> Result<(ShownRecipeSheet, RecipeWithComponents), ErrorDto>
 where
@@ -142,7 +116,7 @@ where
         day_shown: shown_day(&today),
         venue_name: venue_name_of(venue).await?,
     };
-    let sheet = sheet_of(&recipe, &suppliers, column, foot, printing);
+    let sheet = sheet_of(&recipe, &suppliers, column, foot);
     Ok((sheet, recipe))
 }
 
@@ -174,7 +148,6 @@ fn sheet_of(
     suppliers: &HashMap<Uuid, PinnedOffer>,
     column: SheetColumn,
     foot: Foot,
-    printing: Printing,
 ) -> ShownRecipeSheet {
     let bases: Vec<BaseOnASheet> = recipe.components.iter().filter_map(base_of).collect();
     let ingredients: Vec<IngredientOnASheet> = recipe
@@ -204,7 +177,6 @@ fn sheet_of(
         values: column.values,
         day_shown: foot.day_shown,
         venue_name: foot.venue_name,
-        print_available: printing == Printing::Available,
     }
 }
 
@@ -325,22 +297,8 @@ pub mod tauri_commands {
             purchasing.unit,
             purchasing.unit,
             purchasing.station_time,
-            printing_of_this_system(),
             id,
         )
         .await
-    }
-
-    /// Whether the window prints on the macOS it runs on, as `NSProcessInfo` gives its version.
-    #[cfg(target_os = "macos")]
-    fn printing_of_this_system() -> super::Printing {
-        let version = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
-        super::Printing::on_macos(version.majorVersion, version.minorVersion)
-    }
-
-    /// The webview of another system prints the page itself.
-    #[cfg(not(target_os = "macos"))]
-    fn printing_of_this_system() -> super::Printing {
-        super::Printing::Available
     }
 }

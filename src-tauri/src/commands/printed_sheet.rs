@@ -38,7 +38,7 @@ use super::allergen_poster::{
 };
 use super::categories::category_of;
 use super::recipe_label::drawn;
-use super::sheet::{Printing, sheet_with_its_recipe};
+use super::sheet::sheet_with_its_recipe;
 use crate::contract::{
     AllergenTag, ArticleType, ErrorDto, PagePicture, PrintColour, PrintedSheetWritten,
     ShownRecipeSheet,
@@ -316,16 +316,8 @@ where
     E: Display,
 {
     let once = ReadOnce::over(labelling.compositions, labelling.articles);
-    let (sheet, recipe) = sheet_with_its_recipe(
-        ports,
-        labelling,
-        offers,
-        venue,
-        station_time,
-        Printing::Available,
-        id,
-    )
-    .await?;
+    let (sheet, recipe) =
+        sheet_with_its_recipe(ports, labelling, offers, venue, station_time, id).await?;
     let categories: HashMap<String, _> = (list_categories(ports.unit).await)
         .map_err(ErrorDto::database)?
         .iter()

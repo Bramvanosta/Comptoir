@@ -26,7 +26,7 @@ use comptoir_kernel::Name;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_labelling::LabellingPorts;
 use comptoir_lib::commands::{
-    Printing, list_appliances_inner, read_recipe_on_its_page_inner, read_shown_recipe_sheet_inner,
+    list_appliances_inner, read_recipe_on_its_page_inner, read_shown_recipe_sheet_inner,
     rename_appliance_inner,
 };
 use comptoir_lib::labelling::LabellingOnSqlite;
@@ -249,7 +249,6 @@ async fn ac2_an_appliance_renamed_is_named_so_by_the_recipe_read_its_page_and_it
             &offers_of(&station),
             &offers_of(&station),
             &station_time,
-            Printing::Available,
             tart,
         )
         .await

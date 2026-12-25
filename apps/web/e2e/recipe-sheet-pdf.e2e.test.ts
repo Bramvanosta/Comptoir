@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "./testing/example-data.ts";
-import { pagesOfAPdf } from "./testing/printed-pages.ts";
+import { pagesOfAPdf } from "./testing/pdf-pages.ts";
 import { checkAndKeepScreen } from "./testing/screen.ts";
 
 // The technical sheet of the tartelette printed from its sheet (CPT-26.13), on the example data,

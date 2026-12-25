@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { useDataChanged } from "../data/data-changed.ts";
-import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
-import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
 import { PageStatus } from "./recipe-page.ts";
 
@@ -45,11 +43,15 @@ async function askForTheSheet(id: string): Promise<SheetPage> {
   return { status: PageStatus.Shown, shown };
 }
 
-/** The badge of a category, none for a recipe in no category. */
-export function badgeOfCategory(category: Category | undefined): BadgeShown | undefined {
-  return category === undefined
-    ? undefined
-    : { colour: CATEGORY_COLOUR[category.colour], icon: categoryIcon(category.icon) };
+/**
+ * What a page leaves in the state of the location of a technical sheet it opens to print it: the
+ * sheet "Imprimer" opens once it shows, as its button "Imprimer" does (CPT-25.27, CPT-26.13).
+ */
+export const PRINT_ASKED = { printAsked: true } as const;
+
+/** Whether the location was opened to print its sheet. */
+export function asksThePrint(state: unknown): boolean {
+  return typeof state === "object" && state !== null && "printAsked" in state;
 }
 
 /** The sheet of a recipe as it is read, and what reads it again once something it shows was changed. */

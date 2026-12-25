@@ -5,7 +5,7 @@ import { generatePath, useLocation, useNavigate } from "react-router";
 import { Path } from "../routes/paths.ts";
 import { useMenuItem } from "../shell/menu-events.tsx";
 import { MenuItem } from "../shell/menu-items.ts";
-import { PRINT_ASKED } from "./print-asked.ts";
+import { PRINT_ASKED } from "./recipe-sheet.ts";
 
 /** The three modes of the page of a recipe, each at its path. */
 export const RecipeMode = {

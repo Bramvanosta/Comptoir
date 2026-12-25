@@ -21,15 +21,15 @@ use crate::commands::{
     undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
 };
 use crate::commands::{
-    DraftCreationPorts, Printing, ShownOn, about_inner, add_component_on_its_page_inner,
-    add_offer_inner, add_purchase_price_inner, add_step_on_its_page_inner,
-    cancel_photo_reading_inner, change_article_on_its_page_inner, change_category_inner,
-    change_component_on_its_page_inner, change_offer_inner, change_recipe_on_its_page_inner,
-    change_step_on_its_page_inner, change_supplier_inner, check_component_quantity_inner,
-    choose_appearance_inner, choose_preferred_offer_inner, correct_purchase_price_inner,
-    create_article_inner, create_category_inner, create_recipe_from_draft_inner,
-    create_recipe_inner, create_supplier_inner, delete_article_inner, delete_offer_inner,
-    delete_recipe_inner, delete_supplier_inner, duplicate_recipe_inner, forgotten_once_created,
+    DraftCreationPorts, ShownOn, about_inner, add_component_on_its_page_inner, add_offer_inner,
+    add_purchase_price_inner, add_step_on_its_page_inner, cancel_photo_reading_inner,
+    change_article_on_its_page_inner, change_category_inner, change_component_on_its_page_inner,
+    change_offer_inner, change_recipe_on_its_page_inner, change_step_on_its_page_inner,
+    change_supplier_inner, check_component_quantity_inner, choose_appearance_inner,
+    choose_preferred_offer_inner, correct_purchase_price_inner, create_article_inner,
+    create_category_inner, create_recipe_from_draft_inner, create_recipe_inner,
+    create_supplier_inner, delete_article_inner, delete_offer_inner, delete_recipe_inner,
+    delete_supplier_inner, duplicate_recipe_inner, forgotten_once_created,
     link_name_to_appliance_inner, list_actors_inner, list_categories_inner,
     list_component_proposals_inner, list_draft_proposals_inner, list_recipe_tiles_inner,
     list_shown_articles_inner, list_shown_changes_inner, list_shown_offers_of_article_inner,
@@ -422,8 +422,6 @@ routes! { shell;
     "delete_recipe" (id) => answer(delete_recipe_inner(&shell.recipes.ports(), id).await);
     "read_recipe_sheet" (id) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
-        // The browser of the journeys prints the page itself.
-        let printing = Printing::Available;
         let on = LabellingOnSqlite::on(purchasing.unit, &shell.database, purchasing.station_time);
         let (compositions, articles) = (on.compositions(), on.facts());
         answer(
@@ -436,7 +434,6 @@ routes! { shell;
                 purchasing.unit,
                 purchasing.unit,
                 purchasing.station_time,
-                printing,
                 id,
             )
             .await,

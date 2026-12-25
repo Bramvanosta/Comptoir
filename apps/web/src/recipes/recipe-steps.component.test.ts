@@ -868,7 +868,6 @@ const SHEET_OF_THE_TART: ShownRecipeSheet = {
   values: { state: "none", shown: "aucune" },
   dayShown: "30 nov. 2026",
   venueName: null,
-  printAvailable: true,
 };
 
 test("CPT-11.7 AC5: with labour left out no step shows labour, the heading says the working time without its cost, and the technical sheet of the tart shows no cost", async ({

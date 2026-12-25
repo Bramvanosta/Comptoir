@@ -14,13 +14,6 @@ body {
   line-height: 1.45;
 }
 
-/* On paper, the page is the white of the paper. */
-@media print {
-  body {
-    background: var(--surface);
-  }
-}
-
 h1 {
   margin: 0;
   font-family: var(--font-display);

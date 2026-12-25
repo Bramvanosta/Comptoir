@@ -272,7 +272,7 @@ pub use settings_window::{
     open_in_claude, put_on_the_pasteboard, read_assistant_entry_inner, read_data_folder_inner,
     show_in_the_finder,
 };
-pub use sheet::{Printing, read_shown_recipe_sheet_inner};
+pub use sheet::read_shown_recipe_sheet_inner;
 pub use sidebar::{ShownOn, read_sidebar_inner};
 pub use spending::{
     read_spending_inner, read_spending_of_supplier_inner,

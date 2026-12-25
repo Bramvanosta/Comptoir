@@ -24,13 +24,11 @@ import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
 import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
-import { asksThePrint } from "./print-asked.ts";
 import { TechnicalSheetPrint } from "./print-sheet.tsx";
 import { useHeadKept } from "./recipe-heads.ts";
 import { RecipeFacts } from "./recipe-facts.tsx";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
-import { RecipePrintedPage } from "./recipe-printed-page.tsx";
-import type { Sheet, SheetShown } from "./recipe-sheet.ts";
+import { asksThePrint, type Sheet, type SheetShown } from "./recipe-sheet.ts";
 import { useRecipesInTheSidebar } from "./recipes-in-the-sidebar.ts";
 import { timesOfAStep } from "./step-time-pills.tsx";
 import "./recipe-sheet.css";
@@ -267,8 +265,7 @@ function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
  * tablet and for paper. Its quantities in a column of 328 points, the bases to prepare apart from
  * what to weigh, its method beside them; nothing is edited and no cost shows. The sidebar gives
  * Recettes its sub-entries, the recipe's category current. Under the quantities, its allergens and
- * its values, each with its detail (CPT-26.7). Its printed page is laid out beside it, which only
- * paper shows.
+ * its values, each with its detail (CPT-26.7). On paper, it is the PDF the core writes (CPT-26.13).
  */
 export function RecipeSheet({
   shown,
@@ -283,11 +280,10 @@ export function RecipeSheet({
   return (
     <Content>
       <SheetToolbar shown={shown} />
-      <div className="recipe-sheet recipe-sheet-on-screen">
+      <div className="recipe-sheet">
         <Quantities shown={shown} onChanged={onChanged} />
         <Method sheet={sheet} />
       </div>
-      <RecipePrintedPage shown={shown} />
     </Content>
   );
 }

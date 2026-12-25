@@ -4836,7 +4836,7 @@ async fn cpt_26_19_ac5_a_recipes_allergens_values_and_label_asked_over_the_loopb
     use comptoir_example_data::recipe_id;
     use comptoir_labelling::LabellingPorts;
     use comptoir_lib::commands::{
-        Printing, read_recipe_allergens_inner, read_recipe_label_inner, read_recipe_values_inner,
+        read_recipe_allergens_inner, read_recipe_label_inner, read_recipe_values_inner,
         read_shown_recipe_sheet_inner,
     };
     use comptoir_lib::labelling::LabellingOnSqlite;
@@ -4861,7 +4861,6 @@ async fn cpt_26_19_ac5_a_recipes_allergens_values_and_label_asked_over_the_loopb
             purchasing.unit,
             purchasing.unit,
             purchasing.station_time,
-            Printing::Available,
             tartelette,
         )
         .await,

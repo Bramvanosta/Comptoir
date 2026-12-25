@@ -191,7 +191,6 @@ const TART: ShownRecipeSheet = {
   values: TART_VALUES_IN_THE_COLUMN,
   dayShown: "30 nov. 2026",
   venueName: null,
-  printAvailable: true,
 };
 
 const DOUGH: ShownRecipeSheet = {
@@ -227,7 +226,6 @@ const DOUGH: ShownRecipeSheet = {
   values: { state: "none", shown: "aucune" },
   dayShown: "30 nov. 2026",
   venueName: null,
-  printAvailable: true,
 };
 
 const sheetPath = (id: string) => generatePath(Path.RecipeSheet, { id });
@@ -639,10 +637,10 @@ test("CPT-26.13 AC4: « Enregistrer en PDF » asks the core to save the sheet he
   await expect(printSheetOf(page)).toBeHidden();
 });
 
-test("CPT-26.13: « Imprimer » shows on every Mac, the core writing the PDF, even where the window could not print", async ({
+test("CPT-26.24 AC3: « Imprimer » shows on every Mac, even where the webview could not print: the sheet the core writes says nothing of the system, the core writing the PDF", async ({
   page,
 }) => {
-  await openTheSheet(page, "no-webview-print", { ...TART, printAvailable: false });
+  await openTheSheet(page, "no-webview-print");
 
   await expect
     .poll(() => buttonsOf(page))

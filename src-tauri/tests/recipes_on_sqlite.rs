@@ -17,7 +17,7 @@ use comptoir_journal::testing::contract::time;
 use comptoir_labelling::LabellingPorts;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    Printing, add_component_inner, add_offer_inner, add_step_inner, change_article_inner,
+    add_component_inner, add_offer_inner, add_step_inner, change_article_inner,
     change_category_inner, change_component_inner, change_component_on_its_page_inner,
     change_recipe_inner, change_step_inner, create_article_inner, create_category_inner,
     create_recipe_inner, create_supplier_inner, create_variants_inner, delete_article_inner,
@@ -1461,7 +1461,6 @@ async fn an_ingredient_asking_for_a_variant_names_it_on_its_page_and_its_sheet_k
             purchasing.unit,
             purchasing.unit,
             purchasing.station_time,
-            Printing::Available,
             id_of(&tart),
         ))
         .await
@@ -1586,7 +1585,6 @@ async fn an_ingredient_pinned_on_an_offer_keeps_it_its_deletion_refused_naming_t
             purchasing.unit,
             purchasing.unit,
             purchasing.station_time,
-            Printing::Available,
             id_of(&tart),
         ))
         .await

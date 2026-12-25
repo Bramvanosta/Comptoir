@@ -16,7 +16,7 @@ use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_labelling::LabellingPorts;
-use comptoir_lib::commands::{Printing, add_step_inner, read_shown_recipe_sheet_inner};
+use comptoir_lib::commands::{add_step_inner, read_shown_recipe_sheet_inner};
 use comptoir_lib::labelling::{CompositionsOfRecipes, FactsOfPurchasing};
 use comptoir_profitability::testing::{InMemoryVenue, a_venue};
 use comptoir_purchasing::testing::InMemoryPurchasing;
@@ -57,18 +57,12 @@ fn a_venue_named(name: &str) -> InMemoryWriteUnit<InMemoryVenue> {
 
 impl InMemory {
     async fn sheet(&self, recipe: &str) -> Result<Value, Value> {
-        self.sheet_where(recipe, Printing::Available).await
-    }
-
-    async fn sheet_where(&self, recipe: &str, printing: Printing) -> Result<Value, Value> {
-        self.sheet_in(recipe, printing, &a_venue_without_a_name())
-            .await
+        self.sheet_in(recipe, &a_venue_without_a_name()).await
     }
 
     async fn sheet_in(
         &self,
         recipe: &str,
-        printing: Printing,
         venue: &InMemoryWriteUnit<InMemoryVenue>,
     ) -> Result<Value, Value> {
         let (offers, station_time) = (no_offer(), at_the_station());
@@ -92,7 +86,6 @@ impl InMemory {
             &offers,
             venue,
             &station_time,
-            printing,
             id_of(recipe),
         ))
         .await
@@ -185,11 +178,7 @@ async fn cpt_12_6_ac4_the_foot_of_the_sheet_gives_the_name_of_the_venue_beside_t
     let station = InMemory::with_a_tart().await;
 
     let named = station
-        .sheet_in(
-            &id(TART),
-            Printing::Available,
-            &a_venue_named("Pâtisserie exemple"),
-        )
+        .sheet_in(&id(TART), &a_venue_named("Pâtisserie exemple"))
         .await
         .expect("the sheet");
 
@@ -205,7 +194,6 @@ async fn cpt_12_6_ac4_a_venue_without_a_name_gives_none_at_the_foot_of_the_sheet
     let before_the_venue = station
         .sheet_in(
             &id(TART),
-            Printing::Available,
             &InMemoryWriteUnit::new(InMemoryVenue::default(), recorder()),
         )
         .await
@@ -278,29 +266,6 @@ async fn cpt_07_7_the_sheet_of_a_recipe_no_one_has_is_refused_unknown_recipe() {
     let refused = station.sheet(&id(0xb9)).await;
 
     assert_eq!(refused, Err(unknown_recipe(0xb9)));
-}
-
-#[tokio::test]
-async fn cpt_07_7_the_sheet_says_whether_the_system_can_print_it() {
-    let station = InMemory::with_a_tart().await;
-
-    let printable = station.sheet(&id(TART)).await.expect("the sheet");
-    let unprintable = station
-        .sheet_where(&id(TART), Printing::Unavailable)
-        .await
-        .expect("the sheet");
-
-    assert_eq!(printable["printAvailable"], true);
-    assert_eq!(unprintable["printAvailable"], false);
-}
-
-#[test]
-fn cpt_07_7_a_mac_prints_its_webview_from_macos_11_or_the_10_16_it_says_to_an_older_build() {
-    assert_eq!(Printing::on_macos(10, 13), Printing::Unavailable);
-    assert_eq!(Printing::on_macos(10, 15), Printing::Unavailable);
-    assert_eq!(Printing::on_macos(10, 16), Printing::Available);
-    assert_eq!(Printing::on_macos(11, 0), Printing::Available);
-    assert_eq!(Printing::on_macos(26, 1), Printing::Available);
 }
 
 /// CPT-26.19 AC1: the column of the tartelette's sheet says its allergens, each with its cereals,

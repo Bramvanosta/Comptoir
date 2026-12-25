@@ -97,6 +97,4 @@ pub struct ShownRecipeSheet {
     pub values: SheetValues,
     pub day_shown: String,
     pub venue_name: Option<String>,
-    /// Whether the window can print on the system it runs on: `Imprimer` shows only then.
-    pub print_available: bool,
 }

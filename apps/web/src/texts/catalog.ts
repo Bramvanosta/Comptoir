@@ -336,9 +336,6 @@ export const catalog = {
       subtitle: "{{category}}, {{batch}} par fournée",
       noComponent: "Aucun composant pour l'instant.",
       noStep: "Aucune étape pour l'instant.",
-      // The foot of the printed page, the day written by the core: `Fiche du 30 nov. 2026`.
-      printedOn: "Fiche du {{day}}",
-      printedOnAt: "{{venue}}, fiche du {{day}}",
       // The allergens and the values in the narrow column, and their two details (CPT-26.7,
       // `AL-fiche`, `AL-detail-allergenes`, `AL-detail-valeurs`): every count, tag, figure and
       // sentence is the core's.
