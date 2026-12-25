@@ -5,6 +5,7 @@
 mod about;
 mod appearance;
 mod appliances;
+mod article_facts;
 mod articles;
 mod assistant;
 mod assistant_names;

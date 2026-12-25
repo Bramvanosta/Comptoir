@@ -672,6 +672,8 @@ impl ComptoirMcp {
             article_type: input.article_type,
             unit: input.unit,
             icon: input.icon,
+            // The facts for the label reach the assistant with CPT-26.14.
+            ..ArticleChange::default()
         };
         answer_of(change_article_inner(&self.purchasing().ports().await, input.id, change).await)
     }

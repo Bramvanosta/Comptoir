@@ -488,8 +488,12 @@ fn values_or_a_name_on_the_label_given_to_a_packaging_are_refused_not_a_food() {
     assert_eq!(
         (values, label_name),
         (
-            ChangeArticleOutcome::NotAFood,
-            ChangeArticleOutcome::NotAFood
+            ChangeArticleOutcome::NotAFood {
+                field: ArticleField::Nutrition
+            },
+            ChangeArticleOutcome::NotAFood {
+                field: ArticleField::LabelName
+            }
         )
     );
     assert!(given.recorded().is_empty());

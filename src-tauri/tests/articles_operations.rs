@@ -23,7 +23,8 @@ use comptoir_purchasing::ArticleUse;
 use comptoir_purchasing::testing::InMemoryArticleUses;
 use serde_json::{Value, json};
 use support::{
-    InMemory, arguments, example_id, id_of, json_of, of, offer_added, price_added, unreadable,
+    InMemory, OnSqlite, arguments, example_id, id_of, json_of, of, offer_added, price_added,
+    unreadable,
 };
 
 const FIRST_ARTICLE: &str = "00000000-0000-4000-8000-000000000001";
@@ -1241,6 +1242,9 @@ async fn cpt_23_4_ac3_answers_each_unit_price_written_for_its_reference_quantity
                 "variantName": null,
             },
             "unitPrice": priced("9,40\u{a0}€ / kg"),
+            "allergensShown": { "shown": "Pas saisis", "tone": "warn" },
+            "energyShown": null,
+            "toComplete": true,
         })
     );
     assert_eq!(
@@ -1305,8 +1309,14 @@ async fn cpt_23_5_answers_the_article_on_its_page_with_the_values_of_its_convers
     .await
     .expect("the flour");
 
-    let read =
+    let mut read =
         as_json(read_article_on_its_page_inner(&station.ports(), id_of(FIRST_ARTICLE)).await);
+    // Its facts for the label, not typed, which the cases of CPT-26.17 read.
+    let facts = read
+        .as_mut()
+        .ok()
+        .and_then(|page| page.as_object_mut())
+        .and_then(|page| page.remove("facts"));
     let change: ArticleChange = arguments(json!({
         "pieceWeight": { "value": "2,5", "unit": "kilogram" },
         "litreWeight": null,
@@ -1329,6 +1339,14 @@ async fn cpt_23_5_answers_the_article_on_its_page_with_the_values_of_its_convers
             "conversions": ["pieceWeight", "litreWeight"],
             "variants": [],
         }))
+    );
+    let facts = facts.expect("the facts of an ingredient");
+    assert_eq!(
+        (&facts["allergens"], &facts["values"]),
+        (
+            &json!({ "state": "not_typed", "shown": "Pas saisis" }),
+            &json!({ "state": "not_typed", "shown": "Pas saisis" })
+        )
     );
     assert_eq!(
         changed.expect("changed")["pieceWeight"],
@@ -2086,4 +2104,422 @@ async fn cpt_15_13_ac4_the_merge_previewed_says_its_note_and_without_a_recipe_ho
             "Une recette qui contient les deux garde ses deux lignes. La fusion s'annule depuis Activit\u{E9}."
         )
     );
+}
+
+// ---------- CPT-26.17: the allergens and values of an article on the commands ----------
+
+/// The articles of the example data listed, read on their page and changed through the operations
+/// of the commands, on the ports given: in memory or on SQLite, answering alike.
+mod facts {
+    use std::fmt::Display;
+
+    use comptoir_example_data::article_id;
+    use comptoir_lib::commands::{
+        change_article_on_its_page_inner, list_shown_articles_inner, read_article_on_its_page_inner,
+    };
+    use comptoir_lib::contract::ArticleChange;
+    use comptoir_lib::purchasing::{PurchasingPorts, PurchasingUnit};
+    use comptoir_purchasing::{ArticleSales, ArticleUses};
+    use serde_json::{Value, json};
+    use uuid::Uuid;
+
+    use super::support::{arguments, json_of};
+
+    /// The rows of the list of every article, by name, and the list itself.
+    pub async fn listed<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>) -> Value
+    where
+        U: PurchasingUnit<E>,
+        E: Display,
+    {
+        let filter = arguments(json!({ "search": "", "type": null, "without": null }));
+        json_of(
+            list_shown_articles_inner(ports, filter)
+                .await
+                .expect("the list"),
+        )
+    }
+
+    /// What a row of the list says of its facts: its allergens, its energy and whether it is to
+    /// complete.
+    pub fn row_of(list: &Value, name: &str) -> Value {
+        let row = list["articles"]
+            .as_array()
+            .expect("the articles")
+            .iter()
+            .find(|row| row["name"] == json!(name))
+            .unwrap_or_else(|| panic!("the row of {name}"));
+        json!({
+            "allergensShown": row["allergensShown"],
+            "energyShown": row["energyShown"],
+            "toComplete": row["toComplete"],
+        })
+    }
+
+    pub async fn page<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>, id: Uuid) -> Value
+    where
+        U: PurchasingUnit<E>,
+        E: Display,
+    {
+        json_of(
+            read_article_on_its_page_inner(ports, id)
+                .await
+                .expect("the page"),
+        )
+    }
+
+    /// The change asked, as the sheet sends it: the page it answers, or its refusal, as JSON.
+    pub async fn changed<U, A, R, C, E>(
+        ports: &PurchasingPorts<'_, U, A, R, C>,
+        id: Uuid,
+        change: Value,
+    ) -> Result<Value, Value>
+    where
+        U: PurchasingUnit<E>,
+        A: ArticleUses<U::Stores, Error = E>,
+        C: ArticleSales<U::Stores, Error = E>,
+        E: Display,
+    {
+        let change: ArticleChange = arguments(change);
+        change_article_on_its_page_inner(ports, id, change)
+            .await
+            .map(json_of)
+            .map_err(json_of)
+    }
+
+    /// AC1: the rows of the chocolat, the sucre, the farine, the citron vert and the boîte, and the
+    /// count of the articles to complete.
+    pub async fn ac1<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>)
+    where
+        U: PurchasingUnit<E>,
+        E: Display,
+    {
+        let list = listed(ports).await;
+        let row = |shown: Value, tone: &str, energy: Value, to_complete: bool| {
+            json!({
+                "allergensShown": { "shown": shown, "tone": tone },
+                "energyShown": energy,
+                "toComplete": to_complete,
+            })
+        };
+
+        assert_eq!(
+            [
+                row_of(&list, "Chocolat noir 64 %"),
+                row_of(&list, "Sucre semoule"),
+                row_of(&list, "Farine T55"),
+                row_of(&list, "Citron vert"),
+                row_of(&list, "Chocolat en poudre"),
+            ],
+            [
+                row(
+                    json!("Soja, lait, traces de fruits \u{E0} coque"),
+                    "plain",
+                    json!("565 kcal"),
+                    false
+                ),
+                row(json!("aucun"), "muted", json!("400 kcal"), false),
+                row(
+                    json!("Gluten (bl\u{E9})"),
+                    "plain",
+                    json!("349 kcal"),
+                    false
+                ),
+                row(json!("Pas saisis"), "warn", Value::Null, true),
+                row(json!("Traces de lait"), "plain", json!("400 kcal"), false),
+            ]
+        );
+        assert_eq!(
+            row_of(&list, "Bo\u{EE}te \u{E0} tartelette"),
+            json!({ "allergensShown": null, "energyShown": null, "toComplete": false })
+        );
+        assert_eq!(list["toCompleteShown"], json!("1"));
+    }
+
+    /// The lines of the values of the chocolat noir 64 %.
+    fn chocolate_lines() -> Value {
+        json!([
+            { "label": "\u{C9}nergie", "value": "565 kcal", "detail": null },
+            { "label": "Mati\u{E8}res grasses", "value": "41 g", "detail": "dont satur\u{E9}es 25 g" },
+            { "label": "Glucides", "value": "38 g", "detail": "dont sucres 34 g" },
+            { "label": "Prot\u{E9}ines", "value": "8,1 g", "detail": null },
+            { "label": "Sel", "value": "0,02 g", "detail": null },
+        ])
+    }
+
+    /// AC2: the inspector of the chocolat noir 64 %, its allergens, its values and where they come
+    /// from; the farine T55 says its cereal; and the form of the sheet holds what is typed and
+    /// offers the six cereals and the eight nuts with their words.
+    pub async fn ac2<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>)
+    where
+        U: PurchasingUnit<E>,
+        E: Display,
+    {
+        let chocolate = page(ports, article_id::CHOCOLAT).await;
+        let flour = page(ports, article_id::FARINE).await;
+
+        assert_eq!(
+            chocolate["facts"]["allergens"],
+            json!({
+                "state": "typed",
+                "countShown": "2 sur 14",
+                "contained": [
+                    { "key": "soybeans", "icon": "bean", "shown": "Soja" },
+                    { "key": "milk", "icon": "milk", "shown": "Lait" },
+                ],
+                "traces": [
+                    { "key": "nuts", "icon": "nut", "shown": "traces de fruits \u{E0} coque" },
+                ],
+                "noneShown": null,
+            })
+        );
+        assert_eq!(
+            chocolate["facts"]["values"],
+            json!({
+                "state": "typed",
+                "lines": chocolate_lines(),
+                "source": {
+                    "source": "\u{C9}tiquette du fournisseur",
+                    "detail": "Chocolatier exemple, sac de 5 kg",
+                    "day": "30 nov. 2026",
+                },
+            })
+        );
+        assert_eq!(
+            flour["facts"]["allergens"]["contained"],
+            json!([{ "key": "gluten", "icon": "wheat", "shown": "Gluten (bl\u{E9})" }])
+        );
+        let form = &chocolate["facts"]["form"];
+        assert_eq!(
+            (
+                &form["labelName"],
+                &form["allergens"],
+                &form["traces"],
+                &form["values"]["protein"],
+                &form["valuesSource"]
+            ),
+            (
+                &json!(
+                    "chocolat noir 64 % (p\u{E2}te de cacao, sucre, beurre de cacao, \u{E9}mulsifiant : l\u{E9}cithine de *soja*, *lait* entier en poudre)"
+                ),
+                &json!(["soybeans", "milk"]),
+                &json!(["nuts"]),
+                &json!("8,1"),
+                &json!("supplier_label"),
+            )
+        );
+        let words = |choices: &Value| -> Vec<Value> {
+            choices
+                .as_array()
+                .expect("the choices")
+                .iter()
+                .map(|choice| choice["name"].clone())
+                .collect()
+        };
+        assert_eq!(
+            words(&form["cerealChoices"]),
+            [
+                "Bl\u{E9}",
+                "Seigle",
+                "Orge",
+                "Avoine",
+                "\u{C9}peautre",
+                "Kamut"
+            ]
+        );
+        assert_eq!(
+            words(&form["nutChoices"]),
+            [
+                "Amandes",
+                "Noisettes",
+                "Noix",
+                "Noix de cajou",
+                "Noix de p\u{E9}can",
+                "Noix du Br\u{E9}sil",
+                "Pistaches",
+                "Noix de macadamia"
+            ]
+        );
+        assert_eq!(form["allergenChoices"].as_array().map(Vec::len), Some(14));
+        assert_eq!(flour["facts"]["form"]["cereals"], json!(["wheat"]));
+    }
+
+    /// The seven values of a citron vert from a reference table, as an example, the salt left out
+    /// when asked.
+    pub fn lime_values(with_the_salt: bool) -> Value {
+        let mut values = json!({
+            "energy": "30", "fat": "0,2", "saturates": "0", "carbohydrate": "1,9",
+            "sugars": "1,7", "protein": "0,7",
+        });
+        if with_the_salt {
+            values["salt"] = json!("0");
+        }
+        values
+    }
+
+    /// AC3, on the article: the citron vert changed with none and seven values reads "aucun sur
+    /// 14" and its values, and is no longer to complete.
+    pub async fn ac3<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>)
+    where
+        U: PurchasingUnit<E>,
+        A: ArticleUses<U::Stores, Error = E>,
+        C: ArticleSales<U::Stores, Error = E>,
+        E: Display,
+    {
+        let changed = changed(
+            ports,
+            article_id::CITRON_VERT,
+            json!({
+                "allergens": [], "traces": [],
+                "nutrition": lime_values(true), "valuesSource": "reference_table",
+            }),
+        )
+        .await
+        .expect("the change");
+
+        assert_eq!(
+            (
+                &changed["facts"]["allergens"],
+                &changed["facts"]["values"]["lines"][0],
+                &changed["facts"]["values"]["source"]["source"],
+                &changed["facts"]["values"]["source"]["detail"],
+            ),
+            (
+                &json!({
+                    "state": "typed",
+                    "countShown": "aucun sur 14",
+                    "contained": [],
+                    "traces": [],
+                    "noneShown": "Ne contient aucun des 14, ni trace.",
+                }),
+                &json!({ "label": "\u{C9}nergie", "value": "30 kcal", "detail": null }),
+                &json!("Table de r\u{E9}f\u{E9}rence"),
+                &Value::Null,
+            )
+        );
+        let list = listed(ports).await;
+        assert_eq!(
+            (
+                row_of(&list, "Citron vert"),
+                list["toCompleteShown"].clone()
+            ),
+            (
+                json!({
+                    "allergensShown": { "shown": "aucun", "tone": "muted" },
+                    "energyShown": "30 kcal",
+                    "toComplete": false,
+                }),
+                Value::Null
+            )
+        );
+    }
+
+    fn refused(kind: &str, field: &str, message: &str) -> Value {
+        json!({ "kind": kind, "message": message, "data": { "field": field } })
+    }
+
+    /// AC4: six values refused `incomplete_values` on `salt`, gluten without a cereal
+    /// `kinds_missing` on `cereals`, a key none of the cereals `invalid_allergen` on `cereals`, a
+    /// trace also contained `invalid_traces`, and allergens, values or a name on the label for a
+    /// packaging `not_a_food` on the field given; each with the core's sentence, nothing written.
+    pub async fn ac4<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>)
+    where
+        U: PurchasingUnit<E>,
+        A: ArticleUses<U::Stores, Error = E>,
+        C: ArticleSales<U::Stores, Error = E>,
+        E: Display,
+    {
+        let lime = article_id::CITRON_VERT;
+        let a_box = article_id::BOITE_A_TARTELETTE;
+        let box_said = |what: &str| {
+            format!(
+                "The article \"Bo\u{EE}te \u{E0} tartelette\" is packaging, which holds no {what}."
+            )
+        };
+        let cases = [
+            (
+                lime,
+                json!({ "nutrition": lime_values(false), "valuesSource": "reference_table" }),
+                refused(
+                    "incomplete_values",
+                    "salt",
+                    "The values are typed together, with their source, or not at all: the salt missing.",
+                ),
+            ),
+            (
+                lime,
+                json!({ "allergens": ["gluten"] }),
+                refused(
+                    "kinds_missing",
+                    "cereals",
+                    "The article contains Gluten: say which, among bl\u{E9}, seigle, orge, avoine, \u{E9}peautre, kamut.",
+                ),
+            ),
+            (
+                lime,
+                json!({ "allergens": ["gluten"], "cereals": ["rice"] }),
+                refused(
+                    "invalid_allergen",
+                    "cereals",
+                    "The cereal \"rice\" is none of the six of Annex II.",
+                ),
+            ),
+            (
+                lime,
+                json!({ "allergens": ["milk"], "traces": ["milk"] }),
+                refused(
+                    "invalid_traces",
+                    "traces",
+                    "An allergen the article contains is not also a trace: Lait.",
+                ),
+            ),
+            (
+                a_box,
+                json!({ "allergens": [] }),
+                refused("not_a_food", "allergens", &box_said("allergens")),
+            ),
+            (
+                a_box,
+                json!({ "nutrition": lime_values(true), "valuesSource": "estimated" }),
+                refused("not_a_food", "nutrition", &box_said("nutrition values")),
+            ),
+            (
+                a_box,
+                json!({ "labelName": "bo\u{EE}te" }),
+                refused("not_a_food", "labelName", &box_said("name on a label")),
+            ),
+        ];
+        let before = listed(ports).await;
+        for (id, change, refusal) in cases {
+            let answered = changed(ports, id, change.clone()).await;
+            assert_eq!(answered, Err(refusal), "{change}");
+        }
+        assert_eq!(listed(ports).await, before, "nothing written");
+    }
+}
+
+#[tokio::test]
+async fn cpt_26_17_ac1_the_articles_are_listed_with_their_allergens_their_energy_and_those_to_complete()
+ {
+    facts::ac1(&InMemory::of_the_example_data().ports()).await;
+    facts::ac1(&OnSqlite::of_the_example_data().await.ports().await).await;
+}
+
+#[tokio::test]
+async fn cpt_26_17_ac2_the_page_of_an_article_gives_its_allergens_its_values_their_source_and_its_form()
+ {
+    facts::ac2(&InMemory::of_the_example_data().ports()).await;
+    facts::ac2(&OnSqlite::of_the_example_data().await.ports().await).await;
+}
+
+#[tokio::test]
+async fn cpt_26_17_ac3_the_citron_vert_typed_with_none_and_seven_values_reads_aucun_and_its_values()
+{
+    facts::ac3(&InMemory::of_the_example_data().ports()).await;
+    facts::ac3(&OnSqlite::of_the_example_data().await.ports().await).await;
+}
+
+#[tokio::test]
+async fn cpt_26_17_ac4_each_refusal_of_the_facts_is_its_kind_of_the_typed_error_on_its_field() {
+    facts::ac4(&InMemory::of_the_example_data().ports()).await;
+    facts::ac4(&OnSqlite::of_the_example_data().await.ports().await).await;
 }

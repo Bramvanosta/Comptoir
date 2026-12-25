@@ -21,7 +21,6 @@ use super::articles::{
     Weights, changed_weight, failed, read_article_on_its_page_inner, uses_of_an_article, weight,
 };
 use super::input::{LONGEST_NAME_READ, name_refused, typed_bounded};
-use super::offers::offers_and_variants_of_article;
 use super::unit_prices::unit_price_of;
 use crate::contract::{
     ArticleOnItsPage, ErrorDto, Quantity, ShownVariant, ShownWeight, Variant, VariantAddition,
@@ -73,19 +72,6 @@ pub(super) fn variant_of(listed: &ListedVariant) -> Variant {
         litre_weight: listed.variant.litre_weight().map(Quantity::of),
         unit_price: listed.unit_price.as_ref().map(unit_price_of),
     }
-}
-
-/// The variants of the article that has the identifier as its page shows them, in their order.
-pub(super) async fn shown_variants_of<U, A, R, C, E>(
-    ports: &PurchasingPorts<'_, U, A, R, C>,
-    article_id: Uuid,
-) -> Result<Vec<ShownVariant>, ErrorDto>
-where
-    U: PurchasingUnit<E>,
-    E: Display,
-{
-    let listed = offers_and_variants_of_article(ports, article_id).await?;
-    Ok(listed.variants.iter().map(shown_variant).collect())
 }
 
 /// Makes the first two variants of the article that has the identifier: the one its current offers

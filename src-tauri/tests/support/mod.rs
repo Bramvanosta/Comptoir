@@ -9,7 +9,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use comptoir_example_data::example_data;
+use comptoir_example_data::{
+    ExampleAllergens, ExampleArticleType, ExampleData, ExampleNutrition, example_data,
+};
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
 use comptoir_journal::{
@@ -57,11 +59,13 @@ use comptoir_profitability::{
     change_channel, create_channel, sell_product, set_product_vat_rate,
 };
 use comptoir_purchasing::testing::{
-    InMemoryArticleSales, InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, day,
+    InMemoryArticleSales, InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing,
+    a_purchase_price, a_supplier, an_article, an_offer, day,
 };
 use comptoir_purchasing::{
-    AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, OfferDetails,
-    PurchasePriceRepository, add_offer, add_purchase_price,
+    AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, Allergen,
+    Allergens, ArticleType, Cereal, Nut, NutritionChange, NutritionValues, OfferDetails,
+    PurchasePriceRepository, SourcedValues, ValuesSource, add_offer, add_purchase_price,
 };
 use comptoir_requests::testing::{a_request, a_request_id, a_write_id};
 use comptoir_requests::{Request, RequestReading, RequestRepository, RequestState};
@@ -130,12 +134,26 @@ impl InMemory {
 
     /// Purchasing in memory where these uses are told besides the offers.
     pub fn used(uses: InMemoryArticleUses) -> Self {
+        Self::holding(InMemoryPurchasing::default(), uses)
+    }
+
+    /// Purchasing in memory holding the example data set, its suppliers, its articles with their
+    /// facts for the label, its offers and its prices, as the loading command keeps them
+    /// (CPT-26.17).
+    pub fn of_the_example_data() -> Self {
+        Self::holding(
+            example_purchasing(&example_data()),
+            InMemoryArticleUses::default(),
+        )
+    }
+
+    fn holding(stores: InMemoryPurchasing, uses: InMemoryArticleUses) -> Self {
         let recorder = ChangeRecorder::new(
             Arc::new(FixedClock::at(time(NOW))),
             Arc::new(IdsInOrder::default()),
             example_station(),
         );
-        let unit = InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder);
+        let unit = InMemoryWriteUnit::new(stores, recorder);
         let uses_reading = InMemoryArticleUsesReading {
             unit: unit.clone(),
             uses: uses.clone(),
@@ -205,6 +223,112 @@ impl InMemory {
     }
 }
 
+/// The stores of Purchasing holding the example data set, as the loading command keeps it: its
+/// suppliers, its articles with their allergens, their values and their names on the label, its
+/// offers and its prices.
+fn example_purchasing(set: &ExampleData) -> InMemoryPurchasing {
+    let mut stores = InMemoryPurchasing::default();
+    for supplier in &set.suppliers {
+        let built = a_supplier()
+            .with_id(supplier.id.into())
+            .named(supplier.name);
+        let built = match supplier.note {
+            Some(note) => built.noted(note),
+            None => built,
+        };
+        stores = stores.holding_supplier(built.build());
+    }
+    for article in &set.articles {
+        let article_type = match article.r#type {
+            ExampleArticleType::Ingredient => ArticleType::Ingredient,
+            ExampleArticleType::Packaging => ArticleType::Packaging,
+            ExampleArticleType::ResoldAsItIs => ArticleType::ResoldAsItIs,
+        };
+        let mut built = an_article()
+            .with_id(article.id.into())
+            .named(article.name)
+            .of_type(article_type)
+            .dosed_in(article.unit);
+        if let Some(weight) = &article.piece_weight {
+            built = built.with_piece_weight(weight.clone());
+        }
+        if let Some(allergens) = &article.allergens {
+            built = built.with_allergens(example_allergens(allergens));
+        }
+        if let Some(nutrition) = &article.nutrition {
+            built = built.with_values(example_values(nutrition));
+        }
+        if let Some(typed) = article.label_name {
+            built = built.with_label_name(typed);
+        }
+        stores = stores.holding_article(built.build());
+    }
+    for offer in &set.offers {
+        let built = an_offer()
+            .with_id(offer.id.into())
+            .of_article(offer.article_id.into())
+            .from_supplier(offer.supplier_id.into())
+            .packed_by(offer.pack_size.clone())
+            .in_a_pack_named(offer.pack_name);
+        let built = if offer.is_preferred {
+            built.preferred()
+        } else {
+            built
+        };
+        stores = stores.holding_offer(built.build());
+    }
+    for price in &set.purchase_prices {
+        let built = a_purchase_price()
+            .with_id(price.id.into())
+            .of_offer(price.offer_id.into())
+            .dated(&price.date.to_string())
+            .of(price.amount.clone());
+        stores = stores.holding_purchase_price(built.build());
+    }
+    stores
+}
+
+/// The allergens of an article of the set, read by their keys.
+fn example_allergens(allergens: &ExampleAllergens) -> Allergens {
+    let allergen = |key: &str| Allergen::of_key(key).expect("an allergen of the set");
+    Allergens::typed(
+        allergens.contained.iter().map(|a| allergen(a.key())),
+        allergens
+            .cereals
+            .iter()
+            .map(|c| Cereal::of_key(c.key()).expect("a cereal of the set")),
+        allergens
+            .nuts
+            .iter()
+            .map(|n| Nut::of_key(n.key()).expect("a nut of the set")),
+        allergens.traces.iter().map(|a| allergen(a.key())),
+    )
+    .unwrap_or_else(|refusal| panic!("the allergens of the set: {}", refusal.message))
+}
+
+/// The values of an article of the set, with their source, their day and their offer.
+fn example_values(nutrition: &ExampleNutrition) -> SourcedValues {
+    let change = NutritionChange {
+        energy: Some(nutrition.energy.clone()),
+        fat: Some(nutrition.fat.clone()),
+        saturates: Some(nutrition.saturates.clone()),
+        carbohydrate: Some(nutrition.carbohydrate.clone()),
+        sugars: Some(nutrition.sugars.clone()),
+        protein: Some(nutrition.protein.clone()),
+        salt: Some(nutrition.salt.clone()),
+    };
+    let values = NutritionValues::typed(&change)
+        .unwrap_or_else(|refusal| panic!("the values of the set: {}", refusal.message))
+        .expect("seven values");
+    let source = ValuesSource::of_key(nutrition.source.key()).expect("a source of the set");
+    SourcedValues::of(
+        values,
+        source,
+        nutrition.date,
+        nutrition.offer_id.map(Into::into),
+    )
+}
+
 /// What an entry of the change journal in memory says: who wrote what, how, and its fields.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Write {
@@ -236,12 +360,27 @@ pub struct KeptEntry {
 
 impl OnSqlite {
     pub async fn new() -> Self {
+        Self::opened(false).await
+    }
+
+    /// Purchasing on the example data set, loaded through the use cases of the three contexts
+    /// (CPT-26.17).
+    pub async fn of_the_example_data() -> Self {
+        Self::opened(true).await
+    }
+
+    async fn opened(with_the_example_data: bool) -> Self {
         let folder = TempDir::new().expect("a temporary folder");
         let database = Database::open(folder.path()).await.expect("the database");
         let station = database
             .station(&UuidV7Generator)
             .await
             .expect("the station");
+        if with_the_example_data {
+            load_example_data(&database, station, &example_data())
+                .await
+                .expect("the set loaded");
+        }
         let purchasing = Purchasing::of_the_person_at_the_station(
             &database,
             station,

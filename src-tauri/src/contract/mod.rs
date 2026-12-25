@@ -6,6 +6,7 @@
 mod about;
 mod appearance;
 mod appliances;
+mod article_facts;
 mod articles;
 mod assistant;
 mod categories;
@@ -65,6 +66,11 @@ pub use appliances::{
     ApplianceRenaming, AppliancesOnTheirPage, KwhPriceCorrection, KwhPriceOnTheAppliances,
     KwhPriceSetting, RecipesUsingTheAppliance, ShownAppliance, ShownApplianceEnergy, ShownKwhPrice,
     ShownKwhPriceValue, ShownNameWithoutAnAppliance, ShownStepHoldingAName, ShownUseOfAnAppliance,
+};
+pub use article_facts::{
+    AllergenChoice, AllergenTag, ArticleAllergensShown, ArticleFacts, ArticleFactsForm,
+    ArticleValuesShown, FactChoice, FactsTone, ShownAllergens, TypedValues, ValuesInTheirFields,
+    ValuesLine, ValuesSourceShown,
 };
 pub use articles::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,

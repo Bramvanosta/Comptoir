@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use comptoir_icons::IconKey;
 use comptoir_kernel::Refusal;
 
 /// One of the fourteen allergens of Annex II of Regulation (EU) 1169/2011, in its order, which the
@@ -84,6 +85,28 @@ impl Allergen {
     /// The allergen of a key, or none.
     pub fn of_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|allergen| allergen.key() == key)
+    }
+
+    /// Its icon, of the group "Allergènes" of the catalogue: the wheat of gluten, the nut of
+    /// fruits à coque.
+    pub fn icon(self) -> IconKey {
+        let key = match self {
+            Self::Gluten => "wheat",
+            Self::Crustaceans => "shrimp",
+            Self::Eggs => "egg",
+            Self::Fish => "fish",
+            Self::Peanuts => "arachide",
+            Self::Soybeans => "bean",
+            Self::Milk => "milk",
+            Self::Nuts => "nut",
+            Self::Celery => "celeri",
+            Self::Mustard => "moutarde",
+            Self::Sesame => "sesame",
+            Self::Sulphites => "sulfites",
+            Self::Lupin => "lupin",
+            Self::Molluscs => "shell",
+        };
+        IconKey::of(key).expect("the icon of an allergen is in the catalogue")
     }
 }
 
