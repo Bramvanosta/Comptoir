@@ -51,6 +51,11 @@ export {
   FilterChips,
   type FilterChipsProps,
 } from "./filter-chips/filter-chips.tsx";
+export {
+  type ToggleChip,
+  ToggleChips,
+  type ToggleChipsProps,
+} from "./filter-chips/toggle-chips.tsx";
 export { showFocusRingsFromKeys } from "./focus-ring/keys-focus.ts";
 export {
   Content,

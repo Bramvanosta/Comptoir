@@ -24,6 +24,7 @@ import { SELECT_VIEWS } from "./views/select.tsx";
 import { SHEET_VIEWS } from "./views/sheet.tsx";
 import { TABS_VIEWS } from "./views/tabs.tsx";
 import { TAG_VIEWS } from "./views/tag.tsx";
+import { TOGGLE_CHIPS_VIEWS } from "./views/toggle-chips.tsx";
 import { CHANGE_VIEWS } from "./views/change.tsx";
 import { CHECKBOX_VIEWS } from "./views/checkbox.tsx";
 import { SEGMENTED_VIEWS, TWO_WAY_SWITCH_VIEWS } from "./views/two-way-switch.tsx";
@@ -71,6 +72,7 @@ export const VIEWS: readonly View[] = [
   STEPPER_FIXTURE,
   ...CONTENT_VIEWS,
   ...FILTER_CHIPS_VIEWS,
+  ...TOGGLE_CHIPS_VIEWS,
   ...TABS_VIEWS,
   ...TWO_WAY_SWITCH_VIEWS,
   ...SEGMENTED_VIEWS,

@@ -235,6 +235,10 @@ function criterionOf(view: View): string {
   if (view.component === "change" && view.state === "wrapping") {
     return "Recette 0.3.0-rc.2 CPT-34";
   }
+  // The chips of the allergens and of their kinds in the sheet "Modifier" of an article (CPT-26.4).
+  if (view.component === "toggle-chips") {
+    return "CPT-26.4 AC6";
+  }
   // The box of "Sans valeurs nutritionnelles" in the form of the yield of a recipe (CPT-26.23).
   if (view.component === "checkbox") {
     return "CPT-26.23 AC4";
