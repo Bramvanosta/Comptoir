@@ -141,10 +141,13 @@ impl InMemory {
     /// facts for the label, its offers and its prices, as the loading command keeps them
     /// (CPT-26.17).
     pub fn of_the_example_data() -> Self {
-        Self::holding(
-            example_purchasing(&example_data()),
-            InMemoryArticleUses::default(),
-        )
+        Self::of_the_example_data_used(InMemoryArticleUses::default())
+    }
+
+    /// Purchasing in memory holding the example data set, where these uses are told besides the
+    /// offers, as the recipes of the set would tell them (CPT-26.3).
+    pub fn of_the_example_data_used(uses: InMemoryArticleUses) -> Self {
+        Self::holding(example_purchasing(&example_data()), uses)
     }
 
     fn holding(stores: InMemoryPurchasing, uses: InMemoryArticleUses) -> Self {

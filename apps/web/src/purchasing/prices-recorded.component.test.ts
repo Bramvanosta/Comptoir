@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
 import { Path } from "../routes/paths.ts";
+import { notTypedFactsOf } from "../testing/article-facts-of-the-example.ts";
 import { answerTheArticlesOfTheExample } from "../testing/articles-of-the-example.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
 import {
@@ -13,6 +14,7 @@ import {
 } from "../testing/invoice-of-the-example.ts";
 import { answerTheInvoices } from "../testing/invoices-of-the-example.ts";
 import { PLAQUE } from "../testing/offer-comparison-of-the-example.ts";
+import { openThePriceForm } from "../testing/price-change-form.ts";
 import {
   answerTheArticlesOnceRecorded,
   BUTTER_PRICE_TYPED,
@@ -20,7 +22,6 @@ import {
   PRICES_WITH_A_PRICE_TYPED,
   TYPED_PRICE,
 } from "../testing/prices-recorded-of-the-example.ts";
-import { openThePriceForm } from "../testing/price-change-form.ts";
 import {
   checkScreen,
   expect,
@@ -79,7 +80,7 @@ test("CPT-29.8 AC1: EX-2041 recorded opens Articles on the butter, the banner sa
   await expect(bannerOf(page)).toContainText("⌘Z");
   const butter = rowOf(page, "Beurre doux 82 %");
   await expect(butter).toHaveAttribute("aria-current", "true");
-  const price = butter.locator("td").last();
+  const price = butter.locator("td").nth(2);
   await expect(price).toContainText("9,60");
   await expect(price).toContainText("/ kg");
   await expect(price).toContainText("depuis le 28 nov., facture EX-2041");
@@ -146,8 +147,8 @@ test("CPT-29.8 AC3: Annuler undoes the recording, the butter at 9,40 € since 1
   await bannerOf(page).getByRole("button", { name: "Annuler" }).click();
 
   const butter = rowOf(page, "Beurre doux 82 %");
-  await expect(butter.locator("td").last()).toContainText("9,40");
-  await expect(butter.locator("td").last()).toContainText("depuis le 12 nov.");
+  await expect(butter.locator("td").nth(2)).toContainText("9,40");
+  await expect(butter.locator("td").nth(2)).toContainText("depuis le 12 nov.");
   await expect(rowOf(page, "Mascarpone 40 %")).toHaveCount(0);
   expect(undone).toHaveLength(1);
   await expect(bannerOf(page)).toHaveCount(0);
@@ -261,7 +262,7 @@ test("CPT-29.8: Annuler while the mascarpone the recording created is selected s
       litreWeight: null,
       conversions: ["pieceWeight", "litreWeight"],
       variants: [],
-      facts: null,
+      facts: notTypedFactsOf("Mascarpone 40 %"),
     },
   });
   answerCommand(page, {

@@ -1005,7 +1005,7 @@ fn cpt_26_17_ac5_the_bindings_carry_the_facts_of_an_article_their_change_and_the
         "\tvariants: ShownVariant[],\n\tfacts: ArticleFacts | null,\n};",
         "\tallergens?: string[],\n\tcereals?: string[],\n\tnutKinds?: string[],\n\ttraces?: string[],\n\tnutrition?: TypedValues,\n\tvaluesSource?: string,\n\tlabelName?: string,\n",
         "export type FactsTone = \"plain\" | \"muted\" | \"warn\";",
-        "export type ArticleAllergensShown = { state: \"not_typed\"; shown: string } | { state: \"typed\"; countShown: string; contained: AllergenTag[]; traces: AllergenTag[]; noneShown: string | null };",
+        "export type ArticleAllergensShown = { state: \"not_typed\"; shown: string; note: string } | { state: \"typed\"; countShown: string; contained: AllergenTag[]; traces: AllergenTag[]; noneShown: string | null };",
         "export type ArticleValuesShown = { state: \"not_typed\"; shown: string } | { state: \"typed\"; lines: ValuesLine[]; source: ValuesSourceShown };",
         "{ kind: \"invalid_allergen\"; message: string; data: RefusedField }",
         "{ kind: \"invalid_traces\"; message: string; data: RefusedField }",

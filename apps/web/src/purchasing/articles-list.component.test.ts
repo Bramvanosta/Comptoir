@@ -1,7 +1,16 @@
 import type { Page } from "@playwright/test";
+import type { ShownArticle } from "../api/bindings.ts";
 import { REST_BEFORE_ASKING } from "../listing/asked-listing.ts";
 import { anArticle } from "../testing/article-builder.ts";
+import {
+  BOX_HELD,
+  CHOCOLATE_HELD,
+  FLOUR_HELD,
+  LIME_HELD,
+  SUGAR_HELD,
+} from "../testing/article-facts-of-the-example.ts";
 import { type ArticleHeld, answerTheInspector, rowOf } from "../testing/article-page-answered.ts";
+import { ARTICLES_OF_THE_EXAMPLE } from "../testing/articles-of-the-example.ts";
 import {
   answerOf,
   article,
@@ -28,10 +37,11 @@ import {
   failToReachCommand,
 } from "../testing/command-answers.ts";
 import { boxOf, roomAcross, scrollingBeyondTheColumns } from "../testing/geometry.ts";
+import { SIDEBAR_OF_THE_EXAMPLE } from "../testing/offer-comparison-of-the-example.ts";
 import { aPrice, aShownPrice, thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
-import { aShownOffer } from "../testing/shown-offer-builder.ts";
 import { openThePriceForm } from "../testing/price-change-form.ts";
-import { expect, keepScreen, test } from "../testing/stage.ts";
+import { aShownOffer } from "../testing/shown-offer-builder.ts";
+import { checkScreen, expect, keepScreen, test } from "../testing/stage.ts";
 import {
   MILL,
   PLAIN_FLOUR,
@@ -55,8 +65,14 @@ const names = (page: Page) => table(page).locator("tbody tr td:first-child b");
 /** The row of an article. */
 const rowNamed = (page: Page, name: string) =>
   rows(page).filter({ has: page.getByText(name, { exact: true }) });
-/** The cells of the row of an article: its name and its type, its offer, its price. */
+/**
+ * The cells of the row of an article: its name and its type, its offer, its price, its allergens
+ * and its energy.
+ */
 const cellsOf = (page: Page, name: string) => rowNamed(page, name).getByRole("cell");
+/** The cells of the row of an article that tell its name and its type, its offer and its price. */
+const pricedCellsOf = (page: Page, name: string) =>
+  rowNamed(page, name).locator("td:nth-child(-n+3)");
 const inspector = (page: Page) => page.getByRole("region", { name: "Inspecteur de l'article" });
 /** What the search and the type keep, said beside the table; the inspector says its own. */
 const results = (page: Page) => page.locator(".ui-content").getByRole("status");
@@ -72,22 +88,22 @@ test("CPT-25.20 AC1: the articles show as in the mockup, those without a price f
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Articles");
   await expect(page.getByText("15 articles, 1 sans prix")).toBeVisible();
   await expect(names(page)).toHaveText(OF_THE_MOCKUP.map(({ name }) => name));
-  await expect(cellsOf(page, "Citron vert")).toHaveText([
+  await expect(pricedCellsOf(page, "Citron vert")).toHaveText([
     /Citron vert\s*Ingrédient/u,
     "Aucune offre",
     "",
   ]);
-  await expect(cellsOf(page, "Beurre doux 82 %")).toHaveText([
+  await expect(pricedCellsOf(page, "Beurre doux 82 %")).toHaveText([
     /Beurre doux 82 %\s*Ingrédient, 2 offres/u,
     /Laiterie exemple\s*plaque de 1 kg/u,
     /9,40\s€\s\/ kg\s*depuis le 12 nov\./u,
   ]);
-  await expect(cellsOf(page, "Boîte à tartelette")).toHaveText([
+  await expect(pricedCellsOf(page, "Boîte à tartelette")).toHaveText([
     /Boîte à tartelette\s*Emballage/u,
     /Emballages exemple\s*lot de 100/u,
     /0,28\s€\s\/ pièce\s*depuis le 8 sept\./u,
   ]);
-  await expect(cellsOf(page, "Thé vert en vrac").first()).toContainText("Revendu tel quel");
+  await expect(pricedCellsOf(page, "Thé vert en vrac").first()).toContainText("Revendu tel quel");
   // The first article is selected, and its inspector shows it.
   await expect(rowNamed(page, "Citron vert")).toHaveAttribute("aria-current", "true");
   await expect(inspectedName(page)).toHaveValue("Citron vert");
@@ -979,4 +995,206 @@ test("CPT-32: an article selected, the list and the inspector each scroll on the
   await expect.poll(() => content.evaluate((column) => column.scrollTop)).toBeGreaterThan(0);
   await expect(page.getByRole("heading", { level: 1, name: "Articles" })).toBeInViewport();
   await expect(inspectedName(page)).toBeInViewport();
+});
+
+// CPT-26.3: the allergens and the values of the articles, on the fictional example data set as
+// the core answers it on the set's today, 30 November 2026.
+
+/** The row of an article of the example data set, by its name. */
+const exampleRow = (name: string): ShownArticle => {
+  const row = ARTICLES_OF_THE_EXAMPLE.articles.find((article) => article.name === name);
+  if (row === undefined) {
+    throw new Error(`${name} is not an article of the example data set`);
+  }
+  return row;
+};
+
+/**
+ * Answers Articles on the example data set from now on: its seventeen articles, the sidebar, and
+ * the inspector of the chocolat noir 64 %, the farine T55, the citron vert, the sucre semoule and
+ * the boîte à tartelette.
+ */
+function listingTheExample(page: Page): void {
+  answerCommand(page, {
+    command: "listArticles",
+    arguments: [{ search: "", type: null, without: null }],
+    answer: ARTICLES_OF_THE_EXAMPLE,
+  });
+  answerCommand(page, { command: "readSidebar", arguments: [], answer: SIDEBAR_OF_THE_EXAMPLE });
+  for (const held of [CHOCOLATE_HELD, FLOUR_HELD, LIME_HELD, SUGAR_HELD, BOX_HELD]) {
+    answerTheInspector(page, held);
+  }
+}
+
+/** A part of the inspector by the words its heading starts with. */
+const factsPart = (page: Page, heading: string) =>
+  inspector(page).getByRole("region", { name: heading });
+
+/** The lines of a part, each its label and its detail, then its value. */
+const linesOf = (page: Page, heading: string) => factsPart(page, heading).locator(".ui-line");
+
+test("CPT-26.3 AC1: on the example data, each row shows its allergens and its energy as the core writes them, the citron vert flagged Pas saisis, and the toolbar counts it to complete", async ({
+  page,
+}) => {
+  listingTheExample(page);
+  await openTheArticles(page, "allergens", exampleRow("Chocolat noir 64 %"));
+
+  await expect(page.getByText("17 articles, 1 sans prix, 1 à compléter")).toBeVisible();
+  await expect(table(page).getByRole("columnheader")).toHaveText([
+    "Article",
+    "Offre retenue",
+    "Prix",
+    "Allergènes",
+    "Pour 100 g",
+  ]);
+  /** The allergens and the energy of the row of an article, its fourth and fifth cells. */
+  const factsOf = async (name: string) => (await cellsOf(page, name).allTextContents()).slice(3);
+  await expect
+    .poll(() => factsOf("Chocolat noir 64 %"))
+    .toEqual(["Soja, lait, traces de fruits à coque", "565 kcal"]);
+  await expect.poll(() => factsOf("Farine T55")).toEqual(["Gluten (blé)", "349 kcal"]);
+  await expect.poll(() => factsOf("Chocolat en poudre")).toEqual(["Traces de lait", "400 kcal"]);
+  await expect.poll(() => factsOf("Sucre semoule")).toEqual(["aucun", "400 kcal"]);
+  await expect(cellsOf(page, "Sucre semoule").nth(3).locator(".ui-cell-text")).toHaveAttribute(
+    "data-muted",
+    "",
+  );
+  await expect.poll(() => factsOf("Boîte à tartelette")).toEqual(["", ""]);
+  await expect.poll(() => factsOf("Citron vert")).toEqual(["Pas saisis", ""]);
+  await expect(cellsOf(page, "Citron vert").nth(3).locator(".ui-rate")).toHaveAttribute(
+    "data-tone",
+    "warn",
+  );
+  // The citron vert alone is flagged, to complete.
+  await expect(table(page).locator("tbody tr[data-flagged]")).toHaveCount(1);
+  await expect(rowNamed(page, "Citron vert")).toHaveAttribute("data-flagged", "");
+  await keepScreen(page);
+});
+
+test("CPT-26.3 AC2: the chocolat noir 64 % chosen, its inspector shows Allergènes 2 sur 14 with Soja, Lait and the outlined traces, its five values with their details, and where they come from, as AL-article lays them out", async ({
+  page,
+}) => {
+  listingTheExample(page);
+  await openTheArticles(page, "chocolate", exampleRow("Chocolat noir 64 %"));
+
+  const allergens = factsPart(page, "Allergènes");
+  await expect(allergens.getByRole("heading")).toHaveText("Allergènes 2 sur 14");
+  await expect(allergens.locator(".ui-tag")).toHaveText([
+    "Soja",
+    "Lait",
+    "traces de fruits à coque",
+  ]);
+  await expect(allergens.locator(".ui-tag").last()).toHaveAttribute("data-tone", "outline");
+  await expect(allergens.locator(".ui-tag svg")).toHaveCount(3);
+  await expect(linesOf(page, "Valeurs pour 100 g")).toHaveText([
+    /^Énergie\s*565 kcal$/u,
+    /^Matières grasses\s*dont saturées 25 g\s*41 g$/u,
+    /^Glucides\s*dont sucres 34 g\s*38 g$/u,
+    /^Protéines\s*8,1 g$/u,
+    /^Sel\s*0,02 g$/u,
+  ]);
+  await expect(linesOf(page, "D'après")).toHaveText([
+    /^Étiquette du fournisseur\s*Chocolatier exemple, sac de 5 kg\s*30 nov\. 2026$/u,
+  ]);
+  // The parts follow the head of the article, in the order of the mockup; "Modifier" waits for
+  // the sheet of CPT-26.4.
+  await expect(inspector(page).locator(".article-inspector-section > h2")).toHaveText([
+    /^Allergènes/u,
+    /^Valeurs pour 100 g/u,
+    /^D'après/u,
+    "Prix de l'offre retenue",
+    "D'où vient ce prix",
+    /^Offres/u,
+    /^Sert dans/u,
+  ]);
+  await expect(inspector(page).getByRole("button", { name: "Modifier" })).toHaveCount(0);
+  await keepScreen(page);
+});
+
+test("CPT-26.3 AC2: the farine T55 chosen, its inspector says Gluten (blé), 1 sur 14, and its row Gluten (blé), as AL-R-inspecteur-cereales lays them out", async ({
+  page,
+}) => {
+  listingTheExample(page);
+  await openTheArticles(page, "gluten-cereals", exampleRow("Farine T55"));
+
+  const allergens = factsPart(page, "Allergènes");
+  await expect(allergens.getByRole("heading")).toHaveText("Allergènes 1 sur 14");
+  await expect(allergens.locator(".ui-tag")).toHaveText(["Gluten (blé)"]);
+  await expect(cellsOf(page, "Farine T55").nth(3)).toHaveText("Gluten (blé)");
+  await expect(linesOf(page, "D'après")).toHaveText([
+    /^Étiquette du fournisseur\s*Minoterie exemple, sac de 25 kg\s*30 nov\. 2026$/u,
+  ]);
+  await keepScreen(page);
+});
+
+test("CPT-26.3 AC3: the citron vert chosen, Allergènes and Valeurs pour 100 g say Pas saisis, the first what it means and the recipe it leaves incomplete, and no D'après shows, as AL-M3-pas-saisi lays them out", async ({
+  page,
+}) => {
+  listingTheExample(page);
+  await openTheArticles(page, "not-typed", exampleRow("Citron vert"));
+
+  const allergens = factsPart(page, "Allergènes");
+  await expect(allergens.getByRole("heading")).toHaveText("Allergènes");
+  await expect(allergens.locator(".ui-rate")).toHaveText("Pas saisis");
+  await expect(allergens.locator(".ui-rate")).toHaveAttribute("data-tone", "warn");
+  await expect(allergens.locator(".ui-text")).toHaveText(
+    "Pas encore dit, ce qui n'est pas « aucun ». La recette « Tartelette citron meringuée » reste incomplète tant qu'il ne l'est pas.",
+  );
+  const values = factsPart(page, "Valeurs pour 100 g");
+  await expect(values.locator(".ui-rate")).toHaveText("Pas saisis");
+  await expect(values.locator(".ui-rate")).toHaveAttribute("data-tone", "warn");
+  await expect(factsPart(page, "D'après")).toHaveCount(0);
+  await keepScreen(page);
+});
+
+test("CPT-26.3 AC3: the sucre semoule typed aucun says aucun sur 14, that it contains none, its values and where they come from, as AL-M3-aucun lays them out", async ({
+  page,
+}) => {
+  listingTheExample(page);
+  await openTheArticles(page, "typed-none", exampleRow("Sucre semoule"));
+
+  const allergens = factsPart(page, "Allergènes");
+  await expect(allergens.getByRole("heading")).toHaveText("Allergènes aucun sur 14");
+  await expect(allergens.locator(".ui-tag")).toHaveCount(0);
+  await expect(allergens.locator(".ui-text")).toHaveText("Ne contient aucun des 14, ni trace.");
+  await expect(linesOf(page, "Valeurs pour 100 g").first()).toHaveText(/^Énergie\s*400 kcal$/u);
+  await expect(linesOf(page, "D'après")).toHaveText([
+    /^Étiquette du fournisseur\s*Grossiste exemple, sac de 10 kg\s*30 nov\. 2026$/u,
+  ]);
+  await keepScreen(page);
+});
+
+test("CPT-26.3 AC3: the boîte à tartelette chosen, a packaging, shows neither its allergens nor its values", async ({
+  page,
+}) => {
+  listingTheExample(page);
+  await openTheArticles(page, "packaging", exampleRow("Boîte à tartelette"));
+
+  await expect(inspectedName(page)).toHaveValue("Boîte à tartelette");
+  for (const heading of ["Allergènes", "Valeurs pour 100 g", "D'après"]) {
+    await expect(factsPart(page, heading)).toHaveCount(0);
+  }
+});
+
+test("CPT-26.3 AC4: in the smallest window, 1180 by 720, an article typed, typed aucun and not typed each pass the accessibility rules, and the table fits beside the inspector", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 720 });
+  listingTheExample(page);
+  await openTheArticles(page, "least-width", exampleRow("Chocolat noir 64 %"));
+
+  for (const name of ["Chocolat noir 64 %", "Sucre semoule", "Citron vert"]) {
+    await rowNamed(page, name).click();
+    await expect(inspectedName(page)).toHaveValue(name);
+    await expect(factsPart(page, "Allergènes")).toBeVisible();
+    await checkScreen(page);
+    const fits = await page.locator(".ui-content").evaluate((column) => ({
+      column: column.scrollWidth <= column.clientWidth,
+      table: [...column.querySelectorAll(".ui-table")].every(
+        (table) => table.scrollWidth <= table.clientWidth,
+      ),
+    }));
+    expect(fits).toEqual({ column: true, table: true });
+  }
+  await keepScreen(page);
 });

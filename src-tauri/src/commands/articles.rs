@@ -25,7 +25,8 @@ use comptoir_purchasing::{
 use uuid::Uuid;
 
 use super::article_facts::{
-    KeysGiven, allergens_in_a_row, energy_in_a_row, facts_on_its_page, facts_refused, typed_values,
+    KeysGiven, allergens_in_a_row, energy_in_a_row, facts_on_its_page, facts_refused,
+    leaves_recipes_incomplete, typed_values,
 };
 use super::input::{
     LONGEST_NAME_READ, LONGEST_PACK_NAME_READ, name_refused, typed_amount, typed_bounded,
@@ -242,25 +243,41 @@ pub async fn read_article_on_its_page_inner<U, A, R, C, E>(
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where
     U: PurchasingUnit<E>,
+    R: ArticleUsesReading<Error: Display>,
     E: Display,
 {
     let article = article_read(ports, id).await?;
     page_of(ports, &article).await
 }
 
-/// The article as its page shows it, its offers and its variants read once.
+/// The article as its page shows it, its offers and its variants read once, and, while its
+/// allergens are not typed, the recipes that hold it, read outside any unit.
 async fn page_of<U, A, R, C, E>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
     article: &purchasing::Article,
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where
     U: PurchasingUnit<E>,
+    R: ArticleUsesReading<Error: Display>,
     E: Display,
 {
     let listed = offers_and_variants_of_article(ports, article.id().into()).await?;
     let variants = listed.variants.iter().map(shown_variant).collect();
+    let uses = if leaves_recipes_incomplete(article) {
+        read_article_uses(ports.uses_reading, article.id())
+            .await
+            .map_err(ErrorDto::database)?
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let recipes: Vec<&str> = uses
+        .iter()
+        .filter(|used| matches!(used, purchasing::ArticleUse::Recipe { .. }))
+        .map(purchasing::ArticleUse::name)
+        .collect();
     Ok(ArticleOnItsPage {
-        facts: facts_on_its_page(article, &listed.offers),
+        facts: facts_on_its_page(article, &listed.offers, &recipes),
         ..article_on_its_page(article, variants)
     })
 }
@@ -444,6 +461,7 @@ pub async fn change_article_on_its_page_inner<U, A, R, C, E>(
 where
     U: PurchasingUnit<E>,
     A: UsesPort<U::Stores, Error = E>,
+    R: ArticleUsesReading<Error: Display>,
     C: ArticleSales<U::Stores, Error = E>,
     E: Display,
 {

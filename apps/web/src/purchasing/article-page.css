@@ -613,3 +613,25 @@
 .variant-form-weight .ui-input {
   text-align: left;
 }
+
+/* The allergens of an article in tags (CPT-26.3), wrapping, 6 points apart: a margin after and
+   under each, since Safari 13.1 has no gap in a flex container. */
+.article-facts-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: calc(0px - var(--space-6));
+}
+
+.article-facts-tags > :nth-child(n) {
+  margin: 0 var(--space-6) var(--space-6) 0;
+}
+
+/* `Pas saisis` alone on its line, then what that means 8 points under it. */
+.article-facts-not-typed {
+  display: flex;
+}
+
+.article-facts-note {
+  margin-top: var(--space-8);
+}

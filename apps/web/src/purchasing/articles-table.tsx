@@ -7,6 +7,7 @@ import {
   RateTone,
   RowText,
   Table,
+  TextCell,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import type { ReactElement, ReactNode } from "react";
@@ -82,6 +83,23 @@ function priceCell(
 }
 
 /**
+ * The allergens of an article as the core writes them in its row: `Soja, lait, traces de fruits à
+ * coque`, `Gluten (blé)`, `aucun` muted, or `Pas saisis` in a tag of the warn tone; nothing for a
+ * packaging.
+ */
+function allergensCell({ allergensShown }: ShownArticle): ReactNode {
+  if (allergensShown === null) {
+    return null;
+  }
+  const { shown, tone } = allergensShown;
+  return tone === "warn" ? (
+    <Rate tone={RateTone.Warn}>{shown}</Rate>
+  ) : (
+    <TextCell text={shown} isMuted={tone === "muted"} />
+  );
+}
+
+/**
  * What an article is, under its name: its type, then how many variants it has, or how many offers
  * when it has more than one, `Ingrédient, 2 offres`; then "nouveau" for an article an invoice just
  * recorded created, `Ingrédient, nouveau`.
@@ -102,8 +120,9 @@ export function kindOfArticle(t: TFunction, article: ShownArticle, isNew = false
  * The articles in Prune A's `Table`, those without a price first as the core orders them: each with
  * its icon, its name, its type and how many variants it has, or how many offers when it has more
  * than one, "nouveau" when an invoice just recorded created it, its preferred offer and its unit
- * price with since when it holds, and its invoice. The row of the article in the inspector is
- * selected; a row chosen, by the pointer or the arrows, opens its article there.
+ * price with since when it holds, and its invoice, then its allergens and its energy per 100 g
+ * (CPT-26.3), a row to complete flagged. The row of the article in the inspector is selected; a
+ * row chosen, by the pointer or the arrows, opens its article there.
  */
 export function ArticlesTable({
   articles,
@@ -125,6 +144,7 @@ export function ArticlesTable({
     const kind = kindOfArticle(t, article, created.has(article.id));
     return {
       id: article.id,
+      isFlagged: article.toComplete,
       cells: [
         <NameCell
           key="name"
@@ -134,6 +154,8 @@ export function ArticlesTable({
         />,
         offerCell(t, article),
         priceCell(t, article, oldAfter),
+        allergensCell(article),
+        article.energyShown === null ? null : <TextCell key="energy" text={article.energyShown} />,
       ],
     };
   });
@@ -148,6 +170,8 @@ export function ArticlesTable({
           align: ColumnAlign.End,
           width: ColumnWidth.Bounded,
         },
+        { label: t("purchasing.articles.column.allergens") },
+        { label: t("purchasing.articles.column.per100Grams"), align: ColumnAlign.End },
       ]}
       rows={rows}
       {...(selected === undefined ? {} : { selected })}
