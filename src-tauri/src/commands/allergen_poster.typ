@@ -21,6 +21,13 @@
 #let margin = 15mm
 #let room = 210mm - 2 * margin
 #let gap = 7mm
+// The tracking of the titles: the mockup's -0.01em, less 0.025em, as the static extra bold Typst
+// draws runs about 4.5 % wider than the variable font the browser draws the page of "Impression"
+// with, so that a name the mockup holds on one line holds on one line here (gap G-26.10-4).
+#let title-tracking = -0.035em
+// What CSS sets under a kicker before the boxes and Typst does not: the descent and the half-leading
+// of its line of 1.45, and the half of the border of a box, Typst centring a stroke.
+#let below-kicker = 1.9mm
 
 #set document(title: data.title)
 #set page(paper: "a4", margin: margin)
@@ -46,7 +53,9 @@
 // The head: the venue and "Allergènes", then the badge beside the category and the name.
 #let head = {
   grid(columns: (1fr, auto), kicker(data.venue), kicker("Allerg\u{E8}nes"))
-  v(14mm)
+  // 14 mm under the line of the venue, its half-leading and descent of a line of 1.45 included,
+  // Typst ending a line at its baseline.
+  v(14mm + 4pt)
   grid(
     columns: (auto, 1fr),
     column-gutter: 16 * px,
@@ -55,9 +64,10 @@
     {
       if data.category != "" {
         kicker(data.category)
-        v(6 * px)
+        // The margin of 6 px above the name, the half-leadings of its line of 1.02 and of the kicker's of 1.45, as the mockup measures them.
+        v(20 * px)
       }
-      par(leading: 0.3em, text(font: titles, weight: "extrabold", size: 34pt, tracking: -0.01em, data.name))
+      par(leading: 0.3em, text(font: titles, weight: "extrabold", size: 34pt, tracking: title-tracking, data.name))
     },
   )
 }
@@ -67,7 +77,8 @@
 #let entry(it, s, trace, height: auto) = {
   let line = if trace { (paint: frame, thickness: 2.5 * px, dash: "dashed") } else { 2.5 * px + frame }
   let mark = 104 * px * s
-  block(width: 100%, height: height, stroke: line, radius: 18 * px, inset: 8mm * s, breakable: false, {
+  // The padding of 8 mm inside the border of 2.5 px, as CSS lays it, Typst centring a stroke.
+  block(width: 100%, height: height, stroke: line, radius: 18 * px, inset: 8mm * s + 1.25 * px, breakable: false, {
     box(
       width: mark,
       height: mark,
@@ -76,9 +87,12 @@
       stroke: if trace { line } else { none },
       align(center + horizon, image(it.icon, width: 60 * px * s)),
     )
-    v(14 * px * s)
-    par(leading: 0.38em, text(font: titles, weight: "extrabold", size: 30pt * s, it.name))
-    v(8 * px + 4 * px * s)
+    // From the mark to the name and from the name to what brings it, as the mockup measures them:
+    // the gap of 14 px and the half-leading of a line of 1.1 above the name, the margin of 4 px
+    // and the half-leadings of both lines below it, Typst setting a line from its cap height.
+    v(24 * px * s)
+    par(leading: 0.38em, text(font: titles, weight: "extrabold", size: 30pt * s, tracking: title-tracking, it.name))
+    v(15 * px + 4 * px * s)
     text(size: calc.max(9pt, 12pt * s), fill: muted, it.brought)
   })
 }
@@ -99,13 +113,13 @@
   if data.contained.len() > 0 {
     v(calc.max(8mm, 14mm * s))
     kicker("Contient")
-    v(6mm * calc.max(s, 0.6))
+    v(6mm * calc.max(s, 0.6) + below-kicker)
     boxes(data.contained, s, columns, false)
   }
   if data.traces.len() > 0 {
     v(calc.max(8mm, 12mm * s))
     kicker("Peut contenir")
-    v(6mm * calc.max(s, 0.6))
+    v(6mm * calc.max(s, 0.6) + below-kicker)
     boxes(data.traces, s, columns, true)
   }
 }
