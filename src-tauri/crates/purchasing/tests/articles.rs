@@ -13,6 +13,7 @@ use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, ChangeRecorder, EntryOutcome, FieldChange, ObjectChange,
     WriteFailure, WriteId,
 };
+use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Quantity, Ratio, Refusal, Unit};
 use comptoir_purchasing::testing::{
     InMemoryArticleSales, InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing,
@@ -159,6 +160,7 @@ impl Given {
             writes: &self.unit,
             uses: &self.uses,
             sales: &self.sales,
+            station_time: &FixedStationTime::at(time(NOW), 1),
         };
         let request = ChangeArticleRequest { id, change, actor };
         at_once(change_article(ports, request))

@@ -267,7 +267,12 @@ pub use domain::invoice_line_proposal::{
     InvoiceLineProposal, InvoiceLineProposalAsRead, MAXIMUM_REFERENCE_LENGTH, ProposedKind,
     REFERENCE_IN_A_NOTE, dosed_in_for,
 };
+pub use domain::label_name::{LabelName, LabelNameOutcome, LabelPart, MAXIMUM_LABEL_NAME_LENGTH};
 pub use domain::named;
+pub use domain::nutrition::{
+    NutritionChange, NutritionValues, SourcedValues, ValuesField, ValuesOutcome, ValuesSource,
+    ValuesStamp,
+};
 pub use domain::offer::{
     ArticleMergeField, ArticleMergeOutcome, ArticleMerging, ArticleOffers, ArticleOffersOutcome,
     Offer, OfferAdding, OfferChange, OfferChanging, OfferChoiceOutcome, OfferDefinitionOutcome,

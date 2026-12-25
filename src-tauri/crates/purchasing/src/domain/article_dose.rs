@@ -240,7 +240,7 @@ pub fn dosed_again(
         article: after,
         changed_fields,
     } = article
-        .changed_by(change)
+        .changed_in_its_definition(change)
         .map_err(|refusal| match refusal.outcome {
             ArticleChangeOutcome::Definition(ArticleDefinitionOutcome::InvalidWeight { field }) => {
                 refused(ArticleDoseOutcome::InvalidWeight { field }, refusal.message)
@@ -249,9 +249,11 @@ pub fn dosed_again(
             ArticleChangeOutcome::Definition(
                 ArticleDefinitionOutcome::InvalidName | ArticleDefinitionOutcome::InvalidIcon,
             )
-            | ArticleChangeOutcome::Allergens(_) => {
+            | ArticleChangeOutcome::Allergens(_)
+            | ArticleChangeOutcome::Values(_)
+            | ArticleChangeOutcome::LabelName(_) => {
                 unreachable!(
-                    "a change of dose keeps the name, the icon and the allergens of the article"
+                    "a change of dose keeps the name, the icon, the allergens, the values and the name on the label of the article"
                 )
             }
         })?;

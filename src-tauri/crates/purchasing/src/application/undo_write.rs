@@ -656,7 +656,7 @@ where
             };
             let (values, _) = as_it_was(&JOURNALED_ARTICLE, &now, &ArticleField::ALL, entry);
             let was = read_or_refuse!(article_of(&ValuesBefore::of(kind, object_id, &values)));
-            let back = change_article::Asked::Back(was);
+            let back = change_article::Asked::Back(Box::new(was));
             let ports = (uses, sales);
             let units = change_article::UnitChange::Undone;
             let changing = change_article::change_with_its_entry(

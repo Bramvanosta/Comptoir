@@ -401,6 +401,7 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
             writes: &c.purchasing,
             uses: &InMemoryArticleUses::default(),
             sales: &InMemoryArticleSales::default(),
+            station_time: &c.station_time,
         },
         ChangeArticleRequest {
             id: sugar.id(),
@@ -501,6 +502,7 @@ fn a_variant_is_named_by_the_name_its_article_had_then() {
             writes: &c.purchasing,
             uses: &InMemoryArticleUses::default(),
             sales: &InMemoryArticleSales::default(),
+            station_time: &c.station_time,
         },
         ChangeArticleRequest {
             id: chocolate.id(),

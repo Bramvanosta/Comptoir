@@ -10,21 +10,23 @@ use comptoir_journal::{
     ChangeAction, ChangeEntry, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteId,
     WriteUnit,
 };
-use comptoir_kernel::{Dimension, Quantity, Ratio, Refusal, Unit};
+use comptoir_kernel::{CalendarDay, Dimension, Quantity, Ratio, Refusal, Unit};
 use futures_util::future::join_all;
 use serde_json::{Value, json};
 
 use super::{
-    NOW, PurchasingHarness, an_actor, example_id, in_a_unit, read, recorder, tried_in_a_unit,
+    NOW, PurchasingHarness, an_actor, an_example_write, example_id, in_a_unit, read, recorder,
+    station_time, tried_in_a_unit,
 };
-use crate::testing::{InMemoryArticleSales, an_article};
+use crate::testing::{InMemoryArticleSales, a_supplier, an_article, an_offer};
 use crate::{
     Allergen, Allergens, Article, ArticleAddition, ArticleChange, ArticleField, ArticleId,
     ArticleReading, ArticleReplacement, ArticleRepository, ArticleType, ArticlesByIdentifier,
     ArticlesKeptFromDeletion, Cereal, ChangeArticleOutcome, ChangeArticlePorts,
     ChangeArticleRequest, CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest,
-    DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, Nut, change_article,
-    create_article, delete_article,
+    DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, LabelName, Nut,
+    NutritionChange, NutritionValues, OfferId, OfferRepository, SourcedValues, SupplierRepository,
+    ValuesSource, ValuesStamp, change_article, create_article, delete_article,
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_kernel::BigInt;
@@ -456,7 +458,11 @@ pub async fn keeps_the_weight_of_a_piece_set_on_an_article_dosed_in_grams_read_f
             piece_weight: Some(Some(sixty_grams())),
             ..ArticleChange::default()
         };
-        let changed = before.as_ref().map(|b| b.changed_by(change));
+        let stamp = ValuesStamp {
+            day: day_of("2026-03-02"),
+            preferred_offer: None,
+        };
+        let changed = before.as_ref().map(|b| b.changed_by(change, &stamp));
         let outcome = match changed {
             Some(Ok(changing)) => Some(stores.replace_article(&changing.article).await?),
             _ => None,
@@ -723,6 +729,7 @@ async fn change_weight<H: PurchasingHarness>(
         writes: harness.unit(),
         uses: harness.uses(),
         sales: &InMemoryArticleSales::default(),
+        station_time: &station_time(),
     };
     let change = ArticleChange {
         piece_weight: Some(Some(Quantity::of(grams, Unit::Gram))),
@@ -1153,6 +1160,7 @@ pub async fn keeps_the_change_of_the_allergens_and_its_entry_together_then_journ
         writes: harness.unit(),
         uses: harness.uses(),
         sales: &InMemoryArticleSales::default(),
+        station_time: &station_time(),
     };
     let keys = |keys: &[&str]| Some(keys.iter().map(|key| (*key).to_string()).collect());
     let request = ChangeArticleRequest {
@@ -1211,6 +1219,313 @@ pub async fn keeps_the_change_of_the_allergens_and_its_entry_together_then_journ
     );
 }
 
+// The values and the name on the label of an article (CPT-26.2).
+
+/// Energy, fat, saturates, carbohydrate, sugars, protein and salt per 100 g, as typed.
+fn values_of(typed: [&str; 7]) -> NutritionValues {
+    let [energy, fat, saturates, carbohydrate, sugars, protein, salt] =
+        typed.map(|text| Some(Ratio::parse(text).expect("a decimal number")));
+    let change = NutritionChange {
+        energy,
+        fat,
+        saturates,
+        carbohydrate,
+        sugars,
+        protein,
+        salt,
+    };
+    NutritionValues::typed(&change)
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+        .expect("seven values")
+}
+
+/// The values of a praliné, as an example, with an exact third of a gram of salt.
+fn values_of_an_example() -> NutritionValues {
+    let values = values_of(["548", "34,5", "4,2", "51", "48,25", "8", "0"]);
+    let with_a_third = NutritionChange {
+        salt: Some(Ratio::of(1, 3)),
+        ..NutritionChange::of(&values)
+    };
+    NutritionValues::typed(&with_a_third)
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+        .expect("seven values")
+}
+
+fn day_of(text: &str) -> CalendarDay {
+    CalendarDay::parse(text).expect("a day")
+}
+
+/// An example supplier, and an offer of the article from it, preferred, kept in one unit.
+async fn add_an_offer<H: PurchasingHarness>(harness: &H, article_id: ArticleId) -> OfferId {
+    let supplier = a_supplier().with_id(example_id(0x2f1).into()).build();
+    let offer = an_offer()
+        .with_id(example_id(0x2b1).into())
+        .of_article(article_id)
+        .from_supplier(supplier.id())
+        .preferred()
+        .build();
+    let actor = an_actor();
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            stores.add_supplier(&supplier).await?;
+            stores.add_offer(&offer).await?;
+            entries.record(an_example_write());
+            Ok(Outcome::Commit(()))
+        },
+    );
+    read(unit.await, "the offer");
+    offer.id()
+}
+
+/// CPT-26.2 AC5: keeps the values of an article, exactly, with their source, its day and its
+/// offer, and its name on the label as typed, read back by every read; an article without them
+/// reads without them, its name standing for its name on the label.
+pub async fn keeps_the_values_their_source_and_the_name_on_the_label_of_an_article_read_back_by_every_read<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let praline = an_article()
+        .with_id(id(0x266))
+        .named("Praliné exemple")
+        .with_label_name("praliné (*noisettes*, sucre)")
+        .build();
+    add(&harness, &praline).await;
+    let offer = add_an_offer(&harness, praline.id()).await;
+    let sourced = SourcedValues::of(
+        values_of_an_example(),
+        ValuesSource::SupplierLabel,
+        day_of("2026-03-02"),
+        Some(offer),
+    );
+    let praline = praline
+        .with_values(Some(sourced.clone()))
+        .expect("an ingredient");
+    replace(&harness, &praline).await;
+    let table = an_article()
+        .with_id(id(0x267))
+        .named("Sucre exemple")
+        .with_values(SourcedValues::of(
+            values_of(["400", "0", "0", "100", "100", "0", "0"]),
+            ValuesSource::ReferenceTable,
+            day_of("2026-02-27"),
+            None,
+        ))
+        .build();
+    let lime = an_article()
+        .with_id(id(0x268))
+        .named("Citron vert exemple")
+        .build();
+    for article in [&table, &lime] {
+        add(&harness, article).await;
+    }
+
+    let facts = |article: Option<Article>| {
+        article.map(|a| {
+            let label = a.label_name().map(|name| name.typed().to_string());
+            (a.values().cloned(), label)
+        })
+    };
+    let expected = Some((
+        Some(sourced.clone()),
+        Some("praliné (*noisettes*, sucre)".to_string()),
+    ));
+    assert_eq!(facts(find(&harness, praline.id()).await), expected);
+    assert_eq!(
+        facts(find_named(&harness, "PRALINÉ exemple").await),
+        expected
+    );
+    let read_back = find(&harness, praline.id()).await.expect("the article");
+    let values = read_back.values().expect("typed");
+    assert_eq!(values.values().salt(), &Ratio::of(1, 3));
+    assert_eq!(values.values().sugars(), &Ratio::of(193, 4));
+    assert_eq!(read_back.name_on_the_label().marked(), ["noisettes"]);
+    let listed = read(harness.unit().list_articles().await, "the list");
+    for article in [&praline, &table, &lime] {
+        assert!(
+            listed.contains(article),
+            "{} listed with its values and its name on the label: {listed:?}",
+            article.name().value()
+        );
+    }
+    let by_id = read(
+        harness
+            .unit()
+            .find_articles_by_ids(&[praline.id(), table.id(), lime.id()])
+            .await,
+        "the articles by identifier",
+    );
+    let mut by_id: Vec<Article> = by_id;
+    by_id.sort_by_key(|a| a.id().to_string());
+    assert_eq!(by_id, [praline.clone(), table.clone(), lime.clone()]);
+    let for_change = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        Ok((
+            stores.find_article_for_change(praline.id()).await?,
+            stores.find_article_kept_from_deletion(lime.id()).await?,
+        ))
+    })
+    .await;
+    assert_eq!(facts(for_change.0), expected);
+    let lime_read = for_change.1.expect("the article");
+    assert_eq!((lime_read.values(), lime_read.label_name()), (None, None));
+    assert_eq!(
+        lime_read.name_on_the_label().written(),
+        "Citron vert exemple"
+    );
+}
+
+/// CPT-26.2 AC5: replaces the values of an article and its name on the label by others, then
+/// takes both away, each read back as written, its other fields as they were.
+pub async fn replaces_the_values_and_the_name_on_the_label_of_an_article_and_reads_back_those_it_was_given<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let flour = an_article()
+        .with_id(id(0x269))
+        .named("Farine exemple")
+        .with_piece_weight(sixty_grams())
+        .with_values(SourcedValues::of(
+            values_of(["349", "1,2", "0,2", "72", "1,5", "10", "0"]),
+            ValuesSource::SupplierSheet,
+            day_of("2026-02-27"),
+            None,
+        ))
+        .with_label_name("farine de *blé*")
+        .build();
+    add(&harness, &flour).await;
+    let of_rye = flour
+        .clone()
+        .with_values(Some(SourcedValues::of(
+            values_of(["340", "1", "0,1", "70", "1", "11", "0,01"]),
+            ValuesSource::Estimated,
+            day_of("2026-03-02"),
+            None,
+        )))
+        .expect("an ingredient")
+        .with_label_name(LabelName::parse("farine de *seigle*").expect("a name"))
+        .expect("an ingredient");
+    let bare = flour
+        .clone()
+        .with_values(None)
+        .expect("an ingredient")
+        .with_label_name(None)
+        .expect("an ingredient");
+
+    let replaced = replace(&harness, &of_rye).await;
+    let read_of_rye = find(&harness, flour.id()).await;
+    replace(&harness, &bare).await;
+
+    assert_eq!(replaced, ArticleReplacement::Replaced);
+    assert_eq!(read_of_rye, Some(of_rye));
+    let read_bare = find(&harness, flour.id()).await.expect("the article");
+    assert_eq!(read_bare, bare);
+    assert_eq!(read_bare.piece_weight(), Some(&sixty_grams()));
+}
+
+/// CPT-26.2 AC5: keeps the change of the values, their source and the name on the label and its
+/// entry together, on the fields `nutrition`, `valuesSource` and `labelName`, the source stamped
+/// with the day at the venue and the preferred offer; its deletion journals them with the fields
+/// of its definition.
+pub async fn keeps_the_change_of_the_values_and_its_entry_together_then_journals_them_with_its_deletion<
+    H: PurchasingHarness,
+>() {
+    // The creation, the offer's unit, the change, and the deletion with its offer.
+    let harness = H::new(recorder(TheseIds::new((1..=8).map(entry_id)))).await;
+    let article_id = id(0x26a);
+    let ids = TheseIds::new([article_id.into()]);
+    read(
+        create(&harness, &ids, "Amande exemple").await,
+        "the creation",
+    )
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let offer = add_an_offer(&harness, article_id).await;
+    let ports = ChangeArticlePorts {
+        articles: harness.unit(),
+        writes: harness.unit(),
+        uses: harness.uses(),
+        sales: &InMemoryArticleSales::default(),
+        station_time: &station_time(),
+    };
+    let values = values_of(["600", "50", "4", "10", "4,5", "21", "0,01"]);
+    let request = ChangeArticleRequest {
+        id: article_id,
+        change: ArticleChange {
+            nutrition: Some(NutritionChange::of(&values)),
+            values_source: Some("supplier_label".to_string()),
+            label_name: Some("*amandes*".to_string()),
+            ..ArticleChange::default()
+        },
+        actor: an_actor(),
+    };
+
+    let changed = read(change_article(ports, request).await, "the change");
+    let kept = find(&harness, article_id).await.expect("the article");
+    let deleted = delete(&harness, article_id).await;
+
+    let changed = changed.map(|changing| changing.changed_fields);
+    assert_eq!(
+        changed,
+        Ok(vec![
+            ArticleField::Nutrition,
+            ArticleField::ValuesSource,
+            ArticleField::LabelName
+        ])
+    );
+    let sourced = SourcedValues::of(
+        values,
+        ValuesSource::SupplierLabel,
+        day_of("2026-03-02"),
+        Some(offer),
+    );
+    assert_eq!(kept.values(), Some(&sourced));
+    assert_eq!(deleted, Ok(()));
+    let ratio = |numerator: &str, denominator: &str| json!({ "numerator": numerator, "denominator": denominator });
+    let nutrition = json!({
+        "energy": ratio("600", "1"),
+        "fat": ratio("50", "1"),
+        "saturates": ratio("4", "1"),
+        "carbohydrate": ratio("10", "1"),
+        "sugars": ratio("9", "2"),
+        "protein": ratio("21", "1"),
+        "salt": ratio("1", "100"),
+    });
+    let source = json!({
+        "source": "supplier_label",
+        "day": "2026-03-02",
+        "offerId": offer.to_string(),
+    });
+    let icon = json!(kept.icon().as_str());
+    let deleted_fields = journaled(&harness, article_id, &[ChangeAction::Deleted]).await;
+    assert_eq!(
+        journaled(&harness, article_id, &[ChangeAction::Changed]).await,
+        [(
+            ChangeAction::Changed,
+            vec![
+                FieldChange::changed("nutrition", Value::Null, nutrition.clone()),
+                FieldChange::changed("valuesSource", Value::Null, source.clone()),
+                FieldChange::changed("labelName", Value::Null, json!("*amandes*")),
+            ]
+        )]
+    );
+    assert_eq!(
+        deleted_fields,
+        [(
+            ChangeAction::Deleted,
+            vec![
+                FieldChange::deleted("name", json!("Amande exemple")),
+                FieldChange::deleted("type", json!("ingredient")),
+                FieldChange::deleted("unit", json!("gram")),
+                FieldChange::deleted("pieceWeight", Value::Null),
+                FieldChange::deleted("litreWeight", Value::Null),
+                FieldChange::deleted("icon", icon),
+                FieldChange::deleted("nutrition", nutrition),
+                FieldChange::deleted("valuesSource", source),
+                FieldChange::deleted("labelName", json!("*amandes*")),
+            ]
+        )]
+    );
+}
+
 /// The tests of every case of this suite for a harness: `articles_contract!(Harness, #[test] with
 /// at_once)` or `articles_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1255,6 +1570,21 @@ macro_rules! article_allergens_contract {
             keeps_the_allergens_their_cereals_and_nuts_and_the_traces_of_an_article_read_back_by_every_read,
             replaces_the_allergens_of_an_article_and_reads_back_those_it_was_given,
             keeps_the_change_of_the_allergens_and_its_entry_together_then_journals_them_with_its_deletion,
+        );
+    };
+}
+
+/// The tests of the cases of the values and the name on the label of an article (CPT-26.2) for a
+/// harness whose stores keep them: `article_values_contract!(Harness, #[test] with at_once)`. A
+/// suite of its own until the stores of the database keep the values (CPT-26.16), which runs it on
+/// SQLite.
+#[macro_export]
+macro_rules! article_values_contract {
+    ($($form:tt)*) => {
+        $crate::__purchasing_contract_tests!(articles; [$($form)*];
+            keeps_the_values_their_source_and_the_name_on_the_label_of_an_article_read_back_by_every_read,
+            replaces_the_values_and_the_name_on_the_label_of_an_article_and_reads_back_those_it_was_given,
+            keeps_the_change_of_the_values_and_its_entry_together_then_journals_them_with_its_deletion,
         );
     };
 }

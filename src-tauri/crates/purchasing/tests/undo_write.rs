@@ -479,6 +479,7 @@ mod the_other_writes {
                 writes: &self.unit,
                 uses: &InMemoryArticleUses::default(),
                 sales: &InMemoryArticleSales::default(),
+                station_time: &FixedStationTime::at(time(NOW), 1),
             };
             let request = ChangeArticleRequest {
                 id,

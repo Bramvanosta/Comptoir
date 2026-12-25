@@ -2,7 +2,7 @@ use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, Outcome, UndoOutcome,
     UnitOfADeletion, ValuesBefore, WriteFailure, WriteUnit, nothing_to_undo, undo_refused,
 };
-use comptoir_kernel::{Amount, Refusal, Unit};
+use comptoir_kernel::{Amount, CalendarDay, Ratio, RatioWireForm, Refusal, Unit};
 use serde_json::Value;
 
 use super::article_ports::{ArticleAddition, ArticleRepository};
@@ -20,6 +20,10 @@ use super::supplier_writes::{JOURNALED_SUPPLIER, SUPPLIER_OBJECT_KIND};
 use super::variant_writes::{VARIANT_OBJECT_KIND, write_variants_with_their_entries};
 use crate::domain::allergen::{Allergens, AllergensChange};
 use crate::domain::article::{Article, ArticleDescription, ArticleId, ArticleType};
+use crate::domain::label_name::LabelName;
+use crate::domain::nutrition::{
+    NutritionChange, NutritionValues, SourcedValues, ValuesField, ValuesSource,
+};
 use crate::domain::offer::{
     Offer, OfferDescription, OfferId, OfferVariant, VariantsOutcome, VariantsToWrite,
 };
@@ -201,7 +205,75 @@ pub(super) fn article_of(before: &ValuesBefore<'_>) -> Result<Article, Refusal<U
     .map_err(unreadable)?;
     article
         .with_allergens(allergens_of(before)?)
+        .map_err(unreadable)?
+        .with_values(values_of(before)?)
+        .map_err(unreadable)?
+        .with_label_name(label_name_of(before)?)
         .map_err(unreadable)
+}
+
+/// The values of an article as an entry holds them, with their source, its day and its offer:
+/// none when it holds neither, as an entry written before CPT-26.2 does.
+fn values_of(before: &ValuesBefore<'_>) -> Result<Option<SourcedValues>, Refusal<UndoOutcome>> {
+    let (nutrition, source) = (
+        before.optional_value("nutrition"),
+        before.optional_value("valuesSource"),
+    );
+    if nutrition.is_none() && source.is_none() {
+        return Ok(None);
+    }
+    let unreadable_field = |field: &str| {
+        said_unreadable(format!(
+            "the {field} of the article {} are not as they are journaled",
+            before.object_id()
+        ))
+    };
+    let ratio = |field: ValuesField| -> Option<Ratio> {
+        let value = nutrition?.get(field.key())?;
+        RatioWireForm {
+            numerator: value.get("numerator")?.as_str()?.to_string(),
+            denominator: value.get("denominator")?.as_str()?.to_string(),
+        }
+        .read()
+        .ok()
+    };
+    let change = NutritionChange {
+        energy: ratio(ValuesField::Energy),
+        fat: ratio(ValuesField::Fat),
+        saturates: ratio(ValuesField::Saturates),
+        carbohydrate: ratio(ValuesField::Carbohydrate),
+        sugars: ratio(ValuesField::Sugars),
+        protein: ratio(ValuesField::Protein),
+        salt: ratio(ValuesField::Salt),
+    };
+    let values = NutritionValues::typed(&change)
+        .ok()
+        .flatten()
+        .ok_or_else(|| unreadable_field("values"))?;
+    let text = |name: &str| source.and_then(|s| s.get(name)).and_then(Value::as_str);
+    let read_source = || -> Option<(ValuesSource, CalendarDay)> {
+        let key = ValuesSource::of_key(text("source")?)?;
+        Some((key, CalendarDay::parse(text("day")?).ok()?))
+    };
+    let (key, day) = read_source().ok_or_else(|| unreadable_field("source of the values"))?;
+    let offer = match source.and_then(|s| s.get("offerId")) {
+        None | Some(Value::Null) => None,
+        Some(id) => Some(
+            id.as_str()
+                .and_then(|id| uuid::Uuid::parse_str(id).ok())
+                .ok_or_else(|| unreadable_field("source of the values"))?
+                .into(),
+        ),
+    };
+    Ok(Some(SourcedValues::of(values, key, day, offer)))
+}
+
+/// The name on the label of an article as an entry holds it: none when it holds none.
+fn label_name_of(before: &ValuesBefore<'_>) -> Result<Option<LabelName>, Refusal<UndoOutcome>> {
+    match before.optional_text("labelName")? {
+        Some(text) => LabelName::parse(text).map_err(unreadable),
+        None => Ok(None),
+    }
 }
 
 /// The allergens of an article as an entry holds them: not typed when it holds neither its
