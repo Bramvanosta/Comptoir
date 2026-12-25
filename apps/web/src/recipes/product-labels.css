@@ -1,0 +1,9 @@
+/* "Fait le" on the format "Étiquettes produit" (CPT-26.12, `AL-imprimer-produit`): 160 points wide,
+   its digits tabular, as Prune A draws a day typed. */
+.product-labels-made {
+  width: 160px;
+}
+
+.product-labels-made input.ui-input {
+  font-variant-numeric: tabular-nums;
+}

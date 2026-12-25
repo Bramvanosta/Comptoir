@@ -34,6 +34,7 @@ import {
   printerErrorOf,
   usePrinting,
 } from "./print-sheet-parts.tsx";
+import { ProductLabelsForm } from "./product-labels.tsx";
 import { type RecipeOnTheSheet, WindowLabelsForm } from "./window-labels.tsx";
 import "./print-sheet.css";
 
@@ -232,9 +233,10 @@ function PrintForm({
 
 /**
  * "Imprimer", the last button of the toolbar of the tab Étiquette, and the sheet "Imprimer" it
- * opens (`AL-R-affiche`, CPT-26.10; `AL-imprimer-vitrine`, CPT-26.11): the poster of the allergens
- * of the recipe, one A4 page the core writes, or its window labels with those of the recipes
- * added, printed on a printer of the system or saved as a PDF. It opens on the poster.
+ * opens (`AL-R-affiche`, CPT-26.10; `AL-imprimer-vitrine`, CPT-26.11; `AL-imprimer-produit`,
+ * CPT-26.12): the poster of the allergens of the recipe, one A4 page the core writes, or its window
+ * labels or its product labels with those of the recipes added, printed on a printer of the system
+ * or saved as a PDF. It opens on the poster.
  */
 export function PrintSheet({ recipe }: { readonly recipe: RecipeOnTheSheet }): ReactElement {
   const { t } = useTranslation();
@@ -257,8 +259,10 @@ export function PrintSheet({ recipe }: { readonly recipe: RecipeOnTheSheet }): R
       {isOpen ? (
         format === PrintFormat.Poster ? (
           <PrintForm recipeId={recipe.id} name={recipe.name} onFormat={setFormat} onClose={close} />
-        ) : (
+        ) : format === PrintFormat.WindowLabels ? (
           <WindowLabelsForm recipe={recipe} onFormat={setFormat} onClose={close} />
+        ) : (
+          <ProductLabelsForm recipe={recipe} onFormat={setFormat} onClose={close} />
         )
       ) : null}
     </Sheet>

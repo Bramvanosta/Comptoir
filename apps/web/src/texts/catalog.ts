@@ -419,6 +419,13 @@ export const catalog = {
       labelsLoadFailed: "Les étiquettes n'ont pas pu être écrites.",
       labelsPrintFailed: "Les étiquettes n'ont pas pu être imprimées.",
       labelsSaveFailed: "Les étiquettes n'ont pas pu être enregistrées.",
+      // The format "Étiquettes produit" (CPT-26.12): the day the batch was made, and the sheet
+      // drawn, what the core writes of each recipe beside it.
+      productLabels: "Étiquettes produit",
+      productLabelsPreview: "Aperçu de la feuille {{sheet}} des étiquettes produit",
+      made: "Fait le",
+      madeMissing: "Écris le jour où les produits ont été faits.",
+      madeUnread: "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
     },
     // The format "Fiche technique" of the sheet "Imprimer", from the technical sheet (CPT-26.13).
     printedSheet: {

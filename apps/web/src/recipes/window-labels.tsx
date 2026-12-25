@@ -238,7 +238,7 @@ function RecipeSearch({
 }
 
 /** "Ajouter une recette", under the recipes, and the popover of the search it opens. */
-function AddRecipe({
+export function AddRecipe({
   without,
   onAdded,
 }: {

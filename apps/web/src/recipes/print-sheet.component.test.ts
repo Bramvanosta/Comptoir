@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type { PrinterShown } from "../api/bindings.ts";
+import type { PrinterShown, RecipeTiles } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
 import {
@@ -15,6 +15,14 @@ import {
   TART_LABEL_OF_THE_EXAMPLE,
   TART_SHEET_OF_THE_EXAMPLE,
 } from "../testing/recipes-facts-answered-by-the-core.ts";
+import {
+  LONG,
+  MADE_REFUSED,
+  MID,
+  PRODUCT_LABELS_ANSWERED,
+  TARTELETTE_AND_COOKIE,
+  TARTELETTE_SAID,
+} from "../testing/product-labels-answered-by-the-core.ts";
 import { RECIPES } from "../testing/sales-of-the-forecast.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import {
@@ -92,6 +100,7 @@ test("CPT-26.10 AC1, AC2: « Imprimer » on the tartelette's tab opens the sheet
   await expect(sheet.getByRole("radiogroup", { name: "Format" }).getByRole("radio")).toHaveText([
     "Affiche",
     "Étiquettes vitrine",
+    "Étiquettes produit",
   ]);
   await expect(sheet.getByRole("radio", { name: "Affiche" })).toBeChecked();
   await expect(previewOf(page)).toHaveAccessibleName(
@@ -293,6 +302,7 @@ test("CPT-26.11 AC1, AC5: « Étiquettes vitrine » starts on the tartelette at 
   await expect(sheet.getByRole("radiogroup", { name: "Format" }).getByRole("radio")).toHaveText([
     "Affiche",
     "Étiquettes vitrine",
+    "Étiquettes produit",
   ]);
   await expect(sheet.getByRole("radio", { name: "Étiquettes vitrine" })).toBeChecked();
   await expect(rowsOf(page)).toHaveText(["Tartelette citron meringuée1"]);
@@ -453,4 +463,216 @@ test("CPT-26.11 AC5: « Ajouter une recette » is reached with the keyboard, and
   await expect(countOf(page)).toHaveText("2 sur 8");
   await expect(rowsOf(page)).toHaveText(["Tartelette citron meringuée1", "Flan vanille1"]);
   await checkScreen(page);
+});
+
+// Examples, on the fictional example data set (CPT-26.15) and two recipes of the tests added to it:
+// the format "Étiquettes produit" of the tartelette's sheet "Imprimer", the labels as the core
+// writes them for each sheet the steps reach, word for word
+// (product-labels-answered-by-the-core.ts), laid out as `AL-imprimer-produit`,
+// `AL-M8-deux-feuilles` and `AL-R-declaration-courte` draw them.
+
+const madeOf = (page: Page) => sheetOf(page).getByRole("textbox", { name: "Fait le" });
+
+/**
+ * The recipes of the station with the two recipes of the tests in the entremets, "Recette
+ * mi-longue exemple" and "Recette longue exemple": their tiles are examples, only their names and
+ * their category read by "Ajouter une recette".
+ */
+function withTheRecipesOfTheTests(): RecipeTiles {
+  const lines = RECIPES.lines.map((line) => {
+    const first = line.recipes[0];
+    if (line.category?.name !== "Entremets" || first === undefined) {
+      return line;
+    }
+    const ofTheTests = [
+      { id: MID, name: "Recette mi-longue exemple" },
+      { id: LONG, name: "Recette longue exemple" },
+    ].map(({ id, name }) => ({
+      ...first,
+      id,
+      name,
+      batchShown: "10 pièces",
+      tile: first.tile === null ? null : { ...first.tile, recipeId: id },
+    }));
+    return {
+      ...line,
+      countShown: "3 recettes",
+      recipes: [...line.recipes, ...ofTheTests],
+    };
+  });
+  return { ...RECIPES, count: RECIPES.count + 2, countShown: "17 recettes", lines };
+}
+
+/** The poster's sheet answered, then the product labels of every sheet the steps reach. */
+function answerTheProductLabels(page: Page, recipes: RecipeTiles = RECIPES) {
+  answerThePrint(page, TART);
+  answerCommand(page, {
+    command: "listRecipes",
+    arguments: [EVERY_RECIPE, null, EVERY_PART],
+    answer: recipes,
+  });
+  for (const { labels, made, sheet, answer } of PRODUCT_LABELS_ANSWERED) {
+    answerCommand(page, {
+      command: "writeProductLabels",
+      arguments: [labels, made, sheet],
+      answer,
+    });
+  }
+}
+
+/** Opens the sheet of the tartelette's tab, then chooses "Étiquettes produit". */
+async function openTheProductLabels(page: Page, state: string): Promise<void> {
+  await openTheSheet(page, state, TART);
+  await sheetOf(page).getByRole("radio", { name: "Étiquettes produit" }).click();
+  await expect(countOf(page)).toHaveText("12 sur 21");
+  await expect(stepperOf(page, "Tartelette citron meringuée")).toContainText("12");
+  await expect(previewOf(page)).toBeVisible();
+}
+
+test("CPT-26.12 AC1: « Étiquettes produit » starts the tartelette at 12; the cookie added starts at 9, what is left, « 21 sur 21 », « Fait le » « 30 nov. 2026 » and the callout, as AL-imprimer-produit lays it out", async ({
+  page,
+}) => {
+  answerTheProductLabels(page);
+  await openTheProductLabels(page, "label-print-product");
+  const sheet = sheetOf(page);
+  await expect(sheet.getByRole("radio", { name: "Étiquettes produit" })).toBeChecked();
+  await expect(rowsOf(page)).toHaveText(["Tartelette citron meringuée12"]);
+
+  await add(page, "Cookie chocolat", "21 sur 21");
+
+  await expect(rowsOf(page)).toHaveText(["Tartelette citron meringuée12", "Cookie chocolat9"]);
+  await expect(madeOf(page)).toHaveValue("30 nov. 2026");
+  await expect(sheet.locator(".print-sheet-caption")).toHaveText(
+    "A4, 21 étiquettes de 70 × 42,3 mm",
+  );
+  await expect(previewOf(page)).toHaveAccessibleName(
+    "Aperçu de la feuille 1 des étiquettes produit",
+  );
+  await expect(sheet.locator(".ui-callout")).toHaveText(TARTELETTE_SAID);
+  await expect(sheet.locator(".ui-pager")).toHaveCount(0);
+  await expect(sheet.getByRole("group", { name: "Feuilles" })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Imprimer", exact: true })).toBeEnabled();
+  await page.mouse.move(0, 0);
+  await keepScreen(page);
+});
+
+test("CPT-26.12 AC1: the cookie raised to 24, it says « 36 sur 42, 2 feuilles » and the pager shows the second sheet, as AL-M8-deux-feuilles lays it out", async ({
+  page,
+}) => {
+  answerTheProductLabels(page);
+  await openTheProductLabels(page, "label-print-product-two-sheets");
+  await add(page, "Cookie chocolat", "21 sur 21");
+
+  for (let labels = 10; labels <= 24; labels += 1) {
+    await more(page, "Cookie chocolat", `${12 + labels} sur 42, 2 feuilles`);
+  }
+
+  await expect(rowsOf(page)).toHaveText(["Tartelette citron meringuée12", "Cookie chocolat24"]);
+  await expect(sheetOf(page).locator(".ui-pager")).toContainText("Feuille 1 sur 2");
+  await page.mouse.move(0, 0);
+  await keepScreen(page);
+  await sheetOf(page).getByRole("button", { name: "Feuille suivante" }).click();
+  await expect(sheetOf(page).locator(".ui-pager")).toContainText("Feuille 2 sur 2");
+  await expect(previewOf(page)).toHaveAccessibleName(
+    "Aperçu de la feuille 2 des étiquettes produit",
+  );
+  await checkScreen(page);
+});
+
+test("CPT-26.12 AC3: « Recette mi-longue exemple » takes the short declaration, said on its row unflagged; « Recette longue exemple » stays at 0, flagged, and the callout says why, as AL-R-declaration-courte lays it out", async ({
+  page,
+}) => {
+  answerTheProductLabels(page, withTheRecipesOfTheTests());
+  await openTheProductLabels(page, "label-print-product-short");
+
+  await add(page, "Recette mi-longue exemple", "21 sur 21");
+  await expect(stepperOf(page, "Recette mi-longue exemple")).toContainText("9");
+  await add(page, "Recette longue exemple", "21 sur 21");
+
+  await expect(rowsOf(page)).toHaveText([
+    "Tartelette citron meringuée12",
+    "Recette mi-longue exempleavec la déclaration courte9",
+    "Recette longue exemplene tient pas sur l'étiquette0",
+  ]);
+  const mid = rowsOf(page).filter({ hasText: "Recette mi-longue exemple" });
+  const long = rowsOf(page).filter({ hasText: "Recette longue exemple" });
+  await expect(mid.locator("[data-flagged]")).toHaveCount(0);
+  await expect(long.locator("[data-flagged]")).toHaveCount(1);
+  await expect(
+    stepperOf(page, "Recette longue exemple").getByRole("button", {
+      name: "Une étiquette de plus",
+    }),
+  ).toBeDisabled();
+  await expect(sheetOf(page).locator(".ui-callout p")).toHaveText([
+    TARTELETTE_SAID,
+    "Recette mi-longue exemple : avec toute sa déclaration, elle ne tient pas. Elle s'imprime avec la déclaration courte : énergie, matières grasses, acides gras saturés, sucres et sel.",
+    "Recette longue exemple : même avec la déclaration courte, son étiquette ne tient pas sans réduire le texte sous 1,2 mm de hauteur de x. Elle n'est pas imprimée.",
+  ]);
+  await page.mouse.move(0, 0);
+  await keepScreen(page);
+});
+
+test("CPT-26.12 AC4: « Fait le » changed to 1/12/2026 writes the labels again on that day, shown as the core writes it; a day not read is said under the field and nothing is printed", async ({
+  page,
+}) => {
+  answerTheProductLabels(page);
+  failCommand(page, {
+    command: "writeProductLabels",
+    arguments: [MADE_REFUSED.labels, MADE_REFUSED.made, MADE_REFUSED.sheet],
+    refusal: MADE_REFUSED.refusal,
+  });
+  await openTheProductLabels(page, "label-print-product-made");
+  await add(page, "Cookie chocolat", "21 sur 21");
+
+  await madeOf(page).fill("1/12/2026");
+  await madeOf(page).press("Enter");
+  await expect(madeOf(page)).toHaveValue("1 déc. 2026");
+  await expect(sheetOf(page).getByRole("button", { name: "Imprimer", exact: true })).toBeEnabled();
+
+  await madeOf(page).fill("31 nov.");
+  await madeOf(page).blur();
+
+  await expect(
+    sheetOf(page).getByText("Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11."),
+  ).toBeVisible();
+  await expect(madeOf(page)).toHaveValue("31 nov.");
+  await expect(sheetOf(page).getByRole("button", { name: "Imprimer", exact: true })).toBeDisabled();
+  await expect(sheetOf(page).getByRole("button", { name: "Enregistrer en PDF" })).toBeDisabled();
+  await checkScreen(page);
+});
+
+test("CPT-26.12 AC5: « Imprimer » sends the labels held to the printer, one copy, and the sheet closes", async ({
+  page,
+}) => {
+  answerTheProductLabels(page);
+  const printed = answerCommand(page, {
+    command: "printDocument",
+    arguments: [TARTELETTE_AND_COOKIE.document ?? "", "Imprimante du bureau", 1],
+    answer: null,
+  });
+  await openTheProductLabels(page, "label-print-product-print");
+  await add(page, "Cookie chocolat", "21 sur 21");
+
+  await sheetOf(page).getByRole("button", { name: "Imprimer", exact: true }).click();
+
+  await expect.poll(() => printed.length).toBe(1);
+  await expect(sheetOf(page)).toBeHidden();
+});
+
+test("CPT-26.12 AC5: « Enregistrer en PDF » asks the core to save the labels held", async ({
+  page,
+}) => {
+  answerTheProductLabels(page);
+  const saved = answerCommand(page, {
+    command: "saveDocument",
+    arguments: [TARTELETTE_AND_COOKIE.document ?? ""],
+    answer: { outcome: "written", file: "/Exemple/Étiquettes produit.pdf" },
+  });
+  await openTheProductLabels(page, "label-print-product-save");
+  await add(page, "Cookie chocolat", "21 sur 21");
+
+  await sheetOf(page).getByRole("button", { name: "Enregistrer en PDF" }).click();
+
+  await expect.poll(() => saved.length).toBe(1);
+  await expect(sheetOf(page)).toBeHidden();
 });

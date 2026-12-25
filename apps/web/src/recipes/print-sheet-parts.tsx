@@ -5,8 +5,15 @@ import type { PagePicture, PrinterShown } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 
-/** The formats of the sheet "Imprimer" of the tab Étiquette: the poster, the window labels. */
-export const PrintFormat = { Poster: "poster", WindowLabels: "window_labels" } as const;
+/**
+ * The formats of the sheet "Imprimer" of the tab Étiquette: the poster, the window labels, the
+ * product labels.
+ */
+export const PrintFormat = {
+  Poster: "poster",
+  WindowLabels: "window_labels",
+  ProductLabels: "product_labels",
+} as const;
 export type PrintFormat = (typeof PrintFormat)[keyof typeof PrintFormat];
 
 /** The address in the page of the picture of the page the core drew, revoked once not shown. */
@@ -55,7 +62,7 @@ export function LabelledSegmented({
   );
 }
 
-/** "Format", the first field of the sheet: the poster or the window labels. */
+/** "Format", the first field of the sheet: the poster, the window labels or the product labels. */
 export function FormatField({
   format,
   onFormat,
@@ -70,11 +77,14 @@ export function FormatField({
       options={[
         { value: PrintFormat.Poster, label: t("recipes.print.poster") },
         { value: PrintFormat.WindowLabels, label: t("recipes.print.windowLabels") },
+        { value: PrintFormat.ProductLabels, label: t("recipes.print.productLabels") },
       ]}
       value={format}
       onValueChange={(chosen) =>
         onFormat(
-          chosen === PrintFormat.WindowLabels ? PrintFormat.WindowLabels : PrintFormat.Poster,
+          chosen === PrintFormat.WindowLabels || chosen === PrintFormat.ProductLabels
+            ? chosen
+            : PrintFormat.Poster,
         )
       }
     />
