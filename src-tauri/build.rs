@@ -80,6 +80,7 @@ const COMMANDS: &[&str] = &[
     "duplicate_recipe",
     "delete_recipe",
     "read_recipe_sheet",
+    "write_printed_sheet",
     "read_recipe_allergens",
     "read_recipe_values",
     "read_recipe_label",

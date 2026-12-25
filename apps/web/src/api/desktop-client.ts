@@ -94,6 +94,7 @@ import {
   type PosterWritten,
   type PreferredOfferChoice,
   type PrintColour,
+  type PrintedSheetWritten,
   type PrinterShown,
   type ProductProposals,
   type ProductsSoldOnChannel,
@@ -1202,6 +1203,12 @@ export const desktopApi = {
   /** The technical sheet of a recipe, every value written, without a cost (CPT-07.7). */
   readRecipeSheet: (id: string): Promise<ShownRecipeSheet> =>
     answered(() => commands.readRecipeSheet(id)),
+  /**
+   * The technical sheet of a recipe written as a PDF, in colour or in black and white, held for
+   * "Imprimer" and "Enregistrer en PDF", its first page drawn (CPT-26.13).
+   */
+  writePrintedSheet: (recipeId: string, colour: PrintColour): Promise<PrintedSheetWritten> =>
+    answered(() => commands.writePrintedSheet(recipeId, colour)),
   /** The detail of a recipe's allergens, drawn from its components (CPT-26.19). */
   readRecipeAllergens: (id: string): Promise<RecipeAllergensShown> =>
     answered(() => commands.readRecipeAllergens(id)),

@@ -74,6 +74,31 @@ where
     LA: ArticleFactsToLabel<Error = E>,
     E: Display,
 {
+    let (sheet, _) =
+        sheet_with_its_recipe(ports, labelling, offers, venue, station_time, printing, id).await?;
+    Ok(sheet)
+}
+
+/// The technical sheet of the recipe, as `read_shown_recipe_sheet_inner` writes it, with the recipe
+/// it was written from: the printed sheet (CPT-26.13) lays out the one with what the other holds.
+pub(super) async fn sheet_with_its_recipe<U, I, R, S, A, C, P, V, LC, LA, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
+    labelling: LabellingPorts<'_, LC, LA>,
+    offers: &P,
+    venue: &V,
+    station_time: &dyn StationTime,
+    printing: Printing,
+    id: Uuid,
+) -> Result<(ShownRecipeSheet, RecipeWithComponents), ErrorDto>
+where
+    U: RecipesUnit<E>,
+    S: RecipeAndWhatItHoldsReading<Error = E>,
+    P: OfferReading<Error = E>,
+    V: VenueReading<Error = E>,
+    LC: CompositionsToLabel<Error = E>,
+    LA: ArticleFactsToLabel<Error = E>,
+    E: Display,
+{
     let read = read_recipe(&ports.recipe_reading, id.into())
         .await
         .map_err(ErrorDto::database)?;
@@ -117,7 +142,8 @@ where
         day_shown: shown_day(&today),
         venue_name: venue_name_of(venue).await?,
     };
-    Ok(sheet_of(&recipe, &suppliers, column, foot, printing))
+    let sheet = sheet_of(&recipe, &suppliers, column, foot, printing);
+    Ok((sheet, recipe))
 }
 
 /// What the foot of the printed page gives: the day written and the name of the venue.

@@ -420,6 +420,14 @@ export const catalog = {
       labelsPrintFailed: "Les étiquettes n'ont pas pu être imprimées.",
       labelsSaveFailed: "Les étiquettes n'ont pas pu être enregistrées.",
     },
+    // The format "Fiche technique" of the sheet "Imprimer", from the technical sheet (CPT-26.13).
+    printedSheet: {
+      format: "Fiche technique",
+      preview: "Aperçu de la fiche technique de {{name}}",
+      loadFailed: "La fiche technique n'a pas pu être écrite.",
+      printFailed: "La fiche technique n'a pas pu être imprimée.",
+      saveFailed: "La fiche technique n'a pas pu être enregistrée.",
+    },
     // The chip of the category of a recipe and its popover: the choice of a category.
     category: {
       title: "Catégorie de la recette",

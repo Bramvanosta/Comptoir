@@ -51,11 +51,11 @@ pub(super) const RECIPE_WITHOUT_ITS_ICON: &str = "chef-hat";
 
 /// The inks of the page "Impression" (`print.mjs`): the text, the boxes and the marks, the
 /// kickers, the muted text and the rule of the foot.
-const INK: &str = "#231626";
-const FRAME: &str = "#3a1f3d";
-const KICKER: &str = "#6b5868";
-const MUTED: &str = "#5e4c5b";
-const RULE: &str = "#d9cbd2";
+pub(super) const INK: &str = "#231626";
+pub(super) const FRAME: &str = "#3a1f3d";
+pub(super) const KICKER: &str = "#6b5868";
+pub(super) const MUTED: &str = "#5e4c5b";
+pub(super) const RULE: &str = "#d9cbd2";
 
 /// The ring a badge is drawn with on paper: the text's ink at 14 %, over its ground.
 pub(super) const RING: ([u8; 3], f64) = ([0x23, 0x16, 0x26], 0.14);
@@ -112,26 +112,26 @@ fn grey_of(colour: [u8; 3]) -> [u8; 3] {
 }
 
 /// The colours of the page, in colour or in greys alone.
-struct Inks {
-    colour: PrintColour,
+pub(super) struct Inks {
+    pub(super) colour: PrintColour,
 }
 
 impl Inks {
     /// A colour of the page as this print takes it, written `#rrggbb`.
-    fn of(&self, colour: [u8; 3]) -> String {
+    pub(super) fn of(&self, colour: [u8; 3]) -> String {
         match self.colour {
             PrintColour::Colour => hex_of(colour),
             PrintColour::BlackAndWhite => hex_of(grey_of(colour)),
         }
     }
 
-    fn of_hex(&self, hex: &str) -> String {
+    pub(super) fn of_hex(&self, hex: &str) -> String {
         self.of(channels_of(hex))
     }
 }
 
 /// The French word of a number of allergens, from one to fourteen, as a sentence writes it.
-fn in_words(count: usize) -> String {
+pub(super) fn in_words(count: usize) -> String {
     const WORDS: [&str; 14] = [
         "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
         "douze", "treize", "quatorze",

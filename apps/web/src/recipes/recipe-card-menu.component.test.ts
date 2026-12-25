@@ -5,6 +5,7 @@ import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
 import { answerCommand, callsHandedBackTo, failCommand } from "../testing/command-answers.ts";
 import { chooseInTheMenu } from "../testing/menu-chosen.ts";
+import { TART_PRINTED_SHEET_IN_BLACK_AND_WHITE } from "../testing/printed-sheets-answered-by-the-core.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
@@ -119,16 +120,9 @@ test("CPT-25.27 AC3: a right click on a recipe card asks the shell for its nativ
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART_NAME);
 });
 
-test("CPT-25.27 AC3: Fiche technique opens the sheet, and Imprimer la fiche opens it and prints it once", async ({
+test("CPT-25.27 AC3, CPT-26.13: Fiche technique opens the sheet, and Imprimer la fiche opens it with its sheet « Imprimer » on « Fiche technique », once", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    let printed = 0;
-    window.print = () => {
-      printed += 1;
-      document.body.dataset.printed = String(printed);
-    };
-  });
   await rightClickTheTart(page, "right-click-print");
   answerCommand(page, { command: "readRecipeSheet", arguments: [TART_ID], answer: SHEET });
   answerCommand(page, {
@@ -136,19 +130,34 @@ test("CPT-25.27 AC3: Fiche technique opens the sheet, and Imprimer la fiche open
     arguments: [],
     answer: { categories: [TARTS, BISCUITS] },
   });
+  answerCommand(page, {
+    command: "listPrinters",
+    arguments: [],
+    answer: [{ name: "Imprimante du bureau", isDefault: true }],
+  });
+  const written = answerCommand(page, {
+    command: "writePrintedSheet",
+    arguments: [TART_ID, "black_and_white"],
+    answer: TART_PRINTED_SHEET_IN_BLACK_AND_WHITE,
+  });
+  const printSheet = page.getByRole("dialog", { name: "Imprimer" });
 
   await chooseInTheMenu(page, "recipe-card:print");
 
   const sheet = generatePath(Path.RecipeSheet, { id: TART_ID });
   await expect(page).toHaveURL(new RegExp(`${sheet}$`, "u"));
-  await expect(page.locator("body")).toHaveAttribute("data-printed", "1");
+  await expect(printSheet.getByRole("radio", { name: "Fiche technique" })).toBeChecked();
+  await expect(printSheet.locator(".print-sheet-paper img")).toBeVisible();
+  await printSheet.getByRole("button", { name: "Annuler" }).click();
+  await expect(printSheet).toBeHidden();
 
   await page.goBack();
   await card(page).click({ button: "right" });
   await chooseInTheMenu(page, "recipe-card:sheet");
   await expect(page).toHaveURL(new RegExp(`${sheet}$`, "u"));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(TART_NAME);
-  await expect(page.locator("body")).toHaveAttribute("data-printed", "1");
+  await expect(printSheet).toBeHidden();
+  expect(written).toHaveLength(1);
 });
 
 test("CPT-25.27 AC3: Changer de catégorie moves the recipe and reads the list again; a change refused is said above the cards", async ({

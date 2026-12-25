@@ -13,6 +13,7 @@ use comptoir_labelling::LabellingPorts;
 
 use super::Shell;
 use crate::commands::preview_label_name_inner;
+use crate::commands::write_printed_sheet_inner;
 use crate::commands::{
     ArticleMergeAsked, DeletionOf, OfferMoveAsked, change_article_dose_inner, deletion_of,
     merge_articles_inner, move_offer_inner, preview_article_dose_inner,
@@ -437,6 +438,30 @@ routes! { shell;
                 purchasing.station_time,
                 printing,
                 id,
+            )
+            .await,
+        )
+    };
+    // No `sips` in the journeys: the first page of the sheet is drawn as a white page.
+    "write_printed_sheet" (recipe_id, colour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let on = LabellingOnSqlite::on(purchasing.unit, &shell.database, purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        answer(
+            write_printed_sheet_inner(
+                &recipes,
+                LabellingPorts {
+                    compositions: &compositions,
+                    articles: &articles,
+                },
+                purchasing.unit,
+                purchasing.unit,
+                purchasing.unit,
+                purchasing.station_time,
+                &shell.documents,
+                &super::JourneysPages,
+                recipe_id,
+                colour,
             )
             .await,
         )

@@ -16,7 +16,12 @@ import {
 } from "@comptoir/ui";
 import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PosterWritten, PrintColour, PrinterShown } from "../api/bindings.ts";
+import type {
+  PosterWritten,
+  PrintColour,
+  PrintedSheetWritten,
+  PrinterShown,
+} from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import "../creation/creation.css";
 import { useAskedListing } from "../listing/asked-listing.ts";
@@ -36,6 +41,43 @@ import "./print-sheet.css";
 const COPIES = { fewest: 1, most: 99 } as const;
 
 /**
+ * The documents a form of the sheet prints: the poster of the allergens, from the tab Étiquette
+ * (CPT-26.10), and the technical sheet, from the technical sheet (CPT-26.13); how the core writes
+ * each, and the words the sheet says of it.
+ */
+const DOCUMENTS = {
+  poster: {
+    write: (recipeId: string, colour: PrintColour) =>
+      desktopApi.writeAllergenPoster(recipeId, colour),
+    preview: "recipes.print.preview",
+    loadFailed: "recipes.print.loadFailed",
+    printFailed: "recipes.print.printFailed",
+    saveFailed: "recipes.print.saveFailed",
+  },
+  sheet: {
+    write: (recipeId: string, colour: PrintColour) =>
+      desktopApi.writePrintedSheet(recipeId, colour),
+    preview: "recipes.printedSheet.preview",
+    loadFailed: "recipes.printedSheet.loadFailed",
+    printFailed: "recipes.printedSheet.printFailed",
+    saveFailed: "recipes.printedSheet.saveFailed",
+  },
+} as const satisfies Record<
+  string,
+  {
+    readonly write: (
+      recipeId: string,
+      colour: PrintColour,
+    ) => Promise<PosterWritten | PrintedSheetWritten>;
+    readonly preview: string;
+    readonly loadFailed: string;
+    readonly printFailed: string;
+    readonly saveFailed: string;
+  }
+>;
+type PrintedDocument = keyof typeof DOCUMENTS;
+
+/**
  * The form of the sheet: the page of the poster on the left; on the right "Format", "Imprimante",
  * "Copies", "Couleur", then what the poster prints of a recipe incomplete, as the core says it;
  * "Annuler", "Enregistrer en PDF" and "Imprimer". The poster is written again in the colour
@@ -45,11 +87,14 @@ const COPIES = { fewest: 1, most: 99 } as const;
 function PrintForm({
   recipeId,
   name,
+  printed = "poster",
   onFormat,
   onClose,
 }: {
   readonly recipeId: string;
   readonly name: string;
+  /** What the form prints: the poster, or the technical sheet, whose "Format" offers it alone. */
+  readonly printed?: PrintedDocument;
   readonly onFormat: (format: PrintFormat) => void;
   readonly onClose: () => void;
 }): ReactElement {
@@ -58,13 +103,14 @@ function PrintForm({
   const [printer, setPrinter] = useState<string | undefined>(undefined);
   const [copies, setCopies] = useState<number>(COPIES.fewest);
   const printers = useAskedListing<PrinterShown[]>(() => desktopApi.listPrinters());
-  const written = useAskedListing<PosterWritten>(
-    () => desktopApi.writeAllergenPoster(recipeId, colour),
+  const texts = DOCUMENTS[printed];
+  const written = useAskedListing<PosterWritten | PrintedSheetWritten>(
+    () => texts.write(recipeId, colour),
     { atOnce: colour },
   );
   const { doing, refusal, print, save } = usePrinting(onClose, printers.readAgain, {
-    print: t("recipes.print.printFailed"),
-    save: t("recipes.print.saveFailed"),
+    print: t(texts.printFailed),
+    save: t(texts.saveFailed),
   });
   const listed = printers.listed ?? [];
   const chosen = printerChosen(listed, printer);
@@ -73,7 +119,7 @@ function PrintForm({
   if (written.listed === undefined && written.hasFailed) {
     return (
       <SheetPart>
-        <ListingFailure message={t("recipes.print.loadFailed")} onRetry={written.readAgain} />
+        <ListingFailure message={t(texts.loadFailed)} onRetry={written.readAgain} />
       </SheetPart>
     );
   }
@@ -85,11 +131,20 @@ function PrintForm({
           <PaperPreview
             picture={poster?.preview}
             isAnswered={poster !== undefined}
-            name={t("recipes.print.preview", { name })}
+            name={t(texts.preview, { name })}
             caption={poster?.pageShown}
           />
           <div className="print-sheet-fields">
-            <FormatField format={PrintFormat.Poster} onFormat={onFormat} />
+            {printed === "poster" ? (
+              <FormatField format={PrintFormat.Poster} onFormat={onFormat} />
+            ) : (
+              <LabelledSegmented
+                label={t("recipes.print.format")}
+                options={[{ value: printed, label: t("recipes.printedSheet.format") }]}
+                value={printed}
+                onValueChange={() => undefined}
+              />
+            )}
             <PrinterField
               label={t("recipes.print.printer")}
               printers={listed}
@@ -205,6 +260,47 @@ export function PrintSheet({ recipe }: { readonly recipe: RecipeOnTheSheet }): R
         ) : (
           <WindowLabelsForm recipe={recipe} onFormat={setFormat} onClose={close} />
         )
+      ) : null}
+    </Sheet>
+  );
+}
+
+/**
+ * The sheet "Imprimer" of the technical sheet (`AL-R-fiche`, CPT-26.13), opened by "Imprimer" in
+ * its toolbar, ⌘P or a page that asked for the print: the technical sheet the core writes on A4
+ * pages, "Format" offering "Fiche technique" alone, printed on a printer of the system or saved as
+ * a PDF. Its opening is the screen's.
+ */
+export function TechnicalSheetPrint({
+  recipeId,
+  name,
+  open,
+  onOpenChange,
+}: {
+  readonly recipeId: string;
+  readonly name: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <Sheet
+      trigger={{ label: t("recipes.print.open"), icon: PrinterIcon }}
+      title={t("recipes.print.title")}
+      text={name}
+      badge={{ colour: BadgeColour.Amber, icon: PrinterIcon }}
+      width={SheetWidth.Print}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      {open ? (
+        <PrintForm
+          recipeId={recipeId}
+          name={name}
+          printed="sheet"
+          onFormat={() => undefined}
+          onClose={() => onOpenChange(false)}
+        />
       ) : null}
     </Sheet>
   );

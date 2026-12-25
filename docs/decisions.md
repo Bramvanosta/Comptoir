@@ -3446,3 +3446,16 @@ Claude's calls of 2026-12-25, made while building CPT-26.11 where choices 12, 25
 5. **A label that does not hold** its allergens at the size of `AL-R-vitrine` draws its pills smaller, at the largest of five scales down to the half that holds them, its name kept at its size, so that a recipe holding all fourteen, gluten with its six cereals and the nuts with their eight kinds, prints inside its label (G-26.11-6).
 6. **"Ajouter une recette"** lists the recipes as the list of recipes reads them, every category and the bases, those on the sheet left out, searched by their name; a recipe added comes last, at one label (choice 28).
 7. **The format** opens on "Affiche" whenever the sheet opens, the format last chosen not kept; the labels print in colour, the badge of each recipe in the hue of its category, `AL-imprimer-vitrine` drawing no "Couleur". The file is "Étiquettes vitrine.pdf".
+
+### The technical sheet on paper
+
+Claude's calls of 2026-12-25, made while building CPT-26.13 where choices 2, 33 and 36 of "The choices of the tickets of AL", the mockups `AL-R-fiche` and the page `fiche` of "Impression" leave a detail open; Bram can reverse each.
+
+1. **"Imprimer" shows on every Mac.** The core writes the PDF with Typst, so "Imprimer" follows the mode switch on High Sierra too and opens the sheet "Imprimer" on "Fiche technique"; "Imprimer la fiche technique" (⌘P) and a sheet opened to be printed, from the editing, the tab Étiquette or the right click on a card, open that sheet rather than printing the page. Imprimer no longer calls the webview's print; the page it printed is removed by CPT-26.24.
+2. **The traces** print under the kicker "Peut contenir", in dashed pills under the allergens contained, the group's name alone (2 of 2026-12-24); the block "Allergènes" is left out of a recipe with none contained and none traced, and the sheet says it: "Aucun allergène n'est tiré de ses composants : la fiche n'en imprime aucun."
+3. **What the sheet says of a recipe incomplete** is written by the core as the poster writes it, after a colon as `AL-R-fiche` writes it: "Citron vert, allergènes pas saisis : la fiche imprime les trois allergènes connus."
+4. **The head** says the batch then the sum of the step times, "12 pièces de 100 g par fournée, 3 h 05 du début à la fin", and stacks a pill a kind of time, "Travail", the appliance by its name and icon, "Repos", as the totals of the screen add them.
+5. **A second page** starts with the small badge, the name and "Déroulé, suite", the method then running the width of the page; a left column longer than the first page continues on the second in its column. "Notes" fills what is left of the last page when 25 mm or more are left.
+6. **The pages are said in words** under the preview, "A4, une page", "A4, deux pages".
+7. **The file's name** is "<recette>, fiche technique.pdf", a "/", ":" or "\\" of the name written "-".
+8. **The foot is dated as the poster's**, "fiche à jour du 30 nov. 2026", from the day the recipe's allergens are up to date, its components and its bases at any depth (CPT-26.5); a recipe with no component, whose allergens have no day, says "fiche technique" in its place.

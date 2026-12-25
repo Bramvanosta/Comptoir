@@ -53,3 +53,17 @@ pub struct PosterWritten {
     pub page_shown: String,
     pub said: Option<String>,
 }
+
+/// The technical sheet of a recipe written by the core as a PDF (CPT-26.13): the document the core
+/// holds, which "Imprimer" and "Enregistrer en PDF" name; its first page drawn, none when it could
+/// not be; what its pages are ("A4, une page", "A4, deux pages"); and, for a recipe whose allergens
+/// are not all typed or that has none, what the sheet prints of them, said before printing (AL,
+/// choice 12).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintedSheetWritten {
+    pub document: String,
+    pub preview: Option<PagePicture>,
+    pub page_shown: String,
+    pub said: Option<String>,
+}

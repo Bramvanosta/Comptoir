@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-write-printed-sheet"
+description = "Enables the write_printed_sheet command without any pre-configured scope."
+commands.allow = ["write_printed_sheet"]
+
+[[permission]]
+identifier = "deny-write-printed-sheet"
+description = "Denies the write_printed_sheet command without any pre-configured scope."
+commands.deny = ["write_printed_sheet"]
