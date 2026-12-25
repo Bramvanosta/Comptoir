@@ -15,7 +15,7 @@ overrides:
   node-releases: 2.0.65
   baseline-browser-mapping: 2.11.38
   # pdf.js draws in Node with @napi-rs/canvas, an optional dependency; the journeys read their
-  # PDF with pdf.js in the browser (apps/web/e2e/testing/printed-pages.ts), so it is not installed.
+  # PDF with pdf.js in the browser (apps/web/e2e/testing/pdf-pages.ts), so it is not installed.
   "@napi-rs/canvas:optional": "-"
   # The MCPB command line (@anthropic-ai/mcpb 2.1.2, the latest) takes zod 3 and, through its
   # interactive `init`, tmp 0.0.33, both with a known vulnerability of high severity fixed only in

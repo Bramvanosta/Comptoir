@@ -33,27 +33,6 @@
   border-radius: var(--radius-pill);
 }
 
-/* The mockup's `.when span` of the technical sheet: an icon and a time, bold and small, on a soft
-   round. */
-.recipe-step-pill {
-  display: grid;
-  grid-auto-flow: column;
-  align-items: center;
-  grid-column-gap: var(--space-4);
-  padding: var(--space-2) var(--space-8);
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: var(--selected);
-  font-weight: 700;
-  font-size: var(--caption-size);
-  white-space: nowrap;
-}
-
-.recipe-step-pill svg {
-  width: 13px;
-  height: 13px;
-}
-
 /* The form of the times of a step, in the place of its tags (`Recette-edition`): the mockup's
    `FieldGrid` of columns 0.8fr 2fr 0.8fr, the appliance and its duration side by side in the
    middle one, the line of its energy or the callout of its appliance under them. */

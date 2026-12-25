@@ -83,7 +83,7 @@ fn cpt_25_6_ac3_the_window_is_at_least_1180_by_720_on_the_ground_of_the_page() {
 }
 
 #[test]
-fn cpt_25_6_ac3_the_capability_grants_the_drag_and_no_other_api_of_the_core_than_the_print() {
+fn cpt_25_6_ac3_cpt_26_24_ac2_the_capability_grants_the_drag_and_no_other_api_of_the_core() {
     let capability = read("capabilities/default.json");
     let of_the_core: Vec<&str> = capability["permissions"]
         .as_array()
@@ -92,13 +92,7 @@ fn cpt_25_6_ac3_the_capability_grants_the_drag_and_no_other_api_of_the_core_than
         .filter_map(Value::as_str)
         .filter(|permission| permission.starts_with("core:"))
         .collect();
-    assert_eq!(
-        of_the_core,
-        [
-            "core:webview:allow-print",
-            "core:window:allow-start-dragging"
-        ]
-    );
+    assert_eq!(of_the_core, ["core:window:allow-start-dragging"]);
 }
 
 #[test]

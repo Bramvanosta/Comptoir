@@ -19,7 +19,7 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_labelling::LabellingPorts;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    Printing, allergen_poster_inner, printed_sheet_inner, read_recipe_allergens_inner,
+    allergen_poster_inner, printed_sheet_inner, read_recipe_allergens_inner,
     read_recipe_label_inner, read_recipe_values_inner, read_shown_recipe_sheet_inner,
     window_labels_inner,
 };
@@ -161,7 +161,6 @@ impl ExampleOnSqlite {
             purchasing.unit,
             purchasing.unit,
             &self.station_time,
-            Printing::Available,
             recipe,
         )
         .await;

@@ -122,7 +122,6 @@ export const TART_SHEET_OF_THE_EXAMPLE: ShownRecipeSheet = {
   ],
   ingredientsShown: "2 ingrédients",
   name: "Tartelette citron meringuée",
-  printAvailable: true,
   stepTotals: "40 min de travail, 25 min de Four ventilé, 2 h de repos",
   steps: [
     {
@@ -614,7 +613,6 @@ export const COOKIE_SHEET_OF_THE_EXAMPLE: ShownRecipeSheet = {
   ],
   ingredientsShown: "5 ingrédients",
   name: "Cookie chocolat",
-  printAvailable: true,
   stepTotals: "27 min de travail, 12 min de Four ventilé",
   steps: [
     {
@@ -1047,7 +1045,6 @@ export const PARIS_BREST_SHEET_OF_THE_EXAMPLE: ShownRecipeSheet = {
   ],
   ingredientsShown: "3 ingrédients",
   name: "Paris-brest individuel",
-  printAvailable: true,
   stepTotals: "33 min de travail, 40 min de Four ventilé",
   steps: [
     {
@@ -1679,7 +1676,6 @@ export const LEMON_CURD_SHEET_OF_THE_EXAMPLE: ShownRecipeSheet = {
   ],
   ingredientsShown: "4 ingrédients",
   name: "Crème citron",
-  printAvailable: true,
   stepTotals: "25 min de travail, 10 min de Plaque à induction, 2 h de repos",
   steps: [
     {
@@ -1841,7 +1837,6 @@ export const TEA_SHEET_OF_THE_EXAMPLE: ShownRecipeSheet = {
   ],
   ingredientsShown: "3 ingrédients",
   name: "Thé vert sencha",
-  printAvailable: true,
   stepTotals: "1 min de travail, 2 min de Bouilloire, 3 min de repos",
   steps: [
     {

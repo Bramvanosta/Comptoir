@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { widthOfPng } from "@comptoir/browser-testing";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./testing/example-data.ts";
-import { pagesOfAPdf } from "./testing/printed-pages.ts";
+import { pagesOfAPdf } from "./testing/pdf-pages.ts";
 import { checkAndKeepScreen, SCREENSHOTS_FOLDER } from "./testing/screen.ts";
 import { sheetsOfTheWorkbook } from "./testing/workbook.ts";
 

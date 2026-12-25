@@ -46,21 +46,19 @@ fn the_permission_of_a_command_is_named_as_tauri_build_names_it() {
     assert_eq!(allow_permission_of("add_article"), "allow-add-article");
 }
 
-/// The permissions of the core the window has beyond the commands of the bindings: the print of
-/// its page, which the technical sheet goes to paper through (CPT-07.7), and the start of a drag of
-/// the window, which its toolbar moves it by (CPT-25.6), and the size of the window of the notes of
-/// an update, which its page sets to what it says (CPT-18 of the acceptance of 0.3.0-rc.2).
-const PRINT: &str = "core:webview:allow-print";
+/// The permissions of the core the window has beyond the commands of the bindings: the start of a
+/// drag of the window, which its toolbar moves it by (CPT-25.6), and the size of the window of the
+/// notes of an update, which its page sets to what it says (CPT-18 of the acceptance of
+/// 0.3.0-rc.2). The webview no longer prints: the core prints the PDFs it writes (CPT-26.24).
 const START_DRAGGING: &str = "core:window:allow-start-dragging";
 const SET_SIZE: &str = "core:window:allow-set-size";
 
 /// Every command of the bindings is allowed to a window, the main one, Réglages or the notes of an
-/// update, and the print of
-/// the page and the drag of the window are, and nothing else is: since the application declares its
-/// commands (`build.rs`), Tauri refuses one the capabilities do not allow, and the build refuses a
-/// permission of a command it does not declare.
+/// update, and the drag and the size of the window are, and nothing else is: since the application
+/// declares its commands (`build.rs`), Tauri refuses one the capabilities do not allow, and the
+/// build refuses a permission of a command it does not declare.
 #[test]
-fn the_windows_are_allowed_the_commands_of_the_bindings_the_print_and_the_drag_and_nothing_else() {
+fn the_windows_are_allowed_the_commands_of_the_bindings_the_drag_and_the_size_and_nothing_else() {
     let folder = tempfile::TempDir::new().expect("a temporary folder");
     let generated = folder.path().join("bindings.ts");
     comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
@@ -71,7 +69,6 @@ fn the_windows_are_allowed_the_commands_of_the_bindings_the_print_and_the_drag_a
         .filter_map(|rest| rest.split('"').next())
         .map(allow_permission_of)
         .collect();
-    commands.push(PRINT.to_string());
     commands.push(START_DRAGGING.to_string());
     commands.push(SET_SIZE.to_string());
     commands.sort();
@@ -101,7 +98,7 @@ fn the_windows_are_allowed_the_commands_of_the_bindings_the_print_and_the_drag_a
 
     assert_eq!(
         permissions, commands,
-        "the capabilities of the windows allow exactly the commands of the bindings, the print and the drag"
+        "the capabilities of the windows allow exactly the commands of the bindings, the drag and the size"
     );
 }
 

@@ -6,8 +6,8 @@ import { sent } from "../api/sent.ts";
 import { Path } from "../routes/paths.ts";
 import { listenToTheMenus } from "../shell/menu-events.tsx";
 import type { Category } from "./listed-recipes.ts";
-import { PRINT_ASKED } from "./print-asked.ts";
 import { type RecipeActedOn, useRecipeActions } from "./recipe-actions.ts";
+import { PRINT_ASKED } from "./recipe-sheet.ts";
 
 /**
  * The items of the menu of a recipe card, by their ids in `src-tauri/src/menu.rs`; a category under

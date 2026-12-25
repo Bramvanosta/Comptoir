@@ -402,30 +402,3 @@
   outline: var(--focus-ring);
   outline-offset: calc(var(--focus-ring-offset) * -1);
 }
-
-/* On paper, the screen alone: neither the sidebar, nor the toolbar, nor the inspector, and no
-   margin but the page's. */
-@media print {
-  .ui-window {
-    display: block;
-    height: auto;
-    overflow: visible;
-  }
-
-  .ui-sidebar,
-  .ui-main-toolbar,
-  .ui-inspector {
-    display: none;
-  }
-
-  .ui-main,
-  .ui-split,
-  .ui-split > .ui-content {
-    height: auto;
-    overflow: visible;
-  }
-
-  .ui-content {
-    padding: 0;
-  }
-}

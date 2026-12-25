@@ -35,9 +35,3 @@
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
-
-@media print {
-  .shell-skip {
-    display: none;
-  }
-}

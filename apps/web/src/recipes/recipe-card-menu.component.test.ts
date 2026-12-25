@@ -78,7 +78,6 @@ const SHEET: ShownRecipeSheet = {
   values: { state: "none", shown: "aucune" },
   dayShown: "30 nov. 2026",
   venueName: null,
-  printAvailable: true,
 };
 
 const card = (page: Page) => page.getByRole("link", { name: new RegExp(TART_NAME, "u") });

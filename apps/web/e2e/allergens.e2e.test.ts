@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./testing/example-data.ts";
-import { pagesOfAPdf } from "./testing/printed-pages.ts";
+import { pagesOfAPdf } from "./testing/pdf-pages.ts";
 import { checkAndKeepScreen } from "./testing/screen.ts";
 
 // The journeys of the allergens and the values of an article on the example data (CPT-26.4): the

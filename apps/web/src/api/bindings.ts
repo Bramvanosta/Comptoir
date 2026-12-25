@@ -6716,8 +6716,6 @@ export type ShownRecipeSheet = {
 	values: SheetValues,
 	dayShown: string,
 	venueName: string | null,
-	/**  Whether the window can print on the system it runs on: `Imprimer` shows only then. */
-	printAvailable: boolean,
 };
 
 /**

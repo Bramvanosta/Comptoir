@@ -80,7 +80,6 @@ const SHEET: ShownRecipeSheet = {
   values: { state: "none", shown: "aucune" },
   dayShown: "30 nov. 2026",
   venueName: null,
-  printAvailable: true,
 };
 
 /** Answers the items a screen says apply, from now on; returns the arguments of each call. */
