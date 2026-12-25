@@ -14,6 +14,7 @@ pub mod import;
 pub mod invoice_reading;
 pub mod journal;
 pub mod journal_to_read;
+pub mod labelling;
 pub mod menu;
 pub mod old_prices;
 pub mod photo_reading;

@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::application::deletion_reading::{DeletionReading, LatestWriteReading};
 use crate::application::journal_reading::{
     ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
-    UndoOfAWrite, ValueAsked, WritesAsked,
+    OwnedEntry, UndoOfAWrite, ValueAsked, WritesAsked,
 };
 use crate::application::write_reading::WriteReading;
 use crate::application::write_to_undo_reading::WriteToUndoReading;
@@ -455,6 +455,72 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
                             && recorded.entry.object_id() == id
                     })
                     .cloned()
+            })
+            .collect())
+    }
+
+    async fn latest_entries_holding(
+        &self,
+        object_kind: &str,
+        object_ids: &[String],
+        fields: &[&str],
+    ) -> Result<Vec<RecordedEntry>, InMemoryFailure> {
+        let journal = self.journal.lock();
+        Ok(object_ids
+            .iter()
+            .filter_map(|id| {
+                journal
+                    .iter()
+                    .rev()
+                    .find(|recorded| {
+                        recorded.entry.object_kind() == object_kind
+                            && recorded.entry.object_id() == id
+                            && (recorded.entry.fields().iter())
+                                .any(|held| fields.contains(&held.name()))
+                    })
+                    .cloned()
+            })
+            .collect())
+    }
+
+    async fn latest_entries_of_what_is_owned(
+        &self,
+        object_kind: &str,
+        owner_field: &str,
+        owners: &[String],
+    ) -> Result<Vec<OwnedEntry>, InMemoryFailure> {
+        let journal = self.journal.lock();
+        let mut owned: Vec<(String, String)> = Vec::new();
+        for recorded in journal.iter() {
+            if recorded.entry.object_kind() != object_kind {
+                continue;
+            }
+            let Some(owner) = value_held(&recorded.entry, owner_field) else {
+                continue;
+            };
+            let Some(owner) = owner
+                .as_str()
+                .filter(|owner| owners.iter().any(|o| o == owner))
+            else {
+                continue;
+            };
+            let pair = (recorded.entry.object_id().to_string(), owner.to_string());
+            if !owned.contains(&pair) {
+                owned.push(pair);
+            }
+        }
+        Ok(owned
+            .into_iter()
+            .filter_map(|(object, owner)| {
+                let latest = journal
+                    .iter()
+                    .rev()
+                    .find(|recorded| {
+                        recorded.entry.object_kind() == object_kind
+                            && recorded.entry.object_id() == object
+                    })?
+                    .clone();
+                Some(OwnedEntry { owner, latest })
             })
             .collect())
     }

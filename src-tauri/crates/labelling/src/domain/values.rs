@@ -117,6 +117,27 @@ pub struct WrittenValues {
     pub salt: String,
 }
 
+impl WrittenValues {
+    /// The values as a label declares them, with the words of Annex XV of Regulation (EU)
+    /// 1169/2011 and the energy in kJ and kcal (AL, choice 18): `énergie 2 065 kJ / 494 kcal ;
+    /// matières grasses 27 g, dont acides gras saturés 16 g ; glucides 57 g, dont sucres 47 g ;
+    /// protéines 6,3 g ; sel 0,13 g`.
+    pub fn declared(&self) -> String {
+        format!(
+            "énergie {} / {} ; matières grasses {}, dont acides gras saturés {} ; glucides {}, \
+             dont sucres {} ; protéines {} ; sel {}",
+            self.energy_kj,
+            self.energy_kcal,
+            self.fat,
+            self.saturates,
+            self.carbohydrate,
+            self.sugars,
+            self.protein,
+            self.salt
+        )
+    }
+}
+
 /// An energy in kJ written to the unit, a half up: `2 065 kJ`.
 pub fn written_kj(energy: &Ratio) -> String {
     format!("{} kJ", shown_number_to_decimals(energy, 0))

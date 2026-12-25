@@ -133,4 +133,34 @@ pub trait ChangeJournalReading {
         object_kind: &str,
         object_ids: &[String],
     ) -> impl Future<Output = Result<Vec<RecordedEntry>, Self::Error>>;
+
+    /// The latest entry of each object of a kind among these identifiers that holds one of the
+    /// fields, each with its recording number, in one read whatever their number, in no order
+    /// that is promised; none for an object no entry of which holds one: the day the allergens of
+    /// an article last changed (CPT-26.19).
+    fn latest_entries_holding(
+        &self,
+        object_kind: &str,
+        object_ids: &[String],
+        fields: &[&str],
+    ) -> impl Future<Output = Result<Vec<RecordedEntry>, Self::Error>>;
+
+    /// The latest entry of each object of a kind that an entry names as owned by one of the
+    /// owners, by the value of its field `owner_field`, after or before (its creation, its
+    /// deletion), each with that owner, in one read whatever their number, in no order that is
+    /// promised: an object removed since is among them, its deletion its latest entry. The day the
+    /// components of a recipe last changed, one removed included (CPT-26.19).
+    fn latest_entries_of_what_is_owned(
+        &self,
+        object_kind: &str,
+        owner_field: &str,
+        owners: &[String],
+    ) -> impl Future<Output = Result<Vec<OwnedEntry>, Self::Error>>;
+}
+
+/// The latest entry of an object, with the owner an entry of it names (`latest_entries_of_what_is_owned`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct OwnedEntry {
+    pub owner: String,
+    pub latest: RecordedEntry,
 }

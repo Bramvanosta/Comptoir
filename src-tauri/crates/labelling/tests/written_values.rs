@@ -3,7 +3,7 @@
 //! alone (AL, choice 17). The figures are examples.
 
 use comptoir_kernel::Ratio;
-use comptoir_labelling::{Nutrient, written_grams, written_kcal, written_kj};
+use comptoir_labelling::{Nutrient, WrittenValues, written_grams, written_kcal, written_kj};
 
 /// What French writes between the groups of three digits.
 const GROUPS: &str = "\u{202F}";
@@ -48,4 +48,28 @@ fn cpt_26_6_each_value_above_its_threshold_is_rounded_to_its_decimals() {
     assert_eq!(written_grams(Nutrient::Protein, &grams("3,98583")), "4,0 g");
     assert_eq!(written_kj(&grams("2065,0835")), format!("2{GROUPS}065 kJ"));
     assert_eq!(written_kcal(&grams("284,5325")), "285 kcal");
+}
+
+/// CPT-26.19 AC3: a label declares the values with the words of Annex XV, the energy in kJ and
+/// kcal (AL, choice 18).
+#[test]
+fn cpt_26_19_ac3_a_label_declares_the_values_with_the_words_of_annex_xv() {
+    let written = WrittenValues {
+        energy_kj: format!("2{GROUPS}065 kJ"),
+        energy_kcal: "494 kcal".to_string(),
+        fat: "27 g".to_string(),
+        saturates: "16 g".to_string(),
+        carbohydrate: "57 g".to_string(),
+        sugars: "47 g".to_string(),
+        protein: "6,3 g".to_string(),
+        salt: "0,13 g".to_string(),
+    };
+
+    assert_eq!(
+        written.declared(),
+        format!(
+            "énergie 2{GROUPS}065 kJ / 494 kcal ; matières grasses 27 g, dont acides gras saturés \
+             16 g ; glucides 57 g, dont sucres 47 g ; protéines 6,3 g ; sel 0,13 g"
+        )
+    );
 }

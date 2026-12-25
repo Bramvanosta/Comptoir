@@ -334,6 +334,8 @@ comptoir-assistant = { workspace = true, features = ["test-support"] }
 comptoir-requests = { workspace = true, features = ["test-support"] }
 # The forecast with its test support, the time at the venue it fixes among it.
 comptoir-forecast = { workspace = true, features = ["test-support"] }
+# The labelling's ports in memory, for its operations run without SQLite.
+comptoir-labelling = { workspace = true, features = ["test-support"] }
 # The workbook of the forecast read back, its values, formulas and styles (tests/forecast_workbook.rs).
 calamine = { version = "=0.39.0", default-features = false }
 # What calamine does not read of the workbook: whether a sheet shows its gridlines.
