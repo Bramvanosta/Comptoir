@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-recipe-label"
+description = "Enables the read_recipe_label command without any pre-configured scope."
+commands.allow = ["read_recipe_label"]
+
+[[permission]]
+identifier = "deny-read-recipe-label"
+description = "Denies the read_recipe_label command without any pre-configured scope."
+commands.deny = ["read_recipe_label"]

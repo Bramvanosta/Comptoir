@@ -14,6 +14,7 @@ use std::sync::Arc;
 use comptoir_journal::Actor;
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
+use comptoir_labelling::LabellingPorts;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
     Printing, add_component_inner, add_offer_inner, add_step_inner, change_article_inner,
@@ -27,6 +28,7 @@ use comptoir_lib::commands::{
     read_shown_recipe_sheet_inner, remove_component_inner, remove_step_inner,
 };
 use comptoir_lib::contract::ErrorDto;
+use comptoir_lib::labelling::LabellingOnSqlite;
 use comptoir_lib::profitability::CostsPorts;
 use comptoir_lib::recipes::Recipes;
 use comptoir_recipes::{
@@ -1443,9 +1445,19 @@ async fn an_ingredient_asking_for_a_variant_names_it_on_its_page_and_its_sheet_k
         )
         .await;
     let purchasing = on.purchasing.ports().await;
+    let labelling = LabellingOnSqlite::on(
+        purchasing.unit,
+        &on.purchasing.database,
+        purchasing.station_time,
+    );
+    let (compositions, articles) = (labelling.compositions(), labelling.facts());
     let sheet = on
         .answer(read_shown_recipe_sheet_inner(
             &on.recipes.ports(),
+            LabellingPorts {
+                compositions: &compositions,
+                articles: &articles,
+            },
             purchasing.unit,
             purchasing.unit,
             purchasing.station_time,
@@ -1558,9 +1570,19 @@ async fn an_ingredient_pinned_on_an_offer_keeps_it_its_deletion_refused_naming_t
         .await;
     let read = on.read(&tart).await.expect("the recipe");
     let purchasing = on.purchasing.ports().await;
+    let labelling = LabellingOnSqlite::on(
+        purchasing.unit,
+        &on.purchasing.database,
+        purchasing.station_time,
+    );
+    let (compositions, articles) = (labelling.compositions(), labelling.facts());
     let sheet = on
         .answer(read_shown_recipe_sheet_inner(
             &on.recipes.ports(),
+            LabellingPorts {
+                compositions: &compositions,
+                articles: &articles,
+            },
             purchasing.unit,
             purchasing.unit,
             purchasing.station_time,

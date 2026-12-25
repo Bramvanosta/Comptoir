@@ -5,6 +5,7 @@ use serde::Serialize;
 use specta::Type;
 
 use super::articles::ArticleType;
+use super::recipe_label::{SheetAllergens, SheetValues};
 use super::steps::StepOnItsPage;
 
 /// What a fact of the head of a printed sheet is: the batch, or the total of a kind of time of the
@@ -90,6 +91,10 @@ pub struct ShownRecipeSheet {
     pub ingredients_shown: String,
     pub steps: Vec<StepOnItsPage>,
     pub step_totals: Option<String>,
+    /// Its allergens in the narrow column (CPT-26.19).
+    pub allergens: SheetAllergens,
+    /// Its values in the narrow column (CPT-26.19).
+    pub values: SheetValues,
     pub day_shown: String,
     pub venue_name: Option<String>,
     /// Whether the window can print on the system it runs on: `Imprimer` shows only then.

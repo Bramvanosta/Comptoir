@@ -42,6 +42,7 @@ mod quantity;
 mod reading;
 mod recipe_channels;
 mod recipe_draft;
+mod recipe_label;
 mod recipe_list;
 mod recipes;
 mod requests;
@@ -229,6 +230,11 @@ pub use recipe_draft::{
     ArticleCreatedFromDraft, DraftAppliance, DraftCategory, DraftContent, DraftCreation, DraftLine,
     DraftLineCreation, DraftLineKept, DraftStep, DraftStepCreation, DraftYield,
     RecipeCreatedFromDraft, RecipeDraft, ReviewReason,
+};
+pub use recipe_label::{
+    AllergenBrought, ComponentAllergensShown, ComponentValuesShown, LabelValues, ProductLabel,
+    RecipeAllergensShown, RecipeLabelShown, RecipeValuesShown, SheetAllergens, SheetValues, ToType,
+    ToTypeIn, ValuesRow, ValuesTable,
 };
 pub use recipe_list::{
     CategoryChip, ChannelOfTheList, LineOfRecipes, LineOfTiles, RecipeChips, RecipeFilter,

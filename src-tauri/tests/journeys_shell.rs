@@ -4825,3 +4825,97 @@ async fn cpt_26_17_ac5_the_facts_of_an_article_asked_over_the_loopback_answer_as
         ]
     );
 }
+
+/// CPT-26.19 AC5: on the example data, the sheet of the tartelette, the details of its allergens
+/// and of its values and its tab Étiquette asked over the loopback answer as their operations do,
+/// on the labelling's ports fulfilled from Recipes and Purchasing; a recipe the station does not
+/// have is refused as the operation refuses it.
+#[tokio::test]
+async fn cpt_26_19_ac5_a_recipes_allergens_values_and_label_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    use comptoir_example_data::recipe_id;
+    use comptoir_labelling::LabellingPorts;
+    use comptoir_lib::commands::{
+        Printing, read_recipe_allergens_inner, read_recipe_label_inner, read_recipe_values_inner,
+        read_shown_recipe_sheet_inner,
+    };
+    use comptoir_lib::labelling::LabellingOnSqlite;
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on_the_example_data(folder.path()).await;
+    let purchasing = shell.purchasing.ports().await;
+    let on = LabellingOnSqlite::on(purchasing.unit, &shell.database, purchasing.station_time);
+    let (compositions, articles) = (on.compositions(), on.facts());
+    let ports = || LabellingPorts {
+        compositions: &compositions,
+        articles: &articles,
+    };
+    let tartelette = recipe_id::TARTELETTE;
+    let unknown = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00b9);
+    let id = |recipe: Uuid| json!({ "id": recipe.to_string() });
+
+    let sheet = invoke(address, "read_recipe_sheet", &id(tartelette)).await;
+    let sheet_by_the_operation = as_json(
+        read_shown_recipe_sheet_inner(
+            &shell.recipes.ports(),
+            ports(),
+            purchasing.unit,
+            purchasing.unit,
+            purchasing.station_time,
+            Printing::Available,
+            tartelette,
+        )
+        .await,
+    );
+    let allergens = invoke(address, "read_recipe_allergens", &id(tartelette)).await;
+    let allergens_by_the_operation =
+        as_json(read_recipe_allergens_inner(ports(), tartelette).await);
+    let values = invoke(address, "read_recipe_values", &id(tartelette)).await;
+    let values_by_the_operation = as_json(read_recipe_values_inner(ports(), tartelette).await);
+    let label = invoke(address, "read_recipe_label", &id(tartelette)).await;
+    let label_by_the_operation = as_json(
+        read_recipe_label_inner(
+            ports(),
+            purchasing.unit,
+            purchasing.station_time,
+            tartelette,
+        )
+        .await,
+    );
+    let refused = invoke(address, "read_recipe_label", &id(unknown)).await;
+    let refused_by_the_operation = as_json(
+        read_recipe_label_inner(ports(), purchasing.unit, purchasing.station_time, unknown).await,
+    );
+
+    assert_eq!(
+        [
+            (sheet.status, sheet.json()),
+            (allergens.status, allergens.json()),
+            (values.status, values.json()),
+            (label.status, label.json()),
+            (refused.status, refused.json()),
+        ],
+        [
+            (200, sheet_by_the_operation.clone()),
+            (200, allergens_by_the_operation.clone()),
+            (200, values_by_the_operation.clone()),
+            (200, label_by_the_operation.clone()),
+            (422, refused_by_the_operation.clone()),
+        ]
+    );
+    assert_eq!(
+        (
+            &sheet_by_the_operation["allergens"]["countShown"],
+            &allergens_by_the_operation["containedShown"],
+            &values_by_the_operation["componentsShown"],
+            &label_by_the_operation["label"]["name"],
+            &refused_by_the_operation["kind"],
+        ),
+        (
+            &json!("3 sur 14"),
+            &json!("Contient, 3"),
+            &json!("Par composant, une fournée"),
+            &json!("Tartelette citron meringuée"),
+            &json!("unknown_recipe"),
+        )
+    );
+}

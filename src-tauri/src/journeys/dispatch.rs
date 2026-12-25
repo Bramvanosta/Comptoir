@@ -9,6 +9,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use comptoir_labelling::LabellingPorts;
+
 use super::Shell;
 use crate::commands::preview_label_name_inner;
 use crate::commands::{
@@ -35,8 +37,9 @@ use crate::commands::{
     product_page_of_offer_inner, read_appearance_inner, read_article_on_its_page_inner,
     read_article_uses_inner, read_assistant_settings_inner, read_expanded_recipe_inner,
     read_last_export_inner, read_old_price_setting_inner, read_photo_reading_inner,
-    read_reading_photo_inner, read_readings_of_the_month_inner, read_recipe_cost_on_its_page_inner,
-    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_shown_recipe_sheet_inner,
+    read_reading_photo_inner, read_readings_of_the_month_inner, read_recipe_allergens_inner,
+    read_recipe_cost_on_its_page_inner, read_recipe_label_inner, read_recipe_on_its_page_inner,
+    read_recipe_uses_inner, read_recipe_values_inner, read_shown_recipe_sheet_inner,
     read_sidebar_inner, read_supplier_inner, read_unit_price_of_article_inner,
     remove_assistant_key_inner, remove_component_inner, remove_purchase_price_inner,
     remove_step_on_its_page_inner, save_assistant_key_inner, set_old_price_after_inner,
@@ -139,6 +142,7 @@ use crate::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use crate::contract::ErrorDto;
 use crate::export::{ExportDialogs, ExportSaid, SavedFile};
 use crate::forecast_ports;
+use crate::labelling::LabellingOnSqlite;
 use crate::printing::{PrintJob, PrintRefused, Printer, Printers};
 use crate::profitability::{CostsPorts, FullCostsPorts};
 use crate::purchasing::WhatFollowsADoseInTheContexts;
@@ -416,9 +420,15 @@ routes! { shell;
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         // The browser of the journeys prints the page itself.
         let printing = Printing::Available;
+        let on = LabellingOnSqlite::on(purchasing.unit, &shell.database, purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
         answer(
             read_shown_recipe_sheet_inner(
                 &recipes,
+                LabellingPorts {
+                    compositions: &compositions,
+                    articles: &articles,
+                },
                 purchasing.unit,
                 purchasing.unit,
                 purchasing.station_time,
@@ -427,6 +437,37 @@ routes! { shell;
             )
             .await,
         )
+    };
+    "read_recipe_allergens" (id) => {
+        let purchasing = shell.purchasing.ports().await;
+        let on = LabellingOnSqlite::on(purchasing.unit, &shell.database, purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let ports = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        answer(read_recipe_allergens_inner(ports, id).await)
+    };
+    "read_recipe_values" (id) => {
+        let purchasing = shell.purchasing.ports().await;
+        let on = LabellingOnSqlite::on(purchasing.unit, &shell.database, purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let ports = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        answer(read_recipe_values_inner(ports, id).await)
+    };
+    "read_recipe_label" (id) => {
+        let purchasing = shell.purchasing.ports().await;
+        let on = LabellingOnSqlite::on(purchasing.unit, &shell.database, purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let ports = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        let (venue, station_time) = (purchasing.unit, purchasing.station_time);
+        answer(read_recipe_label_inner(ports, venue, station_time, id).await)
     };
     "add_component" (recipe_id, addition) => {
         let ports = shell.recipes.ports();

@@ -191,6 +191,15 @@ export const commands = {
 	deleteRecipe: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_recipe", { id }, options)),
 	/**  The technical sheet of a recipe, every value written, on the day at the station. */
 	readRecipeSheet: (id: string, options?: InvokeOptions) => typedError<ShownRecipeSheet, ErrorDto>(__TAURI_INVOKE("read_recipe_sheet", { id }, options)),
+	/**  The detail of a recipe's allergens, every word written. */
+	readRecipeAllergens: (id: string, options?: InvokeOptions) => typedError<RecipeAllergensShown, ErrorDto>(__TAURI_INVOKE("read_recipe_allergens", { id }, options)),
+	/**  The detail of a recipe's values, every word written. */
+	readRecipeValues: (id: string, options?: InvokeOptions) => typedError<RecipeValuesShown, ErrorDto>(__TAURI_INVOKE("read_recipe_values", { id }, options)),
+	/**
+	 *  The tab Étiquette of a recipe, its product label made today at the venue, every word
+	 *  written.
+	 */
+	readRecipeLabel: (id: string, options?: InvokeOptions) => typedError<RecipeLabelShown, ErrorDto>(__TAURI_INVOKE("read_recipe_label", { id }, options)),
 	/**
 	 *  Adds an ingredient or a nested recipe to a recipe, after its components, and answers it as
 	 *  the page of the recipe shows it.
@@ -673,6 +682,15 @@ export type AidChangeGiven = {
 	month?: string,
 	source?: AssumptionSourceKey,
 	note?: string | null,
+};
+
+/**
+ *  An allergen or a trace of a recipe as a list shows it: its tag, and what brings it
+ *  (`Crème citron, pâte sucrée, par farine T55`).
+ */
+export type AllergenBrought = {
+	tag: AllergenTag,
+	broughtBy: string,
 };
 
 /**
@@ -1469,6 +1487,23 @@ export type ComponentAddition = {
 };
 
 /**
+ *  A component as the detail of the allergens lists it: its name with its note
+ *  (`Beurre doux 82 %, pour les moules`), what it is (`Base`, `Ingrédient`,
+ *  `Ingrédient, allergènes pas saisis`), the tags of what it contains and of its traces
+ *  (`traces de lait`), `aucun` for a component complete with none, and what its "Saisir" opens
+ *  while it is to complete.
+ */
+export type ComponentAllergensShown = {
+	id: string,
+	name: string,
+	kindShown: string,
+	contained: AllergenTag[],
+	traces: AllergenTag[],
+	noneShown: string | null,
+	toType: ToTypeIn | null,
+};
+
+/**
  *  What changes a component, as a person typed it: only the fields given change, its quantity a
  *  decimal text in a unit; a note or a loss given as `null`, or blank, is removed. `offerId` pins
  *  an ingredient on an offer of its article, `null` on the preferred one. `onDemand` sets the
@@ -1512,6 +1547,22 @@ export type ComponentProposals = {
 	recipesShown: string,
 	ingredientsShown: string,
 	proposalsShown: string,
+};
+
+/**
+ *  A component as the detail of the values lists it for one batch: its name with its note, what
+ *  it puts into the bowl (`600 g`) or, when it counts for nothing, its quantity (`1 pièce`) with
+ *  why (`valeurs pas saisies`) in the warn tone, its energy (`2 623 kcal`), and what its
+ *  "Saisir" opens for an article whose values are not typed.
+ */
+export type ComponentValuesShown = {
+	id: string,
+	name: string,
+	quantityShown: string,
+	tone: FactsTone,
+	energyShown: string | null,
+	whyShown: string | null,
+	toType: ToTypeIn | null,
 };
 
 /**  What the contributions are worked out on. */
@@ -3362,6 +3413,12 @@ export type LabelRun = {
 };
 
 /**
+ *  The values on the tab Étiquette, told apart by `state`: none, `aucune` and what that means; or
+ *  drawn, what they are (`tirées des composants, cuisson comprise`), and their table.
+ */
+export type LabelValues = { state: "none"; shown: string; text: string } | { state: "drawn"; shown: string; table: ValuesTable };
+
+/**
  *  The last export written from this station: its day at the station written (`4 déc. 2026`), its
  *  file whole, and the name of that file alone.
  */
@@ -3943,6 +4000,22 @@ export type PrinterShown = {
 export type ProductKind = "recipe" | "article";
 
 /**
+ *  The product label as it prints (CPT-26.12): its size (`70 × 42,3 mm`), the recipe's name, its
+ *  list of ingredients as runs (`Ingrédients : ` bold, then the list, then its full stop), its
+ *  traces (`Peut contenir : fruits à coque.`), its values declared with the words of Annex XV
+ *  (`Pour 100 g : énergie 2 065 kJ / 494 kcal ; ...`), none without them, and its foot
+ *  (`Pâtisserie exemple, fait le 30 nov. 2026`, AL, choice 29).
+ */
+export type ProductLabel = {
+	sizeShown: string,
+	name: string,
+	list: LabelRun[],
+	traces: string | null,
+	declaration: string | null,
+	foot: string,
+};
+
+/**
  *  A product of a basket as typed: the line it was, absent for a new one, the product and its
  *  quantity a visitor (`1`, `0,5`).
  */
@@ -4351,6 +4424,26 @@ export type Recipe = {
 	stepTotals: StepTotals,
 };
 
+/**
+ *  The detail of a recipe's allergens (`AL-detail-allergenes`): its text
+ *  (`Tirés des composants, à jour du 30 nov. 2026.`); "Contient, 3" and each with what brings it;
+ *  "Peut contenir, 1" and each trace, none without one; "Ne contient pas, 11", under what is to
+ *  complete (`sous réserve de Citron vert`), and their outlined tags; "Par composant, 1 à
+ *  compléter" or "Par composant, tous saisis", and each component.
+ */
+export type RecipeAllergensShown = {
+	text: string,
+	containedShown: string,
+	contained: AllergenBrought[],
+	tracesShown: string | null,
+	traces: AllergenBrought[],
+	notContainedShown: string,
+	reservation: string | null,
+	notContained: AllergenTag[],
+	componentsShown: string,
+	components: ComponentAllergensShown[],
+};
+
 /**  One recipe of an expanded read, with its components in their order. */
 export type RecipeAmongExpanded = {
 	id: string,
@@ -4519,6 +4612,25 @@ export type RecipeIfChosen = {
 export type RecipeKind = "recipe";
 
 /**
+ *  The tab Étiquette of a recipe (`AL-etiquette`): "Allergènes" with their count
+ *  (`3 sur 14, tirés des composants`) and each with what brings it; "Peut contenir" with theirs
+ *  (`1, les traces de ses composants`), none without a trace; its values; and in the inspector
+ *  the product label, "Incomplet" with each thing to type, none when complete, and "Ne contient
+ *  pas" with its count (`11, sous réserve de Citron vert`) and its outlined tags.
+ */
+export type RecipeLabelShown = {
+	allergensShown: string,
+	allergens: AllergenBrought[],
+	tracesShown: string | null,
+	traces: AllergenBrought[],
+	values: LabelValues,
+	label: ProductLabel,
+	toType: ToType[],
+	notContainedShown: string,
+	notContained: AllergenTag[],
+};
+
+/**
  *  The recipe that has the name, as it is written; absent when it was deleted while the refusal
  *  was written.
  */
@@ -4647,6 +4759,14 @@ export type RecipeUses = {
 	uses: RecipeUse[],
 	usesShown: string,
 };
+
+/**
+ *  The detail of a recipe's values (`AL-detail-valeurs`), told apart by `state`: none, a recipe
+ *  marked without nutrition values, and what that means; or drawn, its text
+ *  (`Tirées des composants, cuisson comprise.`), its table, and "Par composant, une fournée" with
+ *  each component.
+ */
+export type RecipeValuesShown = { state: "none"; shown: string; text: string } | { state: "drawn"; text: string; table: ValuesTable; componentsShown: string; components: ComponentValuesShown[] };
 
 /**  The recipes from the recipe a nested recipe would be added to back to itself, in order. */
 export type RecipeWouldContainItself = {
@@ -5100,6 +5220,29 @@ export type SharedSaleShown = {
  *  sales named.
  */
 export type SharedSalesGiven = { kind: "every" } | { kind: "named"; sales: string[] };
+
+/**
+ *  The allergens in the column of the technical sheet: their count (`3 sur 14`, `aucun sur 14`),
+ *  the tags of those it contains, each with its cereals or nuts (`Gluten (blé)`), and of its
+ *  traces by their name alone, which "Peut contenir" leads; what none means
+ *  (`Ne contient aucun des 14, ni trace.`) for a recipe complete with none; and the articles whose
+ *  allergens are not typed.
+ */
+export type SheetAllergens = {
+	countShown: string,
+	contained: AllergenTag[],
+	traces: AllergenTag[],
+	noneShown: string | null,
+	toType: ToType[],
+};
+
+/**
+ *  The values in the column of the technical sheet, told apart by `state`: none, a recipe marked
+ *  without nutrition values (`aucune`); or drawn, for what they are given (`une pièce de 100 g`,
+ *  `une pièce`, `pour 100 g`), four lines, the energy, the fat, the sugars and the salt, and what
+ *  is to type for them (`Pour 100 g`, `poids d'une pièce après cuisson à saisir`).
+ */
+export type SheetValues = { state: "none"; shown: string } | { state: "drawn"; givenFor: string; lines: ValuesRow[]; toType: ToType[] };
 
 /**
  *  One aid's inspector (CPT-27.13, gap G-27.32-1): its name, what it is (`Aide, rien à
@@ -6504,6 +6647,10 @@ export type ShownRecipeSheet = {
 	ingredientsShown: string,
 	steps: StepOnItsPage[],
 	stepTotals: string | null,
+	/**  Its allergens in the narrow column (CPT-26.19). */
+	allergens: SheetAllergens,
+	/**  Its values in the narrow column (CPT-26.19). */
+	values: SheetValues,
 	dayShown: string,
 	venueName: string | null,
 	/**  Whether the window can print on the system it runs on: `Imprimer` shows only then. */
@@ -7332,6 +7479,23 @@ export type TimeOfAStep = {
 };
 
 /**
+ *  A thing to type before a recipe's label is whole, as "Incomplet" and the column say it, in the
+ *  warn tone with "Saisir": what (`Citron vert`, `Poids après cuisson à saisir`), what it misses
+ *  (`allergènes et valeurs pas saisis`), and what its "Saisir" opens.
+ */
+export type ToType = {
+	label: string,
+	detail: string,
+	opens: ToTypeIn,
+};
+
+/**
+ *  What a "Saisir" opens: the sheet "Modifier" of an article, a base on its tab Étiquette, or the
+ *  yield's form of the recipe for its weight after baking (AL, choices 13 and 21).
+ */
+export type ToTypeIn = { kind: "article"; articleId: string } | { kind: "base"; recipeId: string } | { kind: "yield" };
+
+/**
  *  The tone a text is shown in: plain, good (a price that fell), bad (recipes under their target)
  *  or muted (nothing to count, a price that did not move, the day of a latest price).
  */
@@ -7545,6 +7709,16 @@ export type ValuesLine = {
 };
 
 /**
+ *  A line of values as a screen writes it: its label (`Énergie`, `dont saturées`), its value in
+ *  each column (`494 kcal`, `27 g`), and whether it is muted, a "dont" line.
+ */
+export type ValuesRow = {
+	label: string,
+	values: string[],
+	muted: boolean,
+};
+
+/**
  *  Where the values of an article come from, as "D'après" says it: the source
  *  (`Étiquette du fournisseur`), the supplier and the pack of the offer it names
  *  (`Chocolatier exemple, sac de 5 kg`), `null` for a source that names none or an offer the
@@ -7554,6 +7728,16 @@ export type ValuesSourceShown = {
 	source: string,
 	detail: string | null,
 	day: string,
+};
+
+/**
+ *  The table of a recipe's values: its columns (`Pour 100 g`, `Une pièce`), and its seven rows,
+ *  the energy in kcal, the fat, `dont saturées`, the carbohydrate, `dont sucres`, the protein and
+ *  the salt (AL, choice 19).
+ */
+export type ValuesTable = {
+	columns: string[],
+	rows: ValuesRow[],
 };
 
 /**
