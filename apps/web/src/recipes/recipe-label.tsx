@@ -11,12 +11,14 @@ import {
   SectionHeader,
   Split,
   TagTone,
+  ToolbarSeparator,
 } from "@comptoir/ui";
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
 import type { AllergenBrought, ProductLabel, RecipeLabelShown } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
+import { PrintSheet } from "./print-sheet.tsx";
 import {
   AllergenTagShown,
   BroughtRow,
@@ -153,7 +155,8 @@ function InspectorPart({
  * thing to type and its "Saisir", none when the recipe is complete, and "Ne contient pas" with its
  * outlined tags. "Saisir" opens the sheet "Modifier" of an article over the recipe, a base on its
  * own tab, the yield's form in Édition for the weight after baking; once an article is saved, the
- * tab is read again. Every word, figure and tone is the core's.
+ * tab is read again. "Imprimer" in its toolbar opens the sheet that prints its poster of the
+ * allergens (CPT-26.10). Every word, figure and tone is the core's.
  */
 export function RecipeLabel({
   shown,
@@ -170,7 +173,10 @@ export function RecipeLabel({
   return (
     <Split>
       <Content focusableAs={sheet.name}>
-        <RecipeReadingToolbar shown={shown} mode={RecipeMode.Label} />
+        <RecipeReadingToolbar shown={shown} mode={RecipeMode.Label}>
+          <ToolbarSeparator />
+          <PrintSheet recipeId={sheet.id} name={sheet.name} />
+        </RecipeReadingToolbar>
         <div className="recipe-label">
           <Section>
             <SectionHeader title={t("recipes.label.allergens")} meta={label.allergensShown} />

@@ -1,0 +1,82 @@
+/* The sheet "Imprimer" of the tab Étiquette (CPT-26.10, `AL-R-affiche`): the page as the core drew
+   it on its paper, 236 points wide, what the page is 8 points under it; 28 points to its right,
+   the fields 16 points apart. Margins rather than gaps, which the oldest Safari lays out in
+   neither a flex box nor a grid. */
+.print-sheet {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  align-items: start;
+}
+
+.print-sheet-preview > * + * {
+  margin-top: var(--space-8);
+}
+
+/* The page on its paper, which stays light, as tall as an A4 page is for its width. */
+.print-sheet-paper {
+  box-sizing: border-box;
+  display: grid;
+  width: 236px;
+  height: 334px;
+  overflow: hidden;
+  align-items: center;
+  border-radius: var(--radius-4);
+  background: var(--print-paper);
+  box-shadow: var(--shadow-label);
+  color: var(--print-sub);
+}
+
+.print-sheet-paper > img {
+  display: block;
+  width: 236px;
+  height: 334px;
+}
+
+.print-sheet-missing {
+  margin: 0;
+  padding: 0 var(--space-16);
+  font-size: 12px;
+  text-align: center;
+}
+
+.print-sheet-caption {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.print-sheet-fields {
+  min-width: 0;
+  margin-left: var(--space-28);
+}
+
+.print-sheet-fields > * + * {
+  margin-top: var(--space-16);
+}
+
+/* Each field as wide as what it holds, as the mockup draws them. */
+.print-sheet-fields > .ui-field {
+  align-items: flex-start;
+}
+
+.print-sheet-fields .ui-callout p {
+  margin: 0;
+}
+
+.print-sheet-fields .creation-form-refusal {
+  margin: 0;
+}
+
+/* "Copies", 120 points wide. */
+.print-sheet-copies {
+  width: 120px;
+}
+
+.print-sheet-copies > .ui-stepper {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.print-sheet-copies .ui-stepper-value {
+  flex: 1;
+}

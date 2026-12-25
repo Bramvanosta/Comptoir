@@ -73,6 +73,11 @@
   width: 660px;
 }
 
+/* A preview of the page beside the fields of its printing. */
+.ui-sheet[data-width="900"] {
+  width: 900px;
+}
+
 /* Two columns of a form side by side. */
 .ui-sheet[data-width="940"] {
   width: 940px;

@@ -149,7 +149,7 @@ fn said_of(allergens: &RecipeAllergens) -> Option<String> {
     let known = allergens.contained.len();
     if allergens.to_complete.is_empty() {
         return (known == 0 && allergens.traces.is_empty()).then(|| {
-            "Aucun allergène n'est tiré de ses composants : l'affiche n'en imprime aucun."
+            "Aucun allerg\u{E8}ne n'est tir\u{E9} de ses composants\u{A0}: l'affiche n'en imprime aucun."
                 .to_string()
         });
     }
@@ -268,8 +268,8 @@ where
         .collect();
 
     let (soft, ink) = hue_of(category.as_ref().map(|category| category.colour));
-    let badge_icon = IconKey::of(recipe.icon.name())
-        .or_else(|| IconKey::of(RECIPE_WITHOUT_ITS_ICON));
+    let badge_icon =
+        IconKey::of(recipe.icon.name()).or_else(|| IconKey::of(RECIPE_WITHOUT_ITS_ICON));
     let badge_svg = badge_icon.map(|icon| icon.svg(&inks.of_hex(ink)));
 
     let foot = {

@@ -37,6 +37,7 @@ import {
   commands,
   type DatedChangeGiven,
   type DeletionToUndo,
+  type DocumentSaved,
   type DraftCreation,
   type ErrorDto,
   type FirstOfferGiven,
@@ -90,7 +91,10 @@ import {
   type PackagingQuantityChange,
   type PhotoGiven,
   type PhotoReading,
+  type PosterWritten,
   type PreferredOfferChoice,
+  type PrintColour,
+  type PrinterShown,
   type ProductProposals,
   type ProductsSoldOnChannel,
   type ProductVatRateChange,
@@ -1205,6 +1209,20 @@ export const desktopApi = {
   /** The tab Étiquette of a recipe, its product label as it prints (CPT-26.19). */
   readRecipeLabel: (id: string): Promise<RecipeLabelShown> =>
     answered(() => commands.readRecipeLabel(id)),
+  /**
+   * The poster of the allergens of a recipe written, in colour or in black and white, held for
+   * "Imprimer" and "Enregistrer en PDF", its page drawn (CPT-26.10).
+   */
+  writeAllergenPoster: (recipeId: string, colour: PrintColour): Promise<PosterWritten> =>
+    answered(() => commands.writeAllergenPoster(recipeId, colour)),
+  /** The printers of the system, the default one first (CPT-26.20). */
+  listPrinters: (): Promise<PrinterShown[]> => answered(() => commands.listPrinters()),
+  /** A document the core wrote sent to a printer with its copies (CPT-26.20). */
+  printDocument: (document: string, printer: string, copies: number): Promise<null> =>
+    answered(() => commands.printDocument(document, printer, copies)),
+  /** A document the core wrote saved where the save dialog of the system says (CPT-26.20). */
+  saveDocument: (document: string): Promise<DocumentSaved> =>
+    answered(() => commands.saveDocument(document)),
   /** Changes the fields given of a recipe, and answers it as its page shows it. */
   changeRecipe: (id: string, change: RecipeChange): Promise<RecipeOnItsPage> =>
     answered(() => commands.changeRecipe(id, change)),

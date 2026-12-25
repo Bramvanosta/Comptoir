@@ -32,6 +32,8 @@ export const SheetWidth = {
   Choices: "620",
   Form: "640",
   Rows: "660",
+  /** A preview of the page beside the fields of its printing: the sheet "Imprimer". */
+  Print: "900",
   /** Two columns of a form side by side: the allergens of an article beside its values. */
   Columns: "940",
   Wide: "980",

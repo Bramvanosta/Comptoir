@@ -370,6 +370,33 @@ export const catalog = {
       incomplete: "Incomplet",
       notContained: "Ne contient pas",
     },
+    // The sheet "Imprimer" of the tab Étiquette (CPT-26.10): the poster of the allergens, its page
+    // and what it prints of the recipe written by the core.
+    print: {
+      open: "Imprimer",
+      title: "Imprimer",
+      format: "Format",
+      poster: "Affiche",
+      preview: "Aperçu de l'affiche de {{name}}",
+      previewMissing: "L'aperçu de la page n'a pas pu être dessiné.",
+      printer: "Imprimante",
+      noPrinter: "Aucune imprimante n'est installée sur ce Mac.",
+      copies: "Copies",
+      copiesShown: "{{count}}",
+      fewerCopies: "Une copie de moins",
+      moreCopies: "Une copie de plus",
+      colour: "Couleur",
+      inColour: "Couleur",
+      blackAndWhite: "Noir et blanc",
+      cancel: "Annuler",
+      save: "Enregistrer en PDF",
+      saving: "Enregistrement…",
+      print: "Imprimer",
+      printing: "Impression…",
+      loadFailed: "L'affiche n'a pas pu être écrite.",
+      printFailed: "L'affiche n'a pas pu être imprimée.",
+      saveFailed: "L'affiche n'a pas pu être enregistrée.",
+    },
     // The chip of the category of a recipe and its popover: the choice of a category.
     category: {
       title: "Catégorie de la recette",
