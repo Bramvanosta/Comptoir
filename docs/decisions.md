@@ -3256,6 +3256,16 @@ Claude's calls of 2026-12-25, made while building CPT-26.1 where choices 1 and 2
 - **The journal.** The field `allergens` holds `{"contained": [...], "cereals": [...], "nuts": [...]}` and `traces` the keys of the traces, each in the order of Annex II, both `null` while the article is not typed. A creation journals neither, an article being created not typed; a deletion journals both once typed, so that its undo gives the article back whole, and the entries written before CPT-26.1 read as not typed.
 - **The contract cases on their own.** The cases of the allergens are a suite of their own, `article_allergens_contract!`, run in memory; CPT-26.16 runs it on SQLite once its tables keep them.
 
+### A recipe's allergens in the core
+
+Claude's calls of 2026-12-25, made while building CPT-26.5 where choices 9, 10, 11 and 20 of "The choices of the tickets of AL", the reading of 2026-12-24 and the mockups leave a detail open; Bram can reverse each.
+
+- **Labelling names the fourteen itself.** `comptoir-labelling` lists no other context, so it holds its own `Allergen`, `Cereal` and `Nut`, with the keys and the words of Purchasing (CPT-26.1), which the app crate reads across (CPT-26.19).
+- **The day counts the bases.** "à jour du" is the latest day among the changes of the components of the recipe and of its bases at any depth, and of the allergens of the articles it reaches; none when no day is known. The day is said as a sentence says it, "à jour du 1er déc. 2026".
+- **What a component gives.** Each component of the recipe gives the allergens it reaches with the kinds of its own articles, its traces less what it contains, and the articles it has to complete: an ingredient not typed gives none and names itself; a base gives what its own components reach, at any depth.
+- **The reservation.** "sous réserve de" is followed by the articles to complete, in the order they are reached, joined as French joins a list ("sous réserve de Citron vert et Purée de framboise", an example), "de" written "d'" before a vowel. An article whose facts Purchasing does not give is read as not typed.
+- **The ports.** `CompositionsToLabel` gives a recipe's composition whole, each base with its own at any depth, and `ArticleFactsToLabel` the facts of the articles reached in one call, so that a recipe is read in two calls whatever its depth.
+
 ### The reading of the Code de la consommation and of Annex V
 
 Decided by Bram on 2026-12-24 ("Oui, tes recos"), on the three questions of the reading of R412-11 to R412-14 of the Code de la consommation and of Regulation (EU) 1169/2011 made that day, which answers choice 26 of "The choices of the tickets of AL". It is a reading of the texts against the tickets, not legal advice.

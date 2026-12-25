@@ -13,9 +13,13 @@ mod domain;
 pub mod testing;
 
 pub use application::ports::{ArticleFactsToLabel, CompositionsToLabel};
+pub use application::recipe_allergens::{LabellingPorts, read_recipe_allergens};
 pub use domain::allergen::{
     Allergen, ArticleAllergens, Cereal, NamedAllergen, Nut, TypedAllergens,
 };
 pub use domain::composition::{
     ArticleFacts, ArticleId, ComponentContent, ComponentId, ComponentToLabel, Composition, RecipeId,
+};
+pub use domain::recipe_allergens::{
+    ArticleNamed, BroughtBy, ComponentAllergens, ContainedAllergen, RecipeAllergens, RecipeTrace,
 };

@@ -178,6 +178,16 @@ The words of the forecast of M4 (epic 27; decisions.md, "The forecast, redrawn f
 | Dossier | dossier PDF ("dossier prévisionnel") | The export of the forecast for any reader, a bank first, in A4 landscape and in the third person, made by the core | The technical sheet |
 | Project of the dossier | le projet ("ta présentation", activité, lieu, ouverture, statut) | What the dossier says of the project beside its figures: the presentation the person writes and four facts, each one short line, kept with the forecast | The venue's settings |
 
+## Labelling
+
+The words of what a recipe's labels, screens and papers say of it, computed by `comptoir-labelling` ("Étiquetage") from its components at any depth and the facts of the articles they reach (epic 26), entered with CPT-26.5.
+
+| Code | Interface | Definition | Is not |
+|---|---|---|---|
+| Recipe allergens | allergènes, "tirés des composants" | The allergens a recipe contains, drawn from the articles it reaches through its bases at any depth, in the order of Annex II, gluten with its cereals and fruits à coque with their nuts, each with what brings it; its traces, less what it contains; what it does not contain; each component's own; the articles to complete; and its day, "à jour du" | An article's allergens, typed |
+| Brought by | "par" | What brings an allergen or a trace into a recipe: its own ingredient by its article alone ("Farine T55"), otherwise the components that reach it, one on demand said "sur demande", then after "par" the articles that carry it | |
+| Not contained | ne contient pas | The rest of the fourteen, less the traces, said on the screens alone, "sous réserve de" the articles to complete while the recipe is incomplete | A statement on paper |
+
 ## Station and journal
 
 | Code | Interface | Definition | Is not |
