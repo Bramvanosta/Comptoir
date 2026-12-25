@@ -36,6 +36,7 @@ mod invoices;
 mod journal;
 mod journal_said;
 mod kwh_price;
+mod label_sheet;
 mod menus;
 mod moves;
 mod offer_comparison;
@@ -44,6 +45,7 @@ mod old_prices;
 mod photo_reading;
 mod printed_sheet;
 mod printing;
+mod product_labels;
 mod products_to_sell;
 mod purchase_prices;
 mod recipe_channels;
@@ -154,9 +156,9 @@ pub use forecast_scenarios::{
     read_scenario_inner, read_sensitivity_inner, remove_scenario_change_inner,
     rename_scenario_inner,
 };
-pub use window_labels::{
-    LabelSheet, WINDOW_LABELS, window_labels_inner, write_window_labels_inner,
-};
+pub use label_sheet::LabelSheet;
+pub use product_labels::{PRODUCT_LABELS, product_labels_inner, write_product_labels_inner};
+pub use window_labels::{WINDOW_LABELS, window_labels_inner, write_window_labels_inner};
 // The reads of the forecast with the exact values beside their figures, for the assistant
 // (CPT-27.17).
 pub use forecast::{list_forecast_sales_with_exact_inner, read_forecast_sale_with_exact_inner};
@@ -400,6 +402,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             recipe_label::tauri_commands::read_recipe_label,
             allergen_poster::tauri_commands::write_allergen_poster,
             window_labels::tauri_commands::write_window_labels,
+            product_labels::tauri_commands::write_product_labels,
             components::tauri_commands::add_component,
             components::tauri_commands::change_component,
             components::tauri_commands::check_component_quantity,

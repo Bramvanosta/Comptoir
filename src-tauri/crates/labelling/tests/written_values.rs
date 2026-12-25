@@ -73,3 +73,31 @@ fn cpt_26_19_ac3_a_label_declares_the_values_with_the_words_of_annex_xv() {
         )
     );
 }
+
+/// CPT-26.12 AC3: a label that does not fit with its whole declaration takes the short one of
+/// article 30(5)(b), the energy, the fat, the saturates, the sugars and the salt, with the words of
+/// Annex XV: "sucres" without "glucides" nor "protéines".
+#[test]
+fn cpt_26_12_ac3_the_short_declaration_gives_the_energy_fat_saturates_sugars_and_salt() {
+    let written = WrittenValues {
+        energy_kj: format!("1{GROUPS}684 kJ"),
+        energy_kcal: "403 kcal".to_string(),
+        fat: "24 g".to_string(),
+        saturates: "13 g".to_string(),
+        carbohydrate: "40 g".to_string(),
+        sugars: "31 g".to_string(),
+        protein: "6,8 g".to_string(),
+        salt: "0,11 g".to_string(),
+    };
+
+    let short = written.declared_short();
+
+    assert_eq!(
+        short,
+        format!(
+            "énergie 1{GROUPS}684 kJ / 403 kcal ; matières grasses 24 g, dont acides gras saturés \
+             13 g ; sucres 31 g ; sel 0,11 g"
+        )
+    );
+    assert!(!short.contains("glucides") && !short.contains("protéines"));
+}

@@ -2,7 +2,7 @@
 //!
 //! Every source, name and figure here is an example written for the test, on a fictional case.
 
-use comptoir_typeset::{Date, Error, Image, Problem, TEXT, TITLES, typeset};
+use comptoir_typeset::{Date, Error, Image, Problem, TEXT, TITLES, page_count, typeset};
 use lopdf::{Document, Object, ObjectId};
 use serde_json::{Map, Value, json};
 
@@ -246,6 +246,29 @@ fn ac4_a_package_or_a_file_read_is_a_typed_error_and_nothing_is_fetched() {
         Err(Error::Source(vec![Problem {
             line: Some(3),
             message: "file not found (searched at /etc/hosts)".to_string(),
+        }]))
+    );
+}
+
+/// CPT-26.12: the pages a source lays out are counted without a PDF, a page more saying that a
+/// text does not hold in the page of a label given; an error of the source is typed as `typeset`
+/// types it.
+#[test]
+fn the_pages_a_source_lays_out_are_counted_a_text_too_long_taking_a_page_more() {
+    let source = "#set page(width: 70mm, height: 42.3mm, margin: 2mm)\n\
+                  #set text(font: \"Inter\", size: 6.35pt)\n\
+                  #for _ in range(sys.inputs.lines) [Une ligne d'exemple, sur un cas fictif. ]\n";
+
+    let short = page_count(source, &data(json!({ "lines": 3 })), &[], drawn_up());
+    let long = page_count(source, &data(json!({ "lines": 200 })), &[], drawn_up());
+
+    assert_eq!(short, Ok(1));
+    assert!(long.as_ref().is_ok_and(|pages| *pages > 1), "{long:?}");
+    assert_eq!(
+        page_count("#nowhere()\n", &Map::new(), &[], drawn_up()),
+        Err(Error::Source(vec![Problem {
+            line: Some(1),
+            message: "unknown variable: nowhere".to_string(),
         }]))
     );
 }

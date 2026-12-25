@@ -19,11 +19,14 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_labelling::LabellingPorts;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    Printing, allergen_poster_inner, printed_sheet_inner, read_recipe_allergens_inner,
-    read_recipe_label_inner, read_recipe_values_inner, read_shown_recipe_sheet_inner,
-    window_labels_inner,
+    Printing, allergen_poster_inner, printed_sheet_inner, product_labels_inner,
+    read_recipe_allergens_inner, read_recipe_label_inner, read_recipe_values_inner,
+    read_shown_recipe_sheet_inner, window_labels_inner,
 };
-use comptoir_lib::contract::{ErrorDto, PrintColour, WindowLabelsOfARecipe};
+use comptoir_lib::contract::{
+    ErrorDto, PrintColour, ProductLabelsOfARecipe, ProductLabelsOfARecipeShown,
+    WindowLabelsOfARecipe,
+};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::labelling::LabellingOnSqlite;
 use comptoir_lib::printing::WrittenDocument;
@@ -105,6 +108,11 @@ pub struct ExampleOnSqlite {
 
 impl ExampleOnSqlite {
     pub async fn loaded() -> Self {
+        Self::loaded_with(&example_data()).await
+    }
+
+    /// The set given, the example data with recipes of a test added, loaded as `loaded` loads it.
+    pub async fn loaded_with(set: &comptoir_example_data::ExampleData) -> Self {
         let folder = TempDir::with_prefix("comptoir-test-").expect("a temporary folder");
         let database = Database::open(folder.path()).await.expect("the database");
         let station = database
@@ -121,7 +129,7 @@ impl ExampleOnSqlite {
         venue_made_when_none(&database, station, MADE_AT_THE_OPENING, making)
             .await
             .expect("the venue");
-        load_example_data(&database, station, &example_data())
+        load_example_data(&database, station, set)
             .await
             .expect("the set loaded");
         let clock = Arc::new(FixedClock::at(time(THE_DAY_OF_THE_SET)));
@@ -278,6 +286,38 @@ impl ExampleOnSqlite {
             &self.station_time,
             recipe,
             colour,
+        )
+        .await
+        .map_err(|error| serde_json::to_value(error).expect("an error serialises"))
+    }
+
+    /// The product labels of the recipes given, made on the day typed, today without one, each
+    /// recipe as its row shows it and what the sheet says before printing them.
+    pub async fn product_labels(
+        &self,
+        recipes: &[ProductLabelsOfARecipe],
+        made: Option<&str>,
+    ) -> Result<
+        (
+            WrittenDocument,
+            Vec<ProductLabelsOfARecipeShown>,
+            Vec<String>,
+        ),
+        Value,
+    > {
+        let purchasing = self.purchasing.ports().await;
+        let on = LabellingOnSqlite::on(purchasing.unit, &self.database, &self.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let labelling = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        product_labels_inner(
+            labelling,
+            purchasing.unit,
+            &self.station_time,
+            recipes,
+            made,
         )
         .await
         .map_err(|error| serde_json::to_value(error).expect("an error serialises"))

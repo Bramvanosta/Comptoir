@@ -86,6 +86,7 @@ const COMMANDS: &[&str] = &[
     "read_recipe_label",
     "write_allergen_poster",
     "write_window_labels",
+    "write_product_labels",
     "add_component",
     "change_component",
     "check_component_quantity",

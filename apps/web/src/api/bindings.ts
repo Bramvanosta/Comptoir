@@ -217,6 +217,11 @@ export const commands = {
 	 */
 	writeWindowLabels: (labels: WindowLabelsOfARecipe[], sheet: number, options?: InvokeOptions) => typedError<WindowLabelsWritten, ErrorDto>(__TAURI_INVOKE("write_window_labels", { labels, sheet }, options)),
 	/**
+	 *  The product labels of the recipes given written, made on the day typed, held for
+	 *  "Imprimer" and "Enregistrer en PDF", the sheet asked drawn.
+	 */
+	writeProductLabels: (labels: ProductLabelsOfARecipe[], made: string | null, sheet: number, options?: InvokeOptions) => typedError<ProductLabelsWritten, ErrorDto>(__TAURI_INVOKE("write_product_labels", { labels, made, sheet }, options)),
+	/**
 	 *  Adds an ingredient or a nested recipe to a recipe, after its components, and answers it as
 	 *  the page of the recipe shows it.
 	 */
@@ -4071,6 +4076,52 @@ export type ProductLabel = {
 	traces: string | null,
 	declaration: string | null,
 	foot: string,
+};
+
+/**
+ *  A recipe on the sheet of product labels, with its number of labels, 0 to 99; none for a recipe
+ *  just added, which starts at the pieces of its batch, at most what is left of the sheet (AL,
+ *  choice 28).
+ */
+export type ProductLabelsOfARecipe = {
+	recipeId: string,
+	labels: number | null,
+};
+
+/**
+ *  A recipe of the sheet as its row shows it: its labels, those it started at for a recipe just
+ *  added, 0 for one whose label does not fit; what its row says under its name, "avec la
+ *  déclaration courte" or "ne tient pas sur l'étiquette"; and whether its label does not fit even
+ *  with the short declaration, the row flagged ("The reading of the Code de la consommation and
+ *  of Annex V", 3).
+ */
+export type ProductLabelsOfARecipeShown = {
+	recipeId: string,
+	labels: number,
+	shown: string | null,
+	doesNotFit: boolean,
+};
+
+/**
+ *  The product labels written by the core (CPT-26.12): the document it holds, which "Imprimer"
+ *  and "Enregistrer en PDF" name, none while no label is on the sheet; the sheet asked drawn, its
+ *  cuts marked, none when it could not be; that sheet and how many there are, counted from 1; what
+ *  a sheet is ("A4, 21 étiquettes de 70 × 42,3 mm"); how many labels are on the sheets, of how many
+ *  places ("21 sur 21"); the day the batch was made as its field shows it ("30 nov. 2026"); each
+ *  recipe as its row shows it, in the order given; and what the sheet says before printing, a
+ *  sentence for each recipe incomplete, printed with the short declaration or left out (AL,
+ *  choices 12 and 30).
+ */
+export type ProductLabelsWritten = {
+	document: string | null,
+	preview: PagePicture | null,
+	sheet: number,
+	sheets: number,
+	pageShown: string,
+	countShown: string,
+	madeShown: string,
+	recipes: ProductLabelsOfARecipeShown[],
+	said: string[],
 };
 
 /**

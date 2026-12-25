@@ -96,6 +96,8 @@ import {
   type PrintColour,
   type PrintedSheetWritten,
   type PrinterShown,
+  type ProductLabelsOfARecipe,
+  type ProductLabelsWritten,
   type ProductProposals,
   type ProductsSoldOnChannel,
   type ProductVatRateChange,
@@ -1232,6 +1234,16 @@ export const desktopApi = {
     labels: WindowLabelsOfARecipe[],
     sheet: number,
   ): Promise<WindowLabelsWritten> => answered(() => commands.writeWindowLabels(labels, sheet)),
+  /**
+   * The product labels of the recipes given, made on the day typed, today without one, held for
+   * "Imprimer" and "Enregistrer en PDF", the sheet asked drawn (CPT-26.12).
+   */
+  writeProductLabels: (
+    labels: ProductLabelsOfARecipe[],
+    made: string | null,
+    sheet: number,
+  ): Promise<ProductLabelsWritten> =>
+    answered(() => commands.writeProductLabels(labels, made, sheet)),
   /** The printers of the system, the default one first (CPT-26.20). */
   listPrinters: (): Promise<PrinterShown[]> => answered(() => commands.listPrinters()),
   /** A document the core wrote sent to a printer with its copies (CPT-26.20). */

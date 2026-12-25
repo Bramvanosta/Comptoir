@@ -149,6 +149,24 @@ pub fn typeset(
     pdf
 }
 
+/// How many pages `source` lays out, reading `data` and the `images` as `typeset` does, without
+/// writing the PDF: what tells whether a content holds in a page of a size given, which a page
+/// more says it does not.
+pub fn page_count(
+    source: &str,
+    data: &Map<String, Json>,
+    images: &[Image<'_>],
+    date: Date,
+) -> Result<usize, Error> {
+    let world = Typesetting::new(source, data, images, date)?;
+    let pages = typst::compile::<PagedDocument>(&world)
+        .output
+        .map(|document| document.pages().len())
+        .map_err(|errors| Error::Source(world.problems(&errors)));
+    typst::comemo::evict(0);
+    pages
+}
+
 /// What Typst reads while it compiles: the source, its data, its images, the embedded faces and
 /// the date given.
 struct Typesetting {

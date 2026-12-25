@@ -70,6 +70,7 @@
     "allow-read-recipe-label",
     "allow-write-allergen-poster",
     "allow-write-window-labels",
+    "allow-write-product-labels",
     "allow-add-component",
     "allow-change-component",
     "allow-check-component-quantity",

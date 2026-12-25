@@ -29,6 +29,7 @@ use super::allergen_poster::{
     RECIPE_WITHOUT_ITS_ICON, RING, channels_of, hex_of, hue_of, icon_of, over,
 };
 use super::categories::category_of;
+use super::label_sheet::LabelSheet;
 use super::recipe_label::{drawn, lowered, unknown_recipe};
 use super::recipes::unknown_read;
 use crate::contract::{ErrorDto, PagePicture, WindowLabelsOfARecipe, WindowLabelsWritten};
@@ -55,77 +56,15 @@ const KICKER: &str = "#5e4c5b";
 const CUT: &str = "#d8cfd5";
 const EMPTY_CUT: &str = "#ece6ea";
 
-/// A sheet of labels in tenths of a millimetre: its paper, the size of a label, where the first
-/// is, and how many go across and down. One change here moves every label of the format, as Bram's
-/// own sheets will ask (AL, choice 25, an open point of `questions.md`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LabelSheet {
-    pub paper: (u32, u32),
-    pub label: (u32, u32),
-    pub first: (u32, u32),
-    pub across: u32,
-    pub down: u32,
-}
-
 /// The window labels: 105 × 74 mm, two by four on an A4 sheet, no side margin, 0,5 mm at the top
 /// (AL, choice 25), until Bram names his sheet.
 pub const WINDOW_LABELS: LabelSheet = LabelSheet {
-    paper: (2100, 2970),
-    label: (1050, 740),
-    first: (0, 5),
+    paper: (21_000, 29_700),
+    label: (10_500, 7400),
+    first: (0, 50),
     across: 2,
     down: 4,
 };
-
-impl LabelSheet {
-    /// How many labels a sheet holds.
-    pub const fn per_sheet(&self) -> u32 {
-        self.across * self.down
-    }
-
-    /// Where the label at `at` on its sheet is, its left and its top, in tenths of a millimetre:
-    /// a line after the other, from the left.
-    pub const fn place_of(&self, at: u32) -> (u32, u32) {
-        (
-            self.first.0 + (at % self.across) * self.label.0,
-            self.first.1 + (at / self.across) * self.label.1,
-        )
-    }
-
-    /// What a sheet is, under its preview: `A4, 8 étiquettes de 105 × 74 mm`.
-    fn shown(&self) -> String {
-        format!(
-            "A4, {} \u{E9}tiquettes de {} \u{D7} {} mm",
-            self.per_sheet(),
-            millimetres(self.label.0),
-            millimetres(self.label.1)
-        )
-    }
-
-    /// How many sheets the labels take, one at least.
-    fn sheets_for(&self, labels: u32) -> u32 {
-        labels.div_ceil(self.per_sheet()).max(1)
-    }
-
-    /// How many labels are on the sheets, of how many places: `8 sur 8`, `12 sur 16, 2 feuilles`.
-    fn count_shown(&self, labels: u32) -> String {
-        let sheets = self.sheets_for(labels);
-        let places = sheets * self.per_sheet();
-        if sheets == 1 {
-            format!("{labels} sur {places}")
-        } else {
-            format!("{labels} sur {places}, {sheets} feuilles")
-        }
-    }
-}
-
-/// A length in tenths of a millimetre, in millimetres as French writes them: `105`, `42,3`.
-fn millimetres(tenths: u32) -> String {
-    match tenths % 10 {
-        0 => (tenths / 10).to_string(),
-        tenth => format!("{},{tenth}", tenths / 10),
-    }
-}
 
 /// What the sheet says before printing of a recipe: the articles whose allergens are not typed,
 /// its labels printing what is known (AL, choice 12); or, complete with no allergen and no trace,
@@ -298,12 +237,7 @@ where
         }
     }
     let sheets = format.sheets_for(count);
-    let places: Vec<Value> = (0..format.per_sheet())
-        .map(|at| {
-            let (x, y) = format.place_of(at);
-            json!({ "x": x, "y": y, "width": format.label.0, "height": format.label.1 })
-        })
-        .collect();
+    let places = format.places();
     let data = |outlined: bool| {
         json!({
             "title": TITLE,
@@ -451,14 +385,14 @@ mod tests {
         assert_eq!(
             places,
             [
-                (0, 5),
-                (1050, 5),
-                (0, 745),
-                (1050, 745),
-                (0, 1485),
-                (1050, 1485),
-                (0, 2225),
-                (1050, 2225)
+                (0, 50),
+                (10_500, 50),
+                (0, 7450),
+                (10_500, 7450),
+                (0, 14_850),
+                (10_500, 14_850),
+                (0, 22_250),
+                (10_500, 22_250)
             ]
         );
         assert_eq!(
@@ -474,12 +408,6 @@ mod tests {
         assert_eq!(WINDOW_LABELS.count_shown(8), "8 sur 8");
         assert_eq!(WINDOW_LABELS.count_shown(12), "12 sur 16, 2 feuilles");
         assert_eq!(WINDOW_LABELS.count_shown(17), "17 sur 24, 3 feuilles");
-    }
-
-    #[test]
-    fn a_length_is_written_in_millimetres_as_french_writes_them() {
-        assert_eq!(millimetres(1050), "105");
-        assert_eq!(millimetres(423), "42,3");
     }
 }
 

@@ -13,7 +13,7 @@
 
 #let data = sys.inputs
 #let px = 0.75pt
-#let tenths(value) = value * 0.1mm
+#let hundredths(value) = value * 0.01mm
 #let ink = rgb(data.colours.ink)
 #let kicker-ink = rgb(data.colours.kicker)
 #let trace-ink = rgb(data.colours.trace)
@@ -28,7 +28,7 @@
 #let line = 20 * px
 
 #set document(title: data.title)
-#set page(width: tenths(data.paper.width), height: tenths(data.paper.height), margin: 0pt)
+#set page(width: hundredths(data.paper.width), height: hundredths(data.paper.height), margin: 0pt)
 #set text(font: "Inter", size: 9pt, fill: ink, lang: "fr", hyphenate: false)
 #set par(spacing: 0pt)
 
@@ -134,14 +134,14 @@
 }
 
 // A label at its place, clipped to its rectangle: its pills at the largest scale whose label fits.
-#let placed(label) = place(top + left, dx: tenths(label.x), dy: tenths(label.y), block(
-  width: tenths(label.width),
-  height: tenths(label.height),
+#let placed(label) = place(top + left, dx: hundredths(label.x), dy: hundredths(label.y), block(
+  width: hundredths(label.width),
+  height: hundredths(label.height),
   clip: true,
   inset: padding,
   context {
-    let room = tenths(label.height) - padding.top - padding.bottom
-    let width = tenths(label.width) - 2 * padding.x
+    let room = hundredths(label.height) - padding.top - padding.bottom
+    let width = hundredths(label.width) - 2 * padding.x
     let scales = (1, 0.85, 0.72, 0.6, 0.5)
     let fits = scales.filter(s => measure(body(label, s, width), width: width).height <= room)
     body(label, fits.at(0, default: scales.last()), width)
@@ -149,9 +149,9 @@
 ))
 
 // The cut of a place on the sheet, dashed, for the preview alone.
-#let cut(place-of, filled) = place(top + left, dx: tenths(place-of.x), dy: tenths(place-of.y), rect(
-  width: tenths(place-of.width),
-  height: tenths(place-of.height),
+#let cut(place-of, filled) = place(top + left, dx: hundredths(place-of.x), dy: hundredths(place-of.y), rect(
+  width: hundredths(place-of.width),
+  height: hundredths(place-of.height),
   radius: 1mm,
   stroke: (paint: rgb(if filled { data.colours.cut } else { data.colours.empty-cut }), thickness: 0.35mm, dash: "dashed"),
 ))

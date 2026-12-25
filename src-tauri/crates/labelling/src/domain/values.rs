@@ -136,6 +136,18 @@ impl WrittenValues {
             self.salt
         )
     }
+
+    /// The short declaration of article 30(5)(b) of Regulation (EU) 1169/2011, which a food of
+    /// article 44(1) may limit a voluntary declaration to: the energy, the fat, the saturates, the
+    /// sugars and the salt, with the words of Annex XV ("The reading of the Code de la consommation
+    /// and of Annex V", 3): `énergie 1 684 kJ / 403 kcal ; matières grasses 24 g, dont acides gras
+    /// saturés 13 g ; sucres 31 g ; sel 0,11 g`.
+    pub fn declared_short(&self) -> String {
+        format!(
+            "énergie {} / {} ; matières grasses {}, dont acides gras saturés {} ; sucres {} ; sel {}",
+            self.energy_kj, self.energy_kcal, self.fat, self.saturates, self.sugars, self.salt
+        )
+    }
 }
 
 /// An energy in kJ written to the unit, a half up: `2 065 kJ`.

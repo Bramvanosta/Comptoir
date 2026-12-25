@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 use std::fmt::Display;
 
-use comptoir_kernel::{StationTime, said_day, shown_quantity};
+use comptoir_kernel::{CalendarDay, StationTime, said_day, shown_quantity};
 use comptoir_labelling::{
     Allergen, ArticleFacts, ArticleFactsToLabel, ArticleId, ComponentContent, Composition,
     CompositionsToLabel, Counted, CountedForNothing, DrawnValues, IngredientsList, LabellingPorts,
@@ -53,6 +53,13 @@ pub(super) struct Drawn {
     facts: Vec<ArticleFacts>,
     pub(super) allergens: RecipeAllergens,
     values: RecipeValues,
+}
+
+impl Drawn {
+    /// Its values, none for a recipe marked without them.
+    pub(super) fn values(&self) -> Option<&DrawnValues> {
+        self.values.drawn()
+    }
 }
 
 /// The refusal of a recipe the station does not have.
@@ -455,7 +462,7 @@ where
         values,
         &list,
         venue_name_of(venue).await?,
-        station_time,
+        &station_time.today(),
     );
     let exact = ExactRecipeLabel {
         per_hundred_grams: values.and_then(|values| match &values.per_hundred_grams {
@@ -497,14 +504,15 @@ fn exact_values(values: &NutritionValues) -> ExactRecipeValues {
 }
 
 /// The product label as it prints: its name, its list, its traces, its values declared with the
-/// words of Annex XV and its foot, made today (AL, choices 18 and 29).
-fn product_label(
+/// words of Annex XV and its foot, made on the day given, today on the tab (AL, choices 18 and
+/// 29).
+pub(super) fn product_label(
     composition: &Composition,
     allergens: &RecipeAllergens,
     values: Option<&DrawnValues>,
     list: &IngredientsList,
     venue_name: Option<String>,
-    station_time: &dyn StationTime,
+    made: &CalendarDay,
 ) -> ProductLabel {
     let mut runs: Vec<LabelRun> = Vec::new();
     if !list.runs.is_empty() {
@@ -530,7 +538,7 @@ fn product_label(
         }
         PerHundredGrams::WaitsForTheWeightAfterBaking | PerHundredGrams::NotAMass => None,
     });
-    let made = said_day(&station_time.today());
+    let made = said_day(made);
     ProductLabel {
         size_shown: PRODUCT_LABEL_SIZE.to_string(),
         name: composition.name.clone(),
@@ -582,7 +590,7 @@ fn values_table(values: &DrawnValues) -> ValuesTable {
 
 /// An article to type, by the name the component that first holds it gives it, and what it
 /// misses.
-struct ArticleToType {
+pub(super) struct ArticleToType {
     article: ArticleId,
     name: String,
     allergens: bool,
@@ -592,7 +600,7 @@ struct ArticleToType {
 impl ArticleToType {
     /// The line "Incomplet" and the column write: `Citron vert`, `allergènes et valeurs pas
     /// saisis`.
-    fn line(&self) -> ToType {
+    pub(super) fn line(&self) -> ToType {
         let detail = match (self.allergens, self.values) {
             (true, true) => "allergènes et valeurs pas saisis",
             (true, false) => "allergènes pas saisis",
@@ -611,7 +619,7 @@ impl ArticleToType {
 /// The articles the recipe reaches whose allergens or values are not typed, in the order they are
 /// reached: the allergens of every one, the values of those that count in them, a component on
 /// demand and a base marked without values left out (AL, choices 9 and 16).
-fn articles_to_type(drawn: &Drawn) -> Vec<ArticleToType> {
+pub(super) fn articles_to_type(drawn: &Drawn) -> Vec<ArticleToType> {
     let mut counted: HashSet<ArticleId> = HashSet::new();
     if drawn.values.drawn().is_some() {
         counted_in_values(&drawn.composition, &mut counted);
