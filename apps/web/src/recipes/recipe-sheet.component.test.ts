@@ -32,7 +32,15 @@ import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
 import { roomAcross } from "../testing/geometry.ts";
-import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import {
+  checkScreen,
+  expect,
+  keepScreen,
+  nameTheScreen,
+  openScreen,
+  Screen,
+  test,
+} from "../testing/stage.ts";
 
 // Examples, on the fictional tart of the mockup (Prune A's `Recette-fiche`): the core is the test's,
 // in the stage, and every value it writes is a literal here, as it writes it. The totals of the
@@ -673,6 +681,25 @@ const PARIS_BREST: ShownRecipeSheet = {
   name: "Paris-brest individuel",
   icon: "paris-brest",
   batchShown: "10 pièces",
+  bases: [
+    {
+      id: "00000000-0000-4000-8000-0000000008e1",
+      recipeId: "00000000-0000-4000-8000-0000000007b2",
+      categoryId: BASES.id,
+      icon: "vanille",
+      nameShown: "Crème pâtissière vanille",
+      quantityShown: "360 g",
+    },
+  ],
+  basesShown: "1 recette",
+  ingredients: [
+    anIngredient("00000000-0000-4000-8000-0000000008e2", "egg", "Oeufs entiers liquides", "850 g"),
+    anIngredient("00000000-0000-4000-8000-0000000008e3", "beurre", "Beurre doux 82 %", "450 g"),
+    anIngredient("00000000-0000-4000-8000-0000000008e4", "farine", "Farine T55", "200 g"),
+  ],
+  ingredientsShown: "3 ingrédients",
+  steps: [],
+  stepTotals: null,
   allergens: PARIS_BREST_ALLERGENS_IN_THE_COLUMN,
   values: PARIS_BREST_VALUES_IN_THE_COLUMN,
 };
@@ -806,6 +833,7 @@ test("CPT-26.7 AC2, AC5: the cookie says « Peut contenir » and « Fruits à co
   await keepScreen(page);
 
   await openTheAllergens(page, COOKIE_ALLERGENS, COOKIE_ID);
+  nameTheScreen(page, { screen: Screen.RecipeSheet, state: "allergens-detail-traces" });
 
   const detail = allergensDetail(page);
   await expect(detail.locator(".recipe-facts-label")).toHaveText([
