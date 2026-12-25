@@ -727,6 +727,7 @@ async fn ac4_the_tools_of_recipes_have_a_title_and_their_hints_and_none_deletes(
         ("move_category", false, true),
         ("move_step", false, true),
         ("read_recipe", true, false),
+        ("read_recipe_label", true, false),
     ];
     assert_eq!(expected.map(|(name, _, _)| name), RECIPES_TOOLS);
     let mut listed = Vec::new();
@@ -1621,5 +1622,138 @@ async fn cpt_16_15_ac3_the_tarts_second_step_moved_first_is_read_first_and_the_o
     assert_eq!(
         actors_journaled(folder.path()).await[seeded..],
         [the_assistant()]
+    );
+}
+
+/// The tab Étiquette of the recipe as the operation of the commands reads it, on the example data
+/// at the set's today.
+async fn label_on_the_example(folder: &Path, id: Uuid) -> Value {
+    use comptoir_labelling::LabellingPorts;
+    use comptoir_lib::commands::read_recipe_label_inner;
+    use comptoir_lib::labelling::LabellingOnSqlite;
+    let station = mcp_example_support::Station::opened(folder).await;
+    let read = {
+        let purchasing = station.purchasing.ports().await;
+        let on = LabellingOnSqlite::on(purchasing.unit, &station.database, purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let ports = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        read_recipe_label_inner(ports, purchasing.unit, purchasing.station_time, id)
+            .await
+            .expect("the label is read")
+    };
+    station.closed().await;
+    json_of(read)
+}
+
+/// The words of the tag of each allergen of a list, and what brings it.
+fn brought(allergens: &Value) -> Vec<(&str, &str)> {
+    (allergens.as_array().expect("allergens").iter())
+        .map(|one| {
+            (
+                one["tag"]["shown"].as_str().expect("its words"),
+                one["broughtBy"].as_str().expect("what brings it"),
+            )
+        })
+        .collect()
+}
+
+/// A list as its runs write it, the bold words between two asterisks.
+fn written(runs: &Value) -> String {
+    (runs.as_array().expect("the runs").iter())
+        .map(|run| {
+            let text = run["text"].as_str().expect("its words");
+            if run["bold"] == true {
+                format!("**{text}**")
+            } else {
+                text.to_string()
+            }
+        })
+        .collect()
+}
+
+/// CPT-26.14 AC2: the tartelette's label read by the assistant on the example data: gluten with
+/// its cereal blé, œufs and lait with what brings each, 2 065 kJ and 494 kcal per 100 g and per
+/// piece beside their exact values, the list of CPT-26.8 and the citron vert to complete; every
+/// word as the operation of the commands writes it.
+#[tokio::test]
+async fn cpt_26_14_ac2_the_tartelettes_label_read_by_the_assistant_gives_its_allergens_its_values_and_its_list()
+ {
+    use comptoir_example_data::article_id;
+    let folder = mcp_example_support::example_folder().await;
+    let client = mcp_example_support::client_on(folder.path()).await;
+
+    let read = answered(
+        &client,
+        "read_recipe_label",
+        json!({"id": recipe_id::TARTELETTE}),
+    )
+    .await;
+    closed(client).await;
+    let operation = label_on_the_example(folder.path(), recipe_id::TARTELETTE).await;
+
+    assert_eq!(
+        mcp_example_support::without_exact(without_rounded(read.clone())),
+        operation
+    );
+    assert_eq!(
+        brought(&read["allergens"]),
+        [
+            ("Gluten (blé)", "Crème citron, pâte sucrée, par farine T55"),
+            (
+                "Œufs",
+                "Crème citron, pâte sucrée, meringue italienne, par oeufs entiers liquides"
+            ),
+            (
+                "Lait",
+                "Crème citron, pâte sucrée, beurre doux 82 % pour les moules, par beurre doux 82 %"
+            ),
+        ]
+    );
+    assert_eq!(read["traces"], json!([]));
+    let table = &read["values"]["table"];
+    assert_eq!(table["columns"], json!(["Pour 100 g", "Une pièce"]));
+    assert_eq!(
+        table["rows"][0],
+        json!({"label": "Énergie", "values": ["494 kcal", "494 kcal"], "muted": false})
+    );
+    assert!(
+        (read["label"]["declaration"].as_str())
+            .is_some_and(|declared| declared.contains("énergie 2\u{202F}065 kJ / 494 kcal")),
+        "{}",
+        read["label"]
+    );
+    // reference-cases.md: the batch of 24 781,0025 kJ and 5 925,675 kcal divided by its 12
+    // pieces of 100 g, 2 065,083541… kJ = 9 912 401 / 4 800 and 493,80625 kcal = 79 009 / 160,
+    // the same per 100 g and per piece.
+    for per in ["perHundredGrams", "perPiece"] {
+        let exact = &read["exact"][per];
+        assert_eq!(
+            exact["energyKj"],
+            json!({"numerator": "9912401", "denominator": "4800", "rounded": "2065,08"}),
+            "{per}"
+        );
+        assert_eq!(
+            exact["energyKcal"],
+            json!({"numerator": "79009", "denominator": "160", "rounded": "493,81"}),
+            "{per}"
+        );
+    }
+    assert_eq!(
+        written(&read["label"]["list"]),
+        "**Ingrédients : **crème citron (jus de citron, **beurre**, sucre, crème pâtissière \
+         vanille (**œufs**, sucre, farine de **blé**), **œufs**), pâte sucrée (farine de **blé**, \
+         **beurre**, sucre, **œufs**), meringue italienne (sucre, **œufs**), citron vert, \
+         **beurre**."
+    );
+    assert_eq!(
+        read["toType"],
+        json!([{
+            "label": "Citron vert",
+            "detail": "allergènes et valeurs pas saisis",
+            "opens": {"kind": "article", "articleId": article_id::CITRON_VERT.to_string()},
+        }])
     );
 }

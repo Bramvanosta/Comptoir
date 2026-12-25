@@ -39,12 +39,13 @@ use super::purchase_prices::amount_refused;
 use super::unit_prices::unit_price_of;
 use super::variants::shown_variant;
 use crate::contract::{
-    Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
-    ArticleOnItsPage, ArticleType, ArticleUse, ArticleUseKind, ArticleUses, Articles,
-    ChannelsNamed, Conversion, ErrorDto, ListedArticle, Named, NoUnitPriceKind, NotPriced,
-    PreferredOffer, Priced, Quantity, ShownArticle, ShownArticles, ShownPreferredOffer,
-    ShownUnitPrice, ShownVariant, ShownWeight, TypedQuantity, TypedRefusal, UsesAsAnIngredient,
-    UsesOfAnArticle, sentence_of,
+    Article, ArticleChange, ArticleCreation, ArticleFacts, ArticleFactsRead, ArticleFilter,
+    ArticleNameAlreadyUsed, ArticleOnItsPage, ArticleType, ArticleUse, ArticleUseKind, ArticleUses,
+    Articles, ChannelsNamed, Conversion, ErrorDto, ExactArticleFacts, ExactArticleValues,
+    ListedArticle, Named, NoUnitPriceKind, NotPriced, PreferredOffer, Priced, Quantity,
+    Ratio as ExactRatio, ShownArticle, ShownArticles, ShownPreferredOffer, ShownUnitPrice,
+    ShownVariant, ShownWeight, TypedQuantity, TypedRefusal, UsesAsAnIngredient, UsesOfAnArticle,
+    WithExact, sentence_of,
 };
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
@@ -250,6 +251,38 @@ where
     page_of(ports, &article).await
 }
 
+/// The facts of the article that has the identifier for its label, as its page shows them, with
+/// the exact values of its values per 100 g beside them, as typed (CPT-26.14).
+pub async fn read_article_facts_with_exact_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    id: Uuid,
+) -> Result<WithExact<ArticleFactsRead, ExactArticleFacts>, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    R: ArticleUsesReading<Error: Display>,
+    E: Display,
+{
+    let article = article_read(ports, id).await?;
+    let listed = offers_and_variants_of_article(ports, article.id().into()).await?;
+    let facts = facts_read(ports, &article, &listed.offers).await?;
+    let values = article.values().map(|sourced| {
+        let values = sourced.values();
+        ExactArticleValues {
+            energy: ExactRatio::of(values.energy()),
+            fat: ExactRatio::of(values.fat()),
+            saturates: ExactRatio::of(values.saturates()),
+            carbohydrate: ExactRatio::of(values.carbohydrate()),
+            sugars: ExactRatio::of(values.sugars()),
+            protein: ExactRatio::of(values.protein()),
+            salt: ExactRatio::of(values.salt()),
+        }
+    });
+    Ok(WithExact {
+        shown: ArticleFactsRead { facts },
+        exact: ExactArticleFacts { values },
+    })
+}
+
 /// The article as its page shows it, its offers and its variants read once, and, while its
 /// allergens are not typed, the recipes that hold it, read outside any unit.
 async fn page_of<U, A, R, C, E>(
@@ -263,6 +296,24 @@ where
 {
     let listed = offers_and_variants_of_article(ports, article.id().into()).await?;
     let variants = listed.variants.iter().map(shown_variant).collect();
+    Ok(ArticleOnItsPage {
+        facts: facts_read(ports, article, &listed.offers).await?,
+        ..article_on_its_page(article, variants)
+    })
+}
+
+/// The facts of the article as its page shows them, its offers given, and, while its allergens
+/// are not typed, the recipes that hold it, read outside any unit; none for a packaging.
+async fn facts_read<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    article: &purchasing::Article,
+    offers: &[ListedOffer],
+) -> Result<Option<ArticleFacts>, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    R: ArticleUsesReading<Error: Display>,
+    E: Display,
+{
     let uses = if leaves_recipes_incomplete(article) {
         read_article_uses(ports.uses_reading, article.id())
             .await
@@ -276,10 +327,7 @@ where
         .filter(|used| matches!(used, purchasing::ArticleUse::Recipe { .. }))
         .map(purchasing::ArticleUse::name)
         .collect();
-    Ok(ArticleOnItsPage {
-        facts: facts_on_its_page(article, &listed.offers, &recipes),
-        ..article_on_its_page(article, variants)
-    })
+    Ok(facts_on_its_page(article, offers, &recipes))
 }
 
 async fn article_read<U, A, R, C, E>(

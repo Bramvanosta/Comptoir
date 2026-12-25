@@ -80,8 +80,9 @@ pub use appliances::{
 pub use article_facts::preview_label_name_inner;
 pub use articles::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
-    delete_article_inner, list_articles_inner, list_shown_articles_inner, read_article_inner,
-    read_article_on_its_page_inner, read_article_uses_inner,
+    delete_article_inner, list_articles_inner, list_shown_articles_inner,
+    read_article_facts_with_exact_inner, read_article_inner, read_article_on_its_page_inner,
+    read_article_uses_inner,
 };
 pub use assistant::{
     ReadingsOfTheStation, read_assistant_settings_inner, read_readings_of_the_month_inner,
@@ -232,7 +233,8 @@ pub use recipe_draft::{
     draft_shown, known_to_a_draft,
 };
 pub use recipe_label::{
-    read_recipe_allergens_inner, read_recipe_label_inner, read_recipe_values_inner,
+    read_recipe_allergens_inner, read_recipe_label_inner, read_recipe_label_with_exact_inner,
+    read_recipe_values_inner,
 };
 pub use recipe_list::{list_recipe_tiles_inner, list_shown_recipes_inner, recipes_counted_inner};
 pub use recipes::{

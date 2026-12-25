@@ -15,8 +15,8 @@ use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime, system_tim
 use comptoir_lib::commands::{
     add_offer_inner, add_purchase_price_inner, create_article_inner, create_supplier_inner,
     list_articles_inner, list_offers_and_variants_of_article_inner, list_offers_of_article_inner,
-    list_purchase_prices_of_offer_inner, list_suppliers_inner, read_article_inner,
-    read_supplier_inner, read_unit_price_of_article_inner,
+    list_purchase_prices_of_offer_inner, list_suppliers_inner, read_article_facts_with_exact_inner,
+    read_article_inner, read_supplier_inner, read_unit_price_of_article_inner,
 };
 use comptoir_lib::contract::{
     ArticleCreation, ArticleType, OfferAddition, PurchasePriceAddition, Quantity, Ratio,
@@ -282,6 +282,11 @@ async fn ac2_the_reading_tools_return_what_the_operations_return() {
         let listed = list_offers_and_variants_of_article_inner(&ports, article)
             .await
             .expect("its offers");
+        let facts = json_of(
+            read_article_facts_with_exact_inner(&ports, article)
+                .await
+                .expect("its facts"),
+        );
         read.push(json!({
             "article": json_of(read_article_inner(&ports, article).await.expect("the article")),
             "unitPrice": json_of(
@@ -289,6 +294,8 @@ async fn ac2_the_reading_tools_return_what_the_operations_return() {
             ),
             "offers": json_of(listed.offers),
             "variants": json_of(listed.variants),
+            "facts": facts["facts"],
+            "exact": facts["exact"],
         }));
     }
     drop(purchasing);
@@ -1735,4 +1742,154 @@ async fn cpt_6_a_dose_asked_by_the_assistant_changes_nothing_and_waits_in_activi
     assert_eq!(answer["request"]["id"], answer["requestId"]);
     let (refusal, _) = refusal_of(&same_unit);
     assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+}
+
+/// The seven values of the citron vert of reference-cases.md, from a reference table, as typed.
+fn values_of_the_citron_vert() -> Value {
+    json!({
+        "energy": "30", "fat": "0,2", "saturates": "0", "carbohydrate": "1,9",
+        "sugars": "1,7", "protein": "0,7", "salt": "0",
+    })
+}
+
+/// The changes Activité shows of an article, the latest first, as JSON.
+async fn changes_of(station: &mcp_example_support::Station, name: &str) -> Vec<Value> {
+    use comptoir_lib::commands::list_shown_changes_inner;
+    let page = json_of(
+        list_shown_changes_inner(
+            &station.journal.ports().await.expect("the ports"),
+            serde_json::from_value(json!({})).expect("a query"),
+        )
+        .await
+        .expect("the page"),
+    );
+    (page["days"].as_array())
+        .expect("its days")
+        .iter()
+        .flat_map(|day| day["changes"].as_array().expect("its changes").clone())
+        .filter(|change| change["namesShown"]["name"] == json!(name))
+        .collect()
+}
+
+/// CPT-26.14 AC3: on the example data, six values of the citron vert are refused
+/// `incomplete_values` on the value missing and nothing is written; its allergens changed by the
+/// assistant to none with its seven values, the tartelette is complete at the next read, Activité
+/// names the assistant, and the write undone, the citron vert reads "Pas saisis" again and the
+/// tartelette has it to complete.
+#[tokio::test]
+async fn cpt_26_14_ac3_the_citron_vert_typed_by_the_assistant_completes_the_tartelette_and_its_undo_brings_back_pas_saisis()
+ {
+    use comptoir_example_data::{article_id, recipe_id};
+    use comptoir_lib::commands::undo_write_inner;
+    let folder = mcp_example_support::example_folder().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let client = mcp_example_support::client_on(folder.path()).await;
+    let mut six = values_of_the_citron_vert();
+    six.as_object_mut().expect("the values").remove("salt");
+
+    let refused = called(
+        &client,
+        "change_article",
+        json!({
+            "id": article_id::CITRON_VERT, "allergens": [], "traces": [],
+            "nutrition": six, "valuesSource": "reference_table",
+        }),
+    )
+    .await;
+    let written_after_the_refusal = actors_journaled(folder.path()).await.len();
+    answered(
+        &client,
+        "change_article",
+        json!({
+            "id": article_id::CITRON_VERT, "allergens": [], "traces": [],
+            "nutrition": values_of_the_citron_vert(), "valuesSource": "reference_table",
+        }),
+    )
+    .await;
+    let citron = answered(
+        &client,
+        "read_article",
+        json!({"id": article_id::CITRON_VERT}),
+    )
+    .await;
+    let tartelette = answered(
+        &client,
+        "read_recipe_label",
+        json!({"id": recipe_id::TARTELETTE}),
+    )
+    .await;
+    closed(client).await;
+
+    let (refusal, _message) = refusal_of(&refused);
+    assert_eq!(refusal["kind"], "incomplete_values", "{refusal}");
+    assert_eq!(refusal["data"]["field"], "salt", "{refusal}");
+    assert_eq!(
+        written_after_the_refusal, seeded,
+        "the refusal writes nothing"
+    );
+    assert_eq!(citron["facts"]["allergens"]["countShown"], "aucun sur 14");
+    assert_eq!(citron["facts"]["values"]["lines"][0]["value"], "30 kcal");
+    assert_eq!(
+        citron["exact"]["values"]["fat"],
+        json!({"numerator": "1", "denominator": "5", "rounded": "0,20"})
+    );
+    assert_eq!(tartelette["toType"], json!([]), "{tartelette}");
+    assert_eq!(tartelette["notContainedShown"], "11");
+    let station = mcp_example_support::Station::opened(folder.path()).await;
+    let changes = changes_of(&station, "Citron vert").await;
+    assert_eq!(
+        (&changes[0]["actor"]["kind"], &changes[0]["actor"]["name"]),
+        (&json!("assistant"), &json!(CLIENT_NAME)),
+        "{}",
+        changes[0]
+    );
+    assert_eq!(
+        actors_journaled(folder.path()).await[seeded..],
+        [the_assistant()]
+    );
+    let write: Uuid = (changes[0]["write"].as_str())
+        .expect("the write")
+        .parse()
+        .expect("a UUID");
+
+    {
+        let purchasing = station.purchasing.ports().await;
+        undo_write_inner(
+            &station.journal.ports().await.expect("the journal"),
+            purchasing.unit,
+            purchasing.actor,
+            write,
+        )
+        .await
+        .expect("the change undone");
+    }
+    station.closed().await;
+    let client = mcp_example_support::client_on(folder.path()).await;
+    let citron = answered(
+        &client,
+        "read_article",
+        json!({"id": article_id::CITRON_VERT}),
+    )
+    .await;
+    let tartelette = answered(
+        &client,
+        "read_recipe_label",
+        json!({"id": recipe_id::TARTELETTE}),
+    )
+    .await;
+    closed(client).await;
+
+    assert_eq!(
+        (
+            &citron["facts"]["allergens"]["shown"],
+            &citron["facts"]["values"]["shown"]
+        ),
+        (&json!("Pas saisis"), &json!("Pas saisis"))
+    );
+    assert_eq!(citron["exact"]["values"], Value::Null);
+    assert_eq!(tartelette["toType"][0]["label"], "Citron vert");
+    assert_eq!(
+        tartelette["notContainedShown"],
+        "11, sous réserve de Citron vert"
+    );
 }
