@@ -131,7 +131,9 @@ use crate::commands::{
     list_packaging_choices_inner, list_products_to_sell_inner, list_vat_rate_choices_inner,
     read_products_sold_on_channel_inner,
 };
-use crate::commands::{list_printers_inner, print_document_inner, save_document_inner};
+use crate::commands::{
+    list_printers_inner, print_document_inner, save_document_inner, write_allergen_poster_inner,
+};
 use crate::commands::{read_channels_of_recipe_inner, read_margin_of_a_sale_inner};
 use crate::commands::{
     read_forecast_cash_inner, read_forecast_summary_inner, read_forecast_three_years_inner,
@@ -468,6 +470,30 @@ routes! { shell;
         };
         let (venue, station_time) = (purchasing.unit, purchasing.station_time);
         answer(read_recipe_label_inner(ports, venue, station_time, id).await)
+    };
+    // No `sips` in the journeys: the page of the poster is drawn as a white page.
+    "write_allergen_poster" (recipe_id, colour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let on = LabellingOnSqlite::on(purchasing.unit, &shell.database, purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let labelling = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        let (venue, station_time) = (purchasing.unit, purchasing.station_time);
+        answer(
+            write_allergen_poster_inner(
+                &recipes,
+                labelling,
+                venue,
+                station_time,
+                &shell.documents,
+                &super::JourneysPages,
+                recipe_id,
+                colour,
+            )
+            .await,
+        )
     };
     "add_component" (recipe_id, addition) => {
         let ports = shell.recipes.ports();

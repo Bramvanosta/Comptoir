@@ -48,10 +48,10 @@ pub(super) struct SheetColumn {
 
 /// What a label is drawn from, read once: the composition, the facts of the articles it reaches,
 /// and its allergens, values and list.
-struct Drawn {
-    composition: Composition,
+pub(super) struct Drawn {
+    pub(super) composition: Composition,
     facts: Vec<ArticleFacts>,
-    allergens: RecipeAllergens,
+    pub(super) allergens: RecipeAllergens,
     values: RecipeValues,
 }
 
@@ -64,7 +64,10 @@ pub(super) fn unknown_recipe(id: Uuid) -> ErrorDto {
 
 /// The composition, the facts, the allergens and the values of the recipe, read once; none when
 /// the station has no recipe of the identifier.
-async fn drawn<C, A, E>(ports: &ReadOnce<'_, C, A>, id: Uuid) -> Result<Option<Drawn>, ErrorDto>
+pub(super) async fn drawn<C, A, E>(
+    ports: &ReadOnce<'_, C, A>,
+    id: Uuid,
+) -> Result<Option<Drawn>, ErrorDto>
 where
     C: CompositionsToLabel<Error = E>,
     A: ArticleFactsToLabel<Error = E>,
@@ -721,7 +724,7 @@ fn not_contained_tags(allergens: &RecipeAllergens) -> Vec<AllergenTag> {
 }
 
 /// A word in the middle of a phrase: its first letter lowered, `lait`, `fruits à coque`.
-fn lowered(text: &str) -> String {
+pub(super) fn lowered(text: &str) -> String {
     with_its_first_letter(text, char::to_lowercase)
 }
 

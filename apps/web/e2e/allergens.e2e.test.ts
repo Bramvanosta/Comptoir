@@ -1,5 +1,8 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./testing/example-data.ts";
+import { pagesOfAPdf } from "./testing/printed-pages.ts";
 import { checkAndKeepScreen } from "./testing/screen.ts";
 
 // The journeys of the allergens and the values of an article on the example data (CPT-26.4): the
@@ -172,4 +175,53 @@ test("CPT-26.9 AC1: the tartelette's tab says « 3 sur 14, tirés des composants
     /^Citron vertallergènes et valeurs pas saisis\s*Saisir$/u,
   ]);
   await checkAndKeepScreen(page, { screen: "recipe", state: "label-journey" });
+});
+
+// The poster of the allergens of the tartelette printed and saved from its tab (CPT-26.10), on the
+// example data: the journeys' shell reaches no printer, it writes each print into the folder
+// `prints` of its data folder, named with its printer and its copies, and each PDF saved into
+// `exports`, under the name the core offers.
+
+test("CPT-26.10 AC5: « Imprimer » on the tartelette's tab with 2 copies prints its poster, one A4 page, and the sheet closes; « Enregistrer en PDF » saves it as « Allergènes, Tartelette citron meringuée.pdf »", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address(labelOf(TART_ID)));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette citron meringuée");
+  const printSheet = page.getByRole("dialog", { name: "Imprimer" });
+
+  await page.getByRole("button", { name: "Imprimer", exact: true }).click();
+  await expect(printSheet.getByRole("radio", { name: "Noir et blanc" })).toBeChecked();
+  await expect(printSheet.locator(".ui-callout")).toHaveText(
+    "Citron vert, allergènes pas saisis. L'affiche imprime les trois allergènes connus.",
+  );
+  await expect(printSheet.getByRole("combobox", { name: "Imprimante" })).toHaveText(
+    "Imprimante du bureau",
+  );
+  await printSheet.getByRole("button", { name: "Une copie de plus" }).click();
+  await checkAndKeepScreen(page, { screen: "recipe", state: "label-print-poster-journey" });
+  await printSheet.getByRole("button", { name: "Imprimer", exact: true }).click();
+  await expect(printSheet).toBeHidden();
+
+  const prints = join(exampleStation.dataFolder, "prints");
+  await expect
+    .poll(() => readdir(prints))
+    .toEqual(["Allergènes, Tartelette citron meringuée (Imprimante du bureau, 2 copies).pdf"]);
+  const pages = await pagesOfAPdf(
+    page,
+    await readFile(join(prints, (await readdir(prints))[0] ?? "")),
+    { screen: "recipe-poster", state: "journey" },
+  );
+  expect(pages).toHaveLength(1);
+  for (const said of ["Tartelette citron meringuée", "Gluten (blé)", "Œufs", "Lait"]) {
+    expect(pages[0]).toContain(said);
+  }
+  expect(pages[0]).not.toContain("Ne contient pas");
+
+  await page.getByRole("button", { name: "Imprimer", exact: true }).click();
+  await printSheet.getByRole("button", { name: "Enregistrer en PDF" }).click();
+  await expect(printSheet).toBeHidden();
+  await expect
+    .poll(() => readdir(join(exampleStation.dataFolder, "exports")))
+    .toEqual(["Allergènes, Tartelette citron meringuée.pdf"]);
 });

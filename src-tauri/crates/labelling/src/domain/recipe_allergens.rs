@@ -41,6 +41,10 @@ pub struct BroughtBy {
     /// farine T55". Every name but the first has its first letter lowered, unless its second is a
     /// capital too, and the line starts with a capital (choice 23).
     pub written: String,
+    /// The same line without the articles after "par", as the poster of the allergens prints what
+    /// brings each (`AL-R-affiche`, CPT-26.10): "Crème citron, pâte sucrée"; the articles alone,
+    /// "Farine T55", when only the recipe's own ingredients bring it.
+    pub components_written: String,
 }
 
 /// An allergen the recipe contains, with its kinds, and what brings it.
@@ -288,8 +292,9 @@ fn brought_by(
         matches!(component.content, ComponentContent::Article(_)) && !component.on_demand
     });
     let carriers = articles.iter().map(|article| article.name.clone());
-    let written = if own_alone {
-        written_line(carriers.collect(), Vec::new())
+    let (written, components_written) = if own_alone {
+        let line = written_line(carriers.collect(), Vec::new());
+        (line.clone(), line)
     } else {
         let components = bringers.iter().map(|component| {
             if component.on_demand {
@@ -301,12 +306,17 @@ fn brought_by(
                 }
             }
         });
-        written_line(components.collect(), carriers.collect())
+        let components: Vec<String> = components.collect();
+        (
+            written_line(components.clone(), carriers.collect()),
+            written_line(components, Vec::new()),
+        )
     };
     BroughtBy {
         components: bringers.iter().map(|component| component.id).collect(),
         articles,
         written,
+        components_written,
     }
 }
 

@@ -202,6 +202,11 @@ export const commands = {
 	 */
 	readRecipeLabel: (id: string, options?: InvokeOptions) => typedError<RecipeLabelShown, ErrorDto>(__TAURI_INVOKE("read_recipe_label", { id }, options)),
 	/**
+	 *  The poster of the allergens of a recipe written, held for "Imprimer" and "Enregistrer en
+	 *  PDF", its page drawn.
+	 */
+	writeAllergenPoster: (recipeId: string, colour: PrintColour, options?: InvokeOptions) => typedError<PosterWritten, ErrorDto>(__TAURI_INVOKE("write_allergen_poster", { recipeId, colour }, options)),
+	/**
 	 *  Adds an ingredient or a nested recipe to a recipe, after its components, and answers it as
 	 *  the page of the recipe shows it.
 	 */
@@ -3905,6 +3910,15 @@ export type PackagingQuantityChange = {
 	quantityPerPiece: string,
 };
 
+/**
+ *  A page of a document drawn as a picture, which the sheet "Imprimer" shows as its preview: WebKit
+ *  on High Sierra shows no PDF in a page.
+ */
+export type PagePicture = {
+	mediaType: string,
+	base64: string,
+};
+
 /**  An action "Aller à" runs, which the interface does as its button or its menu item does. */
 export type PaletteAction = "new_recipe" | "new_article" | "new_supplier" | "export" | "import" | "settings";
 
@@ -3921,6 +3935,19 @@ export type PhotoGiven = { kind: "path"; path: string } | { kind: "bytes"; base6
 
 /**  Where the reading the core holds stands: none, reading, failed with why, or its draft. */
 export type PhotoReading = { state: "none" } | { state: "reading" } | { state: "failed"; reason: ReadingFailureKind; shown: FailureShown } | { state: "drafted"; draft: RecipeDraft };
+
+/**
+ *  The poster of the allergens of a recipe written by the core (CPT-26.10): the document the core
+ *  holds, which "Imprimer" and "Enregistrer en PDF" name; its page drawn, none when it could not
+ *  be; what the page is ("A4, une recette par page"); and, for a recipe whose allergens are not
+ *  all typed or that has none, what the poster prints of it, said before printing (AL, choice 12).
+ */
+export type PosterWritten = {
+	document: string,
+	preview: PagePicture | null,
+	pageShown: string,
+	said: string | null,
+};
 
 /**  What chooses the preferred offer of an article: one of its offers, which becomes it. */
 export type PreferredOfferChoice = {
@@ -3987,6 +4014,12 @@ export type PricedLineOnItsPage = {
 	outcome: Priced,
 	costShown: string,
 };
+
+/**
+ *  How a document is printed: in colour, or in greys alone, which every colour of it has a second
+ *  sign beside, so that black and white reads the same (`AL-R-affiche`, "Couleur").
+ */
+export type PrintColour = "colour" | "black_and_white";
 
 /**
  *  A printer the system lists: its name, and whether it is the default one, which comes first and

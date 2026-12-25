@@ -95,6 +95,41 @@ fn cpt_26_5_ac1_the_tartelette_contains_gluten_of_blé_œufs_and_lait_each_broug
     assert!(tartelette.traces.is_empty());
 }
 
+/// CPT-26.10: what brings an allergen as the poster prints it, the components without the articles
+/// after "par"; the articles alone when only the recipe's own ingredients bring it, the cookie's
+/// trace of fruits à coque included.
+#[test]
+fn cpt_26_10_what_brings_an_allergen_on_the_poster_names_the_components_without_the_articles() {
+    let set = TheSet::new();
+    let components = |allergens: &RecipeAllergens| -> Vec<String> {
+        (allergens.contained.iter())
+            .map(|contained| contained.brought_by.components_written.clone())
+            .chain(
+                (allergens.traces.iter()).map(|trace| trace.brought_by.components_written.clone()),
+            )
+            .collect()
+    };
+
+    assert_eq!(
+        components(&set.allergens_of(recipe_id::TARTELETTE)),
+        [
+            "Crème citron, pâte sucrée",
+            "Crème citron, pâte sucrée, meringue italienne",
+            "Crème citron, pâte sucrée, beurre doux 82 % pour les moules",
+        ]
+    );
+    assert_eq!(
+        components(&set.allergens_of(recipe_id::COOKIE)),
+        [
+            "Farine T55",
+            "Oeufs entiers liquides",
+            "Chocolat noir 64 %",
+            "Beurre doux 82 %, chocolat noir 64 %",
+            "Chocolat noir 64 %",
+        ]
+    );
+}
+
 #[test]
 fn cpt_26_5_ac1_the_gluten_of_the_crème_citron_is_reached_through_the_crème_pâtissière_two_levels_below_the_tartelette()
  {

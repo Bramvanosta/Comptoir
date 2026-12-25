@@ -1,15 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type {
-  RecipeAllergensShown,
-  RecipeLabelShown,
-  ScreenAction,
-  ShownRecipeSheet,
-} from "../api/bindings.ts";
+import type { RecipeAllergensShown, RecipeLabelShown, ScreenAction } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { MenuItem } from "../shell/menu-items.ts";
 import { LIME_HELD } from "../testing/article-facts-of-the-example.ts";
-import { aCategory } from "../testing/category-builder.ts";
 import {
   answerCommand,
   answerEveryCallUnlessAnswered,
@@ -19,6 +13,11 @@ import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { LIME_ID, TART_ALLERGENS } from "../testing/recipe-facts-of-the-example.ts";
+import {
+  answerTheLabel,
+  EXAMPLE_CATEGORIES,
+  type LabelOfTheExample as Recipe,
+} from "../testing/recipe-label-answered.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
 import {
   COOKIE_LABEL_OF_THE_EXAMPLE,
@@ -40,43 +39,6 @@ import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../te
 // laid out as `AL-etiquette`, `AL-M1-onglet`, `AL-M9-complete`, `AL-M9-base` and `AL-M13-onglet`
 // of `SCREENS_AL` draw them.
 
-/** The categories of the example data, as the core holds them. */
-const EXAMPLE_CATEGORIES = [
-  aCategory().withId("50000000-0000-4000-8000-000000000001").build(),
-  aCategory()
-    .withId("50000000-0000-4000-8000-000000000002")
-    .named("Biscuits")
-    .coloured("amber")
-    .withIcon("cookie")
-    .build(),
-  aCategory()
-    .withId("50000000-0000-4000-8000-000000000003")
-    .named("Choux")
-    .coloured("copper")
-    .withIcon("croissant")
-    .build(),
-  aCategory()
-    .withId("50000000-0000-4000-8000-000000000004")
-    .named("Entremets")
-    .coloured("rose")
-    .withIcon("cake-slice")
-    .build(),
-  aCategory()
-    .withId("50000000-0000-4000-8000-000000000005")
-    .named("Bases")
-    .coloured("lavender")
-    .withIcon("layers")
-    .build(),
-  aCategory()
-    .withId("50000000-0000-4000-8000-000000000006")
-    .named("Boissons")
-    .coloured("green")
-    .withIcon("tasse-the")
-    .build(),
-];
-/** The recipes the example data holds in each category, in the order of `EXAMPLE_CATEGORIES`. */
-const COUNTS = ["2", "2", "1", "1", "4", "4"];
-
 const TART = { sheet: TART_SHEET_OF_THE_EXAMPLE, label: TART_LABEL_OF_THE_EXAMPLE };
 const COOKIE = { sheet: COOKIE_SHEET_OF_THE_EXAMPLE, label: COOKIE_LABEL_OF_THE_EXAMPLE };
 const PARIS_BREST = {
@@ -88,7 +50,6 @@ const LEMON_CURD = {
   label: LEMON_CURD_LABEL_OF_THE_EXAMPLE,
 };
 const TEA = { sheet: TEA_SHEET_OF_THE_EXAMPLE, label: TEA_LABEL_OF_THE_EXAMPLE };
-type Recipe = { readonly sheet: ShownRecipeSheet; readonly label: RecipeLabelShown };
 
 /**
  * The tartelette once the citron vert is typed with none, as an example: nothing to type, and
@@ -101,35 +62,6 @@ const TART_LABEL_COMPLETE: RecipeLabelShown = {
 };
 
 const labelPath = (id: string) => generatePath(Path.RecipeLabel, { id });
-
-/** Answers the sheet, the label and the categories of the recipe, then the sidebar, from now on. */
-function answerTheLabel(page: Page, { sheet, label }: Recipe): void {
-  answerCommand(page, { command: "readRecipeSheet", arguments: [sheet.id], answer: sheet });
-  answerCommand(page, { command: "readRecipeLabel", arguments: [sheet.id], answer: label });
-  answerCommand(page, {
-    command: "listCategories",
-    arguments: [],
-    answer: { categories: EXAMPLE_CATEGORIES },
-  });
-  answerCommand(page, {
-    command: "readSidebar",
-    arguments: [],
-    answer: {
-      venueName: "Pâtisserie exemple",
-      recipes: {
-        toLookAtShown: "0",
-        categories: EXAMPLE_CATEGORIES.map((category, at) => ({
-          category,
-          countShown: COUNTS[at] ?? "0",
-        })),
-      },
-      purchasing: { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" },
-      profitability: { channelsShown: "0", appliancesShown: "0" },
-      activity: { requestsShown: "0" },
-      forecast: null,
-    },
-  });
-}
 
 async function openTheLabel(page: Page, state: string, recipe: Recipe): Promise<void> {
   answerTheLabel(page, recipe);

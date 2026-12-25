@@ -3,6 +3,7 @@
 //! command beside it, behind the feature `desktop`, only gives it the application's state.
 
 mod about;
+mod allergen_poster;
 mod appearance;
 mod appliances;
 mod article_facts;
@@ -72,6 +73,7 @@ mod venue;
 mod work_settings;
 
 pub use about::{StationSource, about_inner};
+pub use allergen_poster::{allergen_poster_inner, write_allergen_poster_inner};
 pub use appearance::{choose_appearance_inner, read_appearance_inner};
 pub use appliances::{
     change_appliance_inner, create_appliance_inner, delete_appliance_inner, list_appliances_inner,
@@ -389,6 +391,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             recipe_label::tauri_commands::read_recipe_allergens,
             recipe_label::tauri_commands::read_recipe_values,
             recipe_label::tauri_commands::read_recipe_label,
+            allergen_poster::tauri_commands::write_allergen_poster,
             components::tauri_commands::add_component,
             components::tauri_commands::change_component,
             components::tauri_commands::check_component_quantity,
