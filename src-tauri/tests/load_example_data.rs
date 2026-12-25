@@ -12,8 +12,8 @@ use std::process::Command;
 use std::sync::Arc;
 
 use comptoir_example_data::{
-    ExampleComponent, ExampleData, ExampleInvoiceLineLink, ExampleProduct, example_data,
-    invoice_files, purchase_price_id, rounded,
+    ExampleComponent, ExampleData, ExampleInvoiceLineLink, ExampleProduct, article_id,
+    example_data, invoice_files, purchase_price_id, rounded,
 };
 use comptoir_forecast::{ChargeReading, ForecastReading};
 use comptoir_journal::{Actor, ChangeJournalReading, EntriesAsked, FieldChange, Source, StationId};
@@ -41,8 +41,8 @@ use comptoir_profitability::{
     read_fixed_charges, read_kwh_price, read_production_hours, read_target_hourly_rate,
 };
 use comptoir_purchasing::{
-    CreateSupplierPorts, CreateSupplierRequest, DeleteSupplierPorts, DeleteSupplierRequest,
-    InvoiceLineLink, InvoiceListing, InvoiceState, ListOffersOfArticlePorts,
+    ArticleReading, CreateSupplierPorts, CreateSupplierRequest, DeleteSupplierPorts,
+    DeleteSupplierRequest, InvoiceLineLink, InvoiceListing, InvoiceState, ListOffersOfArticlePorts,
     ListPurchasePricesOfOfferPorts, SupplierId, create_supplier, delete_supplier, list_articles,
     list_offers_of_article, list_purchase_prices_of_offer, list_suppliers,
 };
@@ -755,7 +755,10 @@ async fn cpt_14_14_ac1_once_loaded_boissons_holds_four_recipes_of_one_cup_and_th
 }
 
 /// The tables of the forecast whose rows are kept under the identifier of what they belong to.
-const OF_THEIR_OWNER: [&str; 5] = [
+const OF_THEIR_OWNER: [&str; 8] = [
+    "article_allergen",
+    "article_allergen_kind",
+    "article_values",
     "forecast_month",
     "forecast_sale_month",
     "forecast_charge_sale",
@@ -2108,7 +2111,16 @@ async fn cpt_26_18_ac4_the_example_data_of_m4_migrated_keeps_every_row_and_entry
     connection.close().await.expect("the connection closed");
     before.close().await;
 
-    let after = Database::open(folder.path())
+    // Migrated to migration 0045 alone, whose rows the case is about: a later migration's tables
+    // and columns are those of its own case (CPT-26.16, `article_allergens_on_sqlite.rs`).
+    let at_0045 = sqlx::migrate::Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|migration| migration.version <= 45)
+            .cloned()
+            .collect(),
+    );
+    let after = Database::open_with(folder.path(), &at_0045)
         .await
         .expect("the database migrated");
     let mut connection = after.pool().acquire().await.expect("a connection");
@@ -2132,4 +2144,126 @@ async fn cpt_26_18_ac4_the_example_data_of_m4_migrated_keeps_every_row_and_entry
     .await
     .expect("the recipes weighed or marked");
     assert_eq!(weighed_or_marked, (0,));
+}
+
+#[tokio::test]
+async fn cpt_26_16_ac2_an_empty_database_takes_the_allergens_and_values_of_the_set_and_a_second_load_adds_nothing()
+ {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+
+    load_example_data(database.database(), station, &set)
+        .await
+        .expect("the load");
+    let before = database.database().held_data().await.expect("before");
+    let again = load_example_data(database.database(), station, &set).await;
+
+    let (purchasing, _) = the_contexts(database.database(), station).await;
+    let ports = purchasing.ports().await;
+    let article = async |id: Uuid| {
+        ports
+            .unit
+            .find_article(id.into())
+            .await
+            .expect("the read")
+            .expect("an article of the set")
+    };
+    let keys = |allergens: Vec<comptoir_purchasing::Allergen>| -> Vec<&str> {
+        allergens.into_iter().map(|a| a.key()).collect()
+    };
+    let chocolate = article(article_id::CHOCOLAT).await;
+    let typed = chocolate.allergens().as_typed().expect("typed");
+    assert_eq!(
+        (keys(typed.contained()), keys(typed.traces())),
+        (vec!["soybeans", "milk"], vec!["nuts"])
+    );
+    let values = chocolate.values().expect("its values");
+    assert_eq!(values.values().energy(), &Ratio::from(565));
+    assert_eq!(
+        (values.source().key(), values.day(), values.offer()),
+        (
+            "supplier_label",
+            set.today,
+            Some(comptoir_example_data::offer_id::CHOCOLAT.into())
+        )
+    );
+    assert_eq!(chocolate.name_on_the_label().marked(), ["soja", "lait"]);
+    let flour = article(article_id::FARINE).await;
+    let typed = flour.allergens().as_typed().expect("typed");
+    assert_eq!(
+        (
+            keys(typed.contained()),
+            typed.cereals().iter().map(|c| c.key()).collect::<Vec<_>>()
+        ),
+        (vec!["gluten"], vec!["wheat"])
+    );
+    assert_eq!(flour.name_on_the_label().written(), "farine de blé");
+    assert_eq!(flour.name_on_the_label().marked(), ["blé"]);
+    let lime = article(article_id::CITRON_VERT).await;
+    assert_eq!(
+        (
+            lime.allergens().is_typed(),
+            lime.values().is_some(),
+            lime.label_name().is_some()
+        ),
+        (false, false, false)
+    );
+    // Every article of the set reads back with the facts the set types for it.
+    for of_the_set in &set.articles {
+        let read = article(of_the_set.id).await;
+        assert_eq!(
+            read.allergens().is_typed(),
+            of_the_set.allergens.is_some(),
+            "{}",
+            of_the_set.name
+        );
+        assert_eq!(
+            read.values()
+                .map(|v| (v.values().salt().clone(), v.offer().map(Uuid::from))),
+            of_the_set
+                .nutrition
+                .as_ref()
+                .map(|n| (n.salt.clone(), n.offer_id)),
+            "{}",
+            of_the_set.name
+        );
+        assert_eq!(
+            read.label_name().map(|name| name.typed().to_string()),
+            of_the_set.label_name.map(str::to_string),
+            "{}",
+            of_the_set.name
+        );
+    }
+    let entries = database.recorded().await;
+    let system = Actor::System {
+        name: "example-data".to_string(),
+    };
+    let typing: Vec<_> = entries
+        .iter()
+        .filter(|recorded| {
+            recorded.entry.object_kind() == "article"
+                && format!("{:?}", recorded.entry.fields()).contains("allergens")
+        })
+        .collect();
+    let typed_in_the_set = set
+        .articles
+        .iter()
+        .filter(|article| article.allergens.is_some())
+        .count();
+    assert_eq!(
+        typing.len(),
+        typed_in_the_set,
+        "one entry per article typed"
+    );
+    assert!(
+        typing
+            .iter()
+            .all(|recorded| recorded.entry.actor() == &system),
+        "each names the system example-data"
+    );
+    assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
+    assert_eq!(
+        database.database().held_data().await.expect("after"),
+        before
+    );
 }

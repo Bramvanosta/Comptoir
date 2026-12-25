@@ -34,9 +34,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use comptoir_example_data::{
-    ExampleArticle, ExampleChannel, ExampleChargePeriod, ExampleComponent, ExampleData,
-    ExampleFixedCharge, ExampleInvoice, ExampleInvoiceLineLink, ExampleOffer, ExampleProduct,
-    ExampleProposal, ExampleRecipe, ExampleSale, invoice_files,
+    ExampleAllergens, ExampleArticle, ExampleChannel, ExampleChargePeriod, ExampleComponent,
+    ExampleData, ExampleFixedCharge, ExampleInvoice, ExampleInvoiceLineLink, ExampleOffer,
+    ExampleProduct, ExampleProposal, ExampleRecipe, ExampleSale, invoice_files,
 };
 use comptoir_journal::{Actor, StationId, WriteFailure};
 use comptoir_kernel::{
@@ -55,13 +55,15 @@ use comptoir_profitability::{
 };
 use comptoir_purchasing::{
     AddInvoicePorts, AddInvoiceRequest, AddOfferPorts, AddOfferRequest, AddPurchasePricePorts,
-    AddPurchasePriceRequest, ArticleType, ChoosePreferredOfferPorts, ChoosePreferredOfferRequest,
-    CreateArticlePorts, CreateArticleRequest, CreateSupplierPorts, CreateSupplierRequest,
-    InvoiceAsRead, InvoiceLineAsRead, InvoiceLineProposalAsRead, KeepInvoiceReadingPorts,
+    AddPurchasePriceRequest, ArticleChange, ArticleType, ChangeArticlePorts, ChangeArticleRequest,
+    ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, CreateArticlePorts,
+    CreateArticleRequest, CreateSupplierPorts, CreateSupplierRequest, InvoiceAsRead,
+    InvoiceLineAsRead, InvoiceLineProposalAsRead, KeepInvoiceReadingPorts,
     KeepInvoiceReadingRequest, LeaveInvoiceLineRequest, LineLinkedTo, LinkInvoiceLinePorts,
-    LinkInvoiceLineRequest, OfferDetails, RecordInvoicePorts, RecordInvoiceRequest,
-    add_invoice_to_read, add_offer, add_purchase_price, choose_preferred_offer, create_article,
-    create_supplier, keep_invoice_reading, leave_invoice_line, link_invoice_line, record_invoice,
+    LinkInvoiceLineRequest, NutritionChange, OfferDetails, RecordInvoicePorts,
+    RecordInvoiceRequest, add_invoice_to_read, add_offer, add_purchase_price, change_article,
+    choose_preferred_offer, create_article, create_supplier, keep_invoice_reading,
+    leave_invoice_line, link_invoice_line, record_invoice,
 };
 use comptoir_recipes::{
     AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
@@ -339,7 +341,9 @@ fn other_data_in(held: &HeldData, set: &ExampleData, options: LoadOptions) -> Op
 fn said(row: &HeldRow) -> String {
     let word = match row.table.as_str() {
         "supplier" => "the supplier",
-        "article" => "the article",
+        "article" | "article_allergen" | "article_allergen_kind" | "article_values" => {
+            "the article"
+        }
         "offer" => "the offer",
         "purchase_price" => "the purchase price",
         "category" => "the category",
@@ -515,6 +519,9 @@ impl Loader {
             };
             let chosen = choose_preferred_offer(ports, request).await;
             written(offer.id, "the preferred offer", chosen)?;
+        }
+        for article in &set.articles {
+            self.type_the_facts(article).await?;
         }
         let given: BTreeSet<Uuid> = set
             .invoices
@@ -824,6 +831,60 @@ impl Loader {
         };
         self.with_id(article.id, "the article", create_article(ports, request))
             .await
+    }
+
+    /// Gives the article its allergens, its traces, its values and its name on the label, those of
+    /// them the set types, as a person does from its sheet "Modifier" once its offers are chosen:
+    /// a change that draws no identifier, whose values take the set's today and the preferred
+    /// offer of the article (CPT-26.16).
+    async fn type_the_facts(&self, article: &ExampleArticle) -> Result<(), LoadFailure> {
+        if article.allergens.is_none()
+            && article.nutrition.is_none()
+            && article.label_name.is_none()
+        {
+            return Ok(());
+        }
+        let allergens = article.allergens.as_ref();
+        let nutrition = article.nutrition.as_ref();
+        let keys = |key_of: fn(&ExampleAllergens) -> Vec<&'static str>| {
+            allergens.map(|a| key_of(a).into_iter().map(str::to_string).collect())
+        };
+        let change = ArticleChange {
+            allergens: keys(|a| a.contained.iter().map(|x| x.key()).collect()),
+            cereals: keys(|a| a.cereals.iter().map(|x| x.key()).collect()),
+            nut_kinds: keys(|a| a.nuts.iter().map(|x| x.key()).collect()),
+            traces: keys(|a| a.traces.iter().map(|x| x.key()).collect()),
+            nutrition: nutrition.map(|n| NutritionChange {
+                energy: Some(n.energy.clone()),
+                fat: Some(n.fat.clone()),
+                saturates: Some(n.saturates.clone()),
+                carbohydrate: Some(n.carbohydrate.clone()),
+                sugars: Some(n.sugars.clone()),
+                protein: Some(n.protein.clone()),
+                salt: Some(n.salt.clone()),
+            }),
+            values_source: nutrition.map(|n| n.source.key().to_string()),
+            label_name: article.label_name.map(str::to_string),
+            ..ArticleChange::default()
+        };
+        let request = ChangeArticleRequest {
+            id: article.id.into(),
+            change,
+            actor: self.actor(),
+        };
+        let ports = self.purchasing.ports().await;
+        let ports = ChangeArticlePorts {
+            articles: ports.unit,
+            writes: ports.unit,
+            uses: ports.uses,
+            sales: ports.sales,
+            station_time: ports.station_time,
+        };
+        written(
+            article.id,
+            "the facts of the article for its label",
+            change_article(ports, request).await,
+        )
     }
 
     async fn add_offer(&self, offer: &ExampleOffer) -> Result<(), LoadFailure> {

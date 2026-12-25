@@ -37,8 +37,11 @@ use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 /// Every table that holds what a screen deletes behind its banner, or what hangs on it.
-const TABLES: [&str; 12] = [
+const TABLES: [&str; 15] = [
     "article",
+    "article_allergen",
+    "article_allergen_kind",
+    "article_values",
     "article_variant",
     "supplier",
     "offer",

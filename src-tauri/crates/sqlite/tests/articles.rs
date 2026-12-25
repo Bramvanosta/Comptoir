@@ -1,8 +1,8 @@
 //! Purchasing's articles on SQLite: the contract suite of the articles (`comptoir_purchasing::
 //! testing::contract::articles`), each case on a database of its own, then what holds on SQLite
 //! alone: two units on two connections, the second asking for the lock while the first holds it,
-//! where PostgreSQL's cases waited for a lock; the rows the table refuses; a row the domain
-//! refuses, whose read fails.
+//! where PostgreSQL's cases waited for a lock; the rows the table refuses, those of the allergens
+//! and the values of an article included (CPT-26.16); a row the domain refuses, whose read fails.
 
 mod support;
 
@@ -502,4 +502,317 @@ async fn a_row_the_domain_refuses_makes_its_read_fail() {
         !message.contains("1EE"),
         "the list repeats the identifier: {message}"
     );
+}
+
+/// Runs a statement written past the application, its binds as texts or nulls.
+async fn written(
+    harness: &Sqlite,
+    statement: &str,
+    binds: &[Option<&str>],
+) -> Result<(), sqlx::Error> {
+    let mut query = sqlx::query(sqlx::AssertSqlSafe(statement.to_owned()));
+    for bind in binds {
+        query = query.bind(*bind);
+    }
+    query.execute(harness.database.pool()).await.map(|_| ())
+}
+
+const INSERT_ALLERGEN: &str =
+    "INSERT INTO article_allergen (id, allergen, presence) VALUES (?, ?, ?)";
+const INSERT_KIND: &str = "INSERT INTO article_allergen_kind (id, allergen, kind) VALUES (?, ?, ?)";
+const INSERT_VALUES: &str = "INSERT INTO article_values (id, energy_numerator, \
+     energy_denominator, fat_numerator, fat_denominator, saturates_numerator, \
+     saturates_denominator, carbohydrate_numerator, carbohydrate_denominator, sugars_numerator, \
+     sugars_denominator, protein_numerator, protein_denominator, salt_numerator, \
+     salt_denominator, source, day, offer_id) \
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+/// The columns of a row of values the domain takes, as an example: 565 kcal, 41 g of fat of which
+/// 25 g saturates, 38 g of carbohydrate of which 34 g sugars, 8,1 g of protein and 0,02 g of
+/// salt, from a reference table on 30 November 2026, without an offer.
+fn values_row() -> [Option<&'static str>; 17] {
+    [
+        Some("565"),
+        Some("1"),
+        Some("41"),
+        Some("1"),
+        Some("25"),
+        Some("1"),
+        Some("38"),
+        Some("1"),
+        Some("34"),
+        Some("1"),
+        Some("81"),
+        Some("10"),
+        Some("1"),
+        Some("50"),
+        Some("reference_table"),
+        Some("2026-11-30"),
+        None,
+    ]
+}
+
+const AN_OFFER: &str = "00000000-0000-4000-8000-0000000002b1";
+
+/// CPT-26.16 AC3: what the domain refuses of the allergens and the values of an article, written
+/// past the application, the tables refuse too, naming their constraint: the saturates above the
+/// fat, an allergen both contained and a trace, a cereal of an article whose gluten is not
+/// contained; then what SQLite's columns of text and its closed lists add. What the domain takes is
+/// kept, and reads back.
+#[tokio::test]
+async fn ac3_the_tables_of_the_allergens_and_the_values_refuse_what_the_domain_refuses() {
+    let harness = sqlite().await;
+    insert(&harness, &a_row("Chocolat exemple"))
+        .await
+        .expect("an article the domain takes");
+    let packaging = Row {
+        id: "00000000-0000-4000-8000-0000000001ef",
+        kind: "packaging",
+        ..a_row("Boîte exemple")
+    };
+    insert(&harness, &packaging).await.expect("a packaging");
+    let values = |changed: &[(usize, Option<&'static str>)]| {
+        let mut row = values_row();
+        for &(at, column) in changed {
+            row[at] = column;
+        }
+        row
+    };
+    let of_values: [(&str, [Option<&str>; 17], &str); 12] = [
+        (
+            "the saturates above the fat",
+            values(&[(4, Some("42"))]),
+            "CHECK constraint failed: article_values_saturates_within_the_fat",
+        ),
+        (
+            "the sugars above the carbohydrate",
+            values(&[(8, Some("77")), (9, Some("2"))]),
+            "CHECK constraint failed: article_values_sugars_within_the_carbohydrate",
+        ),
+        (
+            "an energy below zero",
+            values(&[(0, Some("-565"))]),
+            "CHECK constraint failed: article_values_energy_not_below_zero",
+        ),
+        (
+            "a salt below zero",
+            values(&[(12, Some("-1"))]),
+            "CHECK constraint failed: article_values_salt_not_below_zero",
+        ),
+        (
+            "a protein whose numerator is not digits",
+            values(&[(10, Some("8.1")), (11, Some("1"))]),
+            "CHECK constraint failed: article_values_protein_not_below_zero",
+        ),
+        (
+            "a fat whose denominator is zero",
+            values(&[(3, Some("0"))]),
+            "CHECK constraint failed: article_values_fat_denominator_above_zero",
+        ),
+        (
+            "a value without its denominator",
+            values(&[(1, None)]),
+            "NOT NULL constraint failed: article_values.energy_denominator",
+        ),
+        (
+            "a source none of the four",
+            values(&[(14, Some("label"))]),
+            "CHECK constraint failed: article_values_source_known",
+        ),
+        (
+            "a day the calendar does not have",
+            values(&[(15, Some("2026-02-30"))]),
+            "CHECK constraint failed: article_values_day_a_calendar_day",
+        ),
+        (
+            "an offer for a reference table",
+            values(&[(16, Some(AN_OFFER))]),
+            "CHECK constraint failed: article_values_offer_of_a_supplier_source",
+        ),
+        (
+            "an offer that is no UUID",
+            values(&[(14, Some("supplier_label")), (16, Some("not-a-uuid"))]),
+            "CHECK constraint failed: article_values_offer_id_a_uuid",
+        ),
+        (
+            "the values of no article",
+            values(&[]),
+            "FOREIGN KEY constraint failed",
+        ),
+    ];
+    for (what, row, constraint) in of_values {
+        let id = if what == "the values of no article" {
+            "00000000-0000-4000-8000-0000000001f0"
+        } else {
+            AN_ID
+        };
+        let mut binds = vec![Some(id)];
+        binds.extend(row);
+        let message = refused_with(written(&harness, INSERT_VALUES, &binds).await, what);
+        assert_eq!(message, constraint, "{what}");
+    }
+
+    let typed = "UPDATE article SET allergens_typed = 1 WHERE id = ?";
+    let refused = refused_with(
+        written(
+            &harness,
+            INSERT_ALLERGEN,
+            &[Some(AN_ID), Some("milk"), Some("contained")],
+        )
+        .await,
+        "an allergen of an article not typed",
+    );
+    assert_eq!(refused, "FOREIGN KEY constraint failed");
+    written(&harness, typed, &[Some(AN_ID)])
+        .await
+        .expect("an article typed");
+    let packaging_typed = refused_with(
+        written(&harness, typed, &[Some(packaging.id)]).await,
+        "a packaging typed",
+    );
+    assert_eq!(
+        packaging_typed,
+        "CHECK constraint failed: article_allergens_typed_of_a_food"
+    );
+    for (allergen, presence) in [
+        ("milk", "contained"),
+        ("soybeans", "contained"),
+        ("nuts", "trace"),
+    ] {
+        written(
+            &harness,
+            INSERT_ALLERGEN,
+            &[Some(AN_ID), Some(allergen), Some(presence)],
+        )
+        .await
+        .unwrap_or_else(|e| panic!("{allergen} {presence}: {e}"));
+    }
+    let of_allergens = [
+        (
+            "an allergen both contained and a trace",
+            INSERT_ALLERGEN,
+            [Some("milk"), Some("trace")],
+            "UNIQUE constraint failed: article_allergen.id, article_allergen.allergen",
+        ),
+        (
+            "an allergen none of the fourteen",
+            INSERT_ALLERGEN,
+            [Some("cocoa"), Some("contained")],
+            "CHECK constraint failed: article_allergen_known",
+        ),
+        (
+            "an allergen neither contained nor a trace",
+            INSERT_ALLERGEN,
+            [Some("eggs"), Some("maybe")],
+            "CHECK constraint failed: article_allergen_contained_or_a_trace",
+        ),
+        (
+            "a cereal of an article whose gluten is not contained",
+            INSERT_KIND,
+            [Some("gluten"), Some("wheat")],
+            "FOREIGN KEY constraint failed",
+        ),
+        (
+            "a nut of an article whose fruits à coque are a trace",
+            INSERT_KIND,
+            [Some("nuts"), Some("hazelnuts")],
+            "FOREIGN KEY constraint failed",
+        ),
+        (
+            "a cereal given as a nut",
+            INSERT_KIND,
+            [Some("nuts"), Some("wheat")],
+            "CHECK constraint failed: article_allergen_kind_known",
+        ),
+        (
+            "a kind of milk",
+            INSERT_KIND,
+            [Some("milk"), Some("wheat")],
+            "CHECK constraint failed: article_allergen_kind_known",
+        ),
+    ];
+    for (what, statement, [first, second], constraint) in of_allergens {
+        let message = refused_with(
+            written(&harness, statement, &[Some(AN_ID), first, second]).await,
+            what,
+        );
+        assert_eq!(message, constraint, "{what}");
+    }
+    let of_the_label = [
+        (
+            "a name on the label of a packaging",
+            packaging.id,
+            Some("boîte"),
+            "CHECK constraint failed: article_label_name_of_a_food",
+        ),
+        (
+            "an empty name on the label",
+            AN_ID,
+            Some(""),
+            "CHECK constraint failed: article_label_name_a_line",
+        ),
+        (
+            "a name on the label not trimmed",
+            AN_ID,
+            Some(" chocolat"),
+            "CHECK constraint failed: article_label_name_a_line",
+        ),
+    ];
+    for (what, id, label_name, constraint) in of_the_label {
+        let message = refused_with(
+            written(
+                &harness,
+                "UPDATE article SET label_name = ? WHERE id = ?",
+                &[label_name, Some(id)],
+            )
+            .await,
+            what,
+        );
+        assert_eq!(message, constraint, "{what}");
+    }
+
+    let mut binds = vec![Some(AN_ID)];
+    binds.extend(values(&[(4, Some("41"))]));
+    written(&harness, INSERT_VALUES, &binds)
+        .await
+        .expect("the saturates equal to the fat");
+    written(
+        &harness,
+        "UPDATE article SET label_name = ? WHERE id = ?",
+        &[Some("chocolat (*soja*, *lait*)"), Some(AN_ID)],
+    )
+    .await
+    .expect("a name on the label");
+    let id: ArticleId = uuid::Uuid::parse_str(AN_ID).expect("an identifier").into();
+    let article = harness
+        .unit
+        .find_article(id)
+        .await
+        .expect("the read")
+        .expect("the article");
+    let typed = article.allergens().as_typed().expect("typed");
+    assert_eq!(
+        (typed.contained(), typed.traces()),
+        (
+            vec![
+                comptoir_purchasing::Allergen::Soybeans,
+                comptoir_purchasing::Allergen::Milk
+            ],
+            vec![comptoir_purchasing::Allergen::Nuts]
+        )
+    );
+    let values = article.values().expect("its values");
+    assert_eq!(
+        (
+            values.values().saturates(),
+            values.values().protein(),
+            values.offer()
+        ),
+        (
+            &comptoir_kernel::Ratio::from(41),
+            &comptoir_kernel::Ratio::of(81, 10),
+            None
+        )
+    );
+    assert_eq!(article.name_on_the_label().marked(), ["soja", "lait"]);
 }
