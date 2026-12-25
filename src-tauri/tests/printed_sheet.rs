@@ -269,7 +269,7 @@ async fn ac1_the_sheet_of_the_tartelette_holds_its_head_its_column_and_its_metho
         "Abaisser la p\u{E2}te sucr\u{E9}e",
         "Au moment de servir",
         "NOTES",
-        "P\u{E2}tisserie exemple, Tartelette citron meringu\u{E9}e, fiche technique",
+        "P\u{E2}tisserie exemple, Tartelette citron meringu\u{E9}e, fiche \u{E0} jour du 30 nov. 2026",
         "Imprim\u{E9}e le 30 nov. 2026, page 1 sur 1",
     ] {
         assert!(text.contains(says), "the sheet says {says}: {text}");

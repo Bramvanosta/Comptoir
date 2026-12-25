@@ -63,7 +63,7 @@ test("CPT-26.13 AC5: « Imprimer » on the tartelette's sheet prints the core's 
     "Lait",
     "Déroulé",
     "6 étapes",
-    "Pâtisserie exemple, Tartelette citron meringuée, fiche technique",
+    "Pâtisserie exemple, Tartelette citron meringuée, fiche à jour du 30 nov. 2026",
   ]) {
     expect(first, said).toContain(said);
   }

@@ -37,11 +37,13 @@ use super::allergen_poster::{
     in_words, over,
 };
 use super::categories::category_of;
+use super::recipe_label::drawn;
 use super::sheet::{Printing, sheet_with_its_recipe};
 use crate::contract::{
     AllergenTag, ArticleType, ErrorDto, PagePicture, PrintColour, PrintedSheetWritten,
     ShownRecipeSheet,
 };
+use crate::labelling::ReadOnce;
 use crate::printing::{WrittenDocument, WrittenDocuments};
 use crate::recipes::{RecipesPorts, RecipesUnit};
 
@@ -313,6 +315,7 @@ where
     LA: ArticleFactsToLabel<Error = E>,
     E: Display,
 {
+    let once = ReadOnce::over(labelling.compositions, labelling.articles);
     let (sheet, recipe) = sheet_with_its_recipe(
         ports,
         labelling,
@@ -451,10 +454,17 @@ where
         })
         .collect();
 
+    // The day the recipe or one of its bases last changed, as the poster dates its foot.
+    let up_to_date = (drawn(&once, id).await?)
+        .and_then(|drawn| drawn.allergens.up_to_date())
+        .map_or_else(
+            || "fiche technique".to_string(),
+            |day| format!("fiche {day}"),
+        );
     let name = sheet.name.clone();
     let foot = match &sheet.venue_name {
-        Some(venue) => format!("{venue}, {name}, fiche technique"),
-        None => format!("{name}, fiche technique"),
+        Some(venue) => format!("{venue}, {name}, {up_to_date}"),
+        None => format!("{name}, {up_to_date}"),
     };
     let count = |length: usize| u64::try_from(length).expect("a count fits a u64");
     let mut data = Map::new();

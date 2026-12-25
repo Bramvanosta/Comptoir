@@ -3458,3 +3458,4 @@ Claude's calls of 2026-12-25, made while building CPT-26.13 where choices 2, 33 
 5. **A second page** starts with the small badge, the name and "Déroulé, suite", the method then running the width of the page; a left column longer than the first page continues on the second in its column. "Notes" fills what is left of the last page when 25 mm or more are left.
 6. **The pages are said in words** under the preview, "A4, une page", "A4, deux pages".
 7. **The file's name** is "<recette>, fiche technique.pdf", a "/", ":" or "\\" of the name written "-".
+8. **The foot is dated as the poster's**, "fiche à jour du 30 nov. 2026", from the day the recipe's allergens are up to date, its components and its bases at any depth (CPT-26.5); a recipe with no component, whose allergens have no day, says "fiche technique" in its place.
