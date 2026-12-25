@@ -1,12 +1,12 @@
-//! The tools of Purchasing: its articles with their unit prices, an article with its offers and its
-//! variants, the purchase prices of an offer and the suppliers, read in pages; the articles, their
-//! variants, the suppliers, the offers and the purchase prices created and changed, never deleted
-//! (Q-209). Each tool converts its input and calls the same `*_inner` operation as the command of
-//! the application, on the Purchasing the assistant writes (`ComptoirMcp::purchasing`), so every
-//! write is journaled with the name its client declared. An amount or a quantity is taken as the
-//! decimal text a person types, which the operation reads as it reads what the window sends. Beside
-//! the date of each price a read answers stands its age today, `daysOld`, which the window says old
-//! past the days the station sets.
+//! The tools of Purchasing: its articles with their unit prices, an article with its offers, its
+//! variants and its facts for the label (CPT-26.14), the purchase prices of an offer and the
+//! suppliers, read in pages; the articles, their variants, the suppliers, the offers and the
+//! purchase prices created and changed, never deleted (Q-209). Each tool converts its input and
+//! calls the same `*_inner` operation as the command of the application, on the Purchasing the
+//! assistant writes (`ComptoirMcp::purchasing`), so every write is journaled with the name its
+//! client declared. An amount or a quantity is taken as the decimal text a person types, which the
+//! operation reads as it reads what the window sends. Beside the date of each price a read answers
+//! stands its age today, `daysOld`, which the window says old past the days the station sets.
 
 use comptoir_kernel::CalendarDay;
 use rmcp::handler::server::router::tool::ToolRouter;

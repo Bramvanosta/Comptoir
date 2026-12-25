@@ -1,6 +1,7 @@
 //! The tools of Recipes and of the material cost: the recipes and the categories read in pages, a
 //! recipe read with its components, its steps, its category and its material cost with what it
-//! misses; a recipe created and changed (its name, its yield, its category), a component and a
+//! misses, and its allergens, values and label (CPT-26.14); a recipe created and changed (its
+//! name, its yield, its category, its weight after baking and its mark), a component and a
 //! step added and changed (a quantity, a loss, a note, the offer or the variant of its article an
 //! ingredient asks for, the text and the times of a step), a recipe duplicated and a step moved, a
 //! category created, changed and moved, never deleted (Q-209). Each tool converts its input and
