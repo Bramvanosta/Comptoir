@@ -1,19 +1,20 @@
 # Labelling ("Étiquetage"): a recipe's allergens drawn from its components at any depth, the
 # allergens each contains with what brings it, its traces, what it does not contain, each
-# component's allergens, what is to complete and its day. A context: pure, no shell, no wire
-# format, no I/O, no store and no other context (see tests/dependency_rules.rs); what it reads of
-# Recipes and Purchasing comes through ports the app crate composes. It computes and stores
-# nothing.
+# component's allergens, what is to complete and its day; its nutrition values, per 100 g and per
+# piece, and what each component brings. A context: pure, no shell, no wire format, no I/O, no
+# store and no other context (see tests/dependency_rules.rs); what it reads of Recipes and
+# Purchasing comes through ports the app crate composes. It computes and stores nothing.
 [package]
 name = "comptoir-labelling"
-description = "The labelling of Comptoir: a recipe's allergens, drawn from its components"
+description = "The labelling of Comptoir: a recipe's allergens and nutrition values, drawn from its components"
 version = "0.0.0"
 publish = false
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-# The quantities of the components, the day of a change and its French writing.
+# The quantities of the components and their conversions, the day of a change, exact values and
+# their French writing.
 comptoir-kernel = { workspace = true }
 uuid = { workspace = true }
 
@@ -26,5 +27,5 @@ test-support = []
 # The crate itself with its test support, for its own tests.
 comptoir-labelling = { path = ".", features = ["test-support"] }
 # The recipes and the articles of the example data, and the fifth part of its reference cases
-# (tests/recipe_allergens.rs).
+# (tests/recipe_allergens.rs, tests/recipe_values.rs).
 comptoir-example-data = { path = "../example-data" }

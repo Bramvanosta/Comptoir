@@ -44,6 +44,9 @@ pub struct ComponentInMemory {
 pub struct RecipeInMemory {
     pub id: RecipeId,
     pub name: String,
+    pub r#yield: Quantity,
+    pub weight_after_baking: Option<Quantity>,
+    pub without_nutrition_values: bool,
     pub components: Vec<ComponentInMemory>,
     pub changed_on: Option<CalendarDay>,
 }
@@ -93,6 +96,9 @@ impl InMemoryCompositions {
         Some(Composition {
             recipe: recipe.id,
             name: recipe.name.clone(),
+            r#yield: recipe.r#yield.clone(),
+            weight_after_baking: recipe.weight_after_baking.clone(),
+            without_nutrition_values: recipe.without_nutrition_values,
             components,
             changed_on: recipe.changed_on,
         })

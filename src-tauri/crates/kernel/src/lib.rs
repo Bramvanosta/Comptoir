@@ -54,10 +54,11 @@ pub use shown::{
     shown_amount_of_a_bill, shown_amount_of_a_bill_value, shown_amount_per_reference_unit,
     shown_amount_to_the_euro, shown_amount_value, shown_by_reference_unit, shown_count, shown_day,
     shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes, shown_month,
-    shown_month_of_the_year, shown_number, shown_number_to_the_unit, shown_per_reference_unit,
-    shown_percent, shown_percentage, shown_percentage_to_the_unit, shown_quantity,
-    shown_quantity_value, shown_range_to_the_euro, shown_reference_unit, shown_share, shown_unit,
-    shown_unit_price, shown_unit_price_amount, shown_weight, shown_with_its_noun,
+    shown_month_of_the_year, shown_number, shown_number_to_decimals, shown_number_to_the_unit,
+    shown_per_reference_unit, shown_percent, shown_percentage, shown_percentage_to_the_unit,
+    shown_quantity, shown_quantity_value, shown_range_to_the_euro, shown_reference_unit,
+    shown_share, shown_unit, shown_unit_price, shown_unit_price_amount, shown_weight,
+    shown_with_its_noun,
 };
 pub use station_time::{StationTime, TimeAtTheStation};
 pub use text_order::compare_texts;
