@@ -1,4 +1,5 @@
-//! The articles on SQLite, in the table `article` (migration 0003).
+//! The articles on SQLite, in the table `article` (migration 0003), with what they hold for their
+//! label beside it (migration 0046, `article_facts`).
 
 use comptoir_kernel::{Name, Quantity, QuantityWireForm, RatioWireForm, Unit};
 use comptoir_purchasing::{
@@ -9,17 +10,24 @@ use comptoir_purchasing::{
 use serde_json::Value;
 use sqlx::{Executor, Sqlite};
 
+use super::article_facts::{
+    FactsColumns, facts_columns, facts_of_the_row, remove_the_facts, with_its_facts,
+    write_the_facts,
+};
 use super::{corrupted, id_of};
 use crate::{SqliteStores, SqliteWriteUnit};
 
-/// The statement that reads articles, its columns in the order of `ArticleRow`, followed by what
-/// it is given: a literal, so that sqlx takes it as a statement written in the code.
+/// The statement that reads articles, the article `a`, its columns in the order of `ArticleRow`
+/// with its facts, followed by what it is given: a literal, so that sqlx takes it as a statement
+/// written in the code. One statement, so one snapshot, whatever the number of articles read.
 macro_rules! select_articles {
     ($rest:literal) => {
         concat!(
-            "SELECT id, name, type, unit, piece_weight_numerator, piece_weight_denominator, ",
-            "piece_weight_unit, litre_weight_numerator, litre_weight_denominator, ",
-            "litre_weight_unit, icon FROM article ",
+            "SELECT a.id, a.name, a.type, a.unit, a.piece_weight_numerator, ",
+            "a.piece_weight_denominator, a.piece_weight_unit, a.litre_weight_numerator, ",
+            "a.litre_weight_denominator, a.litre_weight_unit, a.icon, ",
+            facts_columns!(),
+            " FROM article AS a ",
             $rest
         )
     };
@@ -36,6 +44,11 @@ type ArticleRow = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
+    i64,
+    Option<String>,
+    String,
+    String,
     Option<String>,
 );
 
@@ -92,9 +105,27 @@ fn unit_of(id: &str, name: &str) -> Result<Unit, sqlx::Error> {
     known.ok_or_else(|| corrupted("article", id, "its unit is none of the product"))
 }
 
-/// The article a row holds, through the domain.
+/// The article a row holds with its facts, through the domain.
 fn article_of(row: ArticleRow) -> Result<Article, sqlx::Error> {
-    let (id, name, word, unit, pn, pd, pu, ln, ld, lu, icon) = row;
+    let (
+        id,
+        name,
+        word,
+        unit,
+        pn,
+        pd,
+        pu,
+        ln,
+        ld,
+        lu,
+        icon,
+        typed,
+        label,
+        allergens,
+        kinds,
+        values,
+    ) = row;
+    let facts: FactsColumns = (typed, label, allergens, kinds, values);
     let description = ArticleDescription {
         id: id_of("article", &id)?.into(),
         name,
@@ -106,7 +137,9 @@ fn article_of(row: ArticleRow) -> Result<Article, sqlx::Error> {
         // domain then gives the one the name suggests, as they are given.
         icon,
     };
-    Article::define(description).map_err(|refusal| corrupted("article", &id, &refusal.message))
+    let article = Article::define(description)
+        .map_err(|refusal| corrupted("article", &id, &refusal.message))?;
+    with_its_facts(article, &id, facts)
 }
 
 fn articles_of(rows: Vec<ArticleRow>) -> Result<Vec<Article>, sqlx::Error> {
@@ -117,7 +150,7 @@ async fn find_by_id<'c>(
     executor: impl Executor<'c, Database = Sqlite>,
     id: ArticleId,
 ) -> Result<Option<Article>, sqlx::Error> {
-    let row: Option<ArticleRow> = sqlx::query_as(select_articles!("WHERE id = ?"))
+    let row: Option<ArticleRow> = sqlx::query_as(select_articles!("WHERE a.id = ?"))
         .bind(id.to_string())
         .fetch_optional(executor)
         .await?;
@@ -129,7 +162,7 @@ pub(super) async fn find_by_name<'c>(
     executor: impl Executor<'c, Database = Sqlite>,
     name: &Name,
 ) -> Result<Option<Article>, sqlx::Error> {
-    let row: Option<ArticleRow> = sqlx::query_as(select_articles!("WHERE folded_name = ?"))
+    let row: Option<ArticleRow> = sqlx::query_as(select_articles!("WHERE a.folded_name = ?"))
         .bind(name.folded())
         .fetch_optional(executor)
         .await?;
@@ -163,7 +196,7 @@ async fn articles_by_ids<'c>(
 ) -> Result<Vec<Article>, sqlx::Error> {
     let ids = Value::from(ids.iter().map(ToString::to_string).collect::<Vec<_>>());
     let rows = sqlx::query_as(select_articles!(
-        "WHERE id IN (SELECT value FROM json_each(?))"
+        "WHERE a.id IN (SELECT value FROM json_each(?))"
     ))
     .bind(ids.to_string())
     .fetch_all(executor)
@@ -199,15 +232,17 @@ impl ArticleRepository for SqliteStores {
     }
 
     /// A name already used is answered by the unique constraint as a value, the statement doing
-    /// nothing (`ON CONFLICT DO NOTHING`), so the unit goes on.
+    /// nothing (`ON CONFLICT DO NOTHING`), so the unit goes on. Its facts are written beside it
+    /// once it is added.
     async fn add_article(&mut self, article: &Article) -> Result<ArticleAddition, sqlx::Error> {
         let (pn, pd, pu) = columns_of(article.piece_weight());
         let (ln, ld, lu) = columns_of(article.litre_weight());
+        let (typed, label_name) = facts_of_the_row(article);
         let done = sqlx::query(
             "INSERT INTO article (id, name, folded_name, type, unit, piece_weight_numerator, \
              piece_weight_denominator, piece_weight_unit, litre_weight_numerator, \
-             litre_weight_denominator, litre_weight_unit, icon) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             litre_weight_denominator, litre_weight_unit, icon, allergens_typed, label_name) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT (folded_name) DO NOTHING",
         )
         .bind(article.id().to_string())
@@ -222,18 +257,22 @@ impl ArticleRepository for SqliteStores {
         .bind(ld)
         .bind(lu)
         .bind(article.icon().as_str())
+        .bind(typed)
+        .bind(label_name)
         .execute(self.connection())
         .await?;
-        Ok(if done.rows_affected() == 1 {
-            ArticleAddition::Added
-        } else {
-            ArticleAddition::NameAlreadyUsed
-        })
+        if done.rows_affected() != 1 {
+            return Ok(ArticleAddition::NameAlreadyUsed);
+        }
+        write_the_facts(self.connection(), article).await?;
+        Ok(ArticleAddition::Added)
     }
 
     /// The update is guarded by the name being free, and the write lock of the unit holds it free
     /// until the unit ends, so a name used is answered as a value. The unique constraint stays the
-    /// last word, as an error: it fails the unit only when the guard is at fault.
+    /// last word, as an error: it fails the unit only when the guard is at fault. Once replaced,
+    /// its facts beside it are written again whole, the foreign keys of its allergens checked as
+    /// the unit ends.
     async fn replace_article(
         &mut self,
         article: &Article,
@@ -241,11 +280,12 @@ impl ArticleRepository for SqliteStores {
         let id = article.id().to_string();
         let (pn, pd, pu) = columns_of(article.piece_weight());
         let (ln, ld, lu) = columns_of(article.litre_weight());
+        let (typed, label_name) = facts_of_the_row(article);
         let done = sqlx::query(
             "UPDATE article SET name = ?, folded_name = ?, type = ?, unit = ?, \
              piece_weight_numerator = ?, piece_weight_denominator = ?, piece_weight_unit = ?, \
              litre_weight_numerator = ?, litre_weight_denominator = ?, litre_weight_unit = ?, \
-             icon = ? WHERE id = ? AND NOT EXISTS \
+             icon = ?, allergens_typed = ?, label_name = ? WHERE id = ? AND NOT EXISTS \
              (SELECT 1 FROM article AS other WHERE other.folded_name = ? AND other.id <> ?)",
         )
         .bind(article.name().value())
@@ -259,12 +299,16 @@ impl ArticleRepository for SqliteStores {
         .bind(ld)
         .bind(lu)
         .bind(article.icon().as_str())
+        .bind(typed)
+        .bind(label_name)
         .bind(&id)
         .bind(article.name().folded())
         .bind(&id)
         .execute(self.connection())
         .await?;
         if done.rows_affected() == 1 {
+            remove_the_facts(self.connection(), &id).await?;
+            write_the_facts(self.connection(), article).await?;
             return Ok(ArticleReplacement::Replaced);
         }
         let (exists,): (bool,) =
@@ -279,9 +323,12 @@ impl ArticleRepository for SqliteStores {
         })
     }
 
+    /// Its facts beside it go first.
     async fn remove_article(&mut self, id: ArticleId) -> Result<bool, sqlx::Error> {
+        let id = id.to_string();
+        remove_the_facts(self.connection(), &id).await?;
         let done = sqlx::query("DELETE FROM article WHERE id = ?")
-            .bind(id.to_string())
+            .bind(&id)
             .execute(self.connection())
             .await?;
         Ok(done.rows_affected() == 1)

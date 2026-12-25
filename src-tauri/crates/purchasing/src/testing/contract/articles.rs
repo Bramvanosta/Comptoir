@@ -1526,6 +1526,48 @@ pub async fn keeps_the_change_of_the_values_and_its_entry_together_then_journals
     );
 }
 
+/// CPT-26.16: the preferred offer named by the values of an article, deleted since, leaves its
+/// identifier on them as they were typed, read back by every read (docs/decisions.md, "The
+/// allergens and values of an article on SQLite").
+pub async fn keeps_the_offer_of_the_values_of_an_article_once_that_offer_is_deleted<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let hazelnut = an_article()
+        .with_id(id(0x26b))
+        .named("Noisette exemple")
+        .build();
+    add(&harness, &hazelnut).await;
+    let offer = add_an_offer(&harness, hazelnut.id()).await;
+    let hazelnut = hazelnut
+        .with_values(Some(SourcedValues::of(
+            values_of(["628", "61", "4,5", "17", "4,3", "15", "0"]),
+            ValuesSource::SupplierSheet,
+            day_of("2026-03-02"),
+            Some(offer),
+        )))
+        .expect("an ingredient");
+    replace(&harness, &hazelnut).await;
+
+    let removed = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.remove_offer(offer).await
+    })
+    .await;
+
+    assert!(removed, "the offer removed");
+    let read_back = find(&harness, hazelnut.id()).await.expect("the article");
+    assert_eq!(
+        read_back.values().and_then(SourcedValues::offer),
+        Some(offer)
+    );
+    assert_eq!(read_back, hazelnut);
+    let listed = read(harness.unit().list_articles().await, "the list");
+    assert!(
+        listed.contains(&hazelnut),
+        "listed with its offer: {listed:?}"
+    );
+}
+
 /// The tests of every case of this suite for a harness: `articles_contract!(Harness, #[test] with
 /// at_once)` or `articles_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1556,35 +1598,13 @@ macro_rules! articles_contract {
             refuses_the_name_of_an_article_in_another_letter_case_with_that_article_and_journals_nothing,
             applies_two_changes_of_one_article_made_at_the_same_time_one_after_the_other,
             applies_a_change_and_a_deletion_of_one_article_made_at_the_same_time_one_after_the_other,
-        );
-    };
-}
-
-/// The tests of the cases of the allergens of an article (CPT-26.1) for a harness whose stores keep
-/// them: `article_allergens_contract!(Harness, #[test] with at_once)`. A suite of its own until the
-/// stores of the database keep the allergens (CPT-26.16), which runs it on SQLite.
-#[macro_export]
-macro_rules! article_allergens_contract {
-    ($($form:tt)*) => {
-        $crate::__purchasing_contract_tests!(articles; [$($form)*];
             keeps_the_allergens_their_cereals_and_nuts_and_the_traces_of_an_article_read_back_by_every_read,
             replaces_the_allergens_of_an_article_and_reads_back_those_it_was_given,
             keeps_the_change_of_the_allergens_and_its_entry_together_then_journals_them_with_its_deletion,
-        );
-    };
-}
-
-/// The tests of the cases of the values and the name on the label of an article (CPT-26.2) for a
-/// harness whose stores keep them: `article_values_contract!(Harness, #[test] with at_once)`. A
-/// suite of its own until the stores of the database keep the values (CPT-26.16), which runs it on
-/// SQLite.
-#[macro_export]
-macro_rules! article_values_contract {
-    ($($form:tt)*) => {
-        $crate::__purchasing_contract_tests!(articles; [$($form)*];
             keeps_the_values_their_source_and_the_name_on_the_label_of_an_article_read_back_by_every_read,
             replaces_the_values_and_the_name_on_the_label_of_an_article_and_reads_back_those_it_was_given,
             keeps_the_change_of_the_values_and_its_entry_together_then_journals_them_with_its_deletion,
+            keeps_the_offer_of_the_values_of_an_article_once_that_offer_is_deleted,
         );
     };
 }

@@ -5,6 +5,7 @@
 //! writes until it ends. A row is read back through the domain: a row the domain refuses is a
 //! corrupted one, and its read fails rather than give a value half read.
 
+mod article_facts;
 mod articles;
 
 pub(crate) use articles::give_each_article_its_icon;

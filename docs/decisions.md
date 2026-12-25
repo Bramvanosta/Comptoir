@@ -3279,6 +3279,16 @@ Claude's calls of 2026-12-25, made while building CPT-26.2 where choices 1, 2, 5
 - **The journal.** The field `nutrition` holds the exact wire form of each of the seven, `valuesSource` `{"source": "supplier_label", "day": "2026-11-30", "offerId": "..."}`, both `null` while there are no values, and `labelName` the name as typed, its asterisks kept, `null` for the name. A creation journals none of them; a deletion journals them once typed, so that its undo gives the article back whole.
 - **The contract cases on their own.** The cases of the values and the name on the label are a suite of their own, `article_values_contract!`, run in memory beside `article_allergens_contract!`; CPT-26.16 runs both on SQLite.
 
+### The allergens and values of an article on SQLite
+
+Claude's calls of 2026-12-25, made while building CPT-26.16 where the ticket and the calls of CPT-26.1 and CPT-26.2 leave a detail open; Bram can reverse each.
+
+- **Typed is a mark of the article.** The row of an article says whether its allergens are typed (`allergens_typed`), so that one typed with none contained and no trace is told from one not typed; a packaging is never typed. The rows of its allergens and of their kinds hang on an article typed, a kind on its allergen contained, never a trace, each by a foreign key checked as the unit ends.
+- **An offer deleted stays named on the values.** The values of an article keep the identifier of the preferred offer they were typed with, as typed, with no foreign key: the offer deleted since leaves it there, read back by every read, and the undo of that deletion, which brings the offer back under its identifier, finds it again. What a screen says of an offer no longer there is CPT-26.17's.
+- **The rules of the values in SQL.** The saturates within the fat and the sugars within the carbohydrate are checked by the table as products of REAL, a value refused only above the other by more than a billionth, since SQLite cannot multiply ratios of 40 digits exactly: the table never refuses what the domain takes, and the domain refuses the rest as the row is read.
+- **One suite.** The cases of the allergens and of the values join `articles_contract!`, run on SQLite and in memory; `article_allergens_contract!` and `article_values_contract!` are gone.
+- **The example data types the facts after the offers.** `load-example-data` gives each article its facts once its offers and its preferred offer are written, so that its values take the set's today and its preferred offer, as the set lists them.
+
 ### The reading of the Code de la consommation and of Annex V
 
 Decided by Bram on 2026-12-24 ("Oui, tes recos"), on the three questions of the reading of R412-11 to R412-14 of the Code de la consommation and of Regulation (EU) 1169/2011 made that day, which answers choice 26 of "The choices of the tickets of AL". It is a reading of the texts against the tickets, not legal advice.
