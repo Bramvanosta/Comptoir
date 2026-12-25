@@ -3323,6 +3323,14 @@ Claude's calls of 2026-12-25, made while building CPT-26.8 where choices 5, 9, 2
 - **The parts without a weight.** Every part whose weight is unknown is named, at any depth and in the order of the list, a base included: the café crème of the formule brunch, then its lait entier.
 - **One weighing.** The list orders its parts by the weight the values weigh them with (CPT-26.6), shared in the core rather than computed twice.
 
+### The articles with their allergens and values
+
+Claude's calls of 2026-12-25, made while building CPT-26.3 where the ticket and its mockups leave a detail open; Bram can reverse each. The gaps from the mockups are G-26.3-3 to G-26.3-6 of `tickets/26-allergens-nutrition-labels/gaps.md`.
+
+- **The note of an article not typed.** Under "Pas saisis" of "Allergènes", the core says what that means and the recipes that hold the article among their components, which its allergens not typed leave incomplete: "Pas encore dit, ce qui n'est pas « aucun ». La recette « Tartelette citron meringuée » reste incomplète tant qu'il ne l'est pas.", "Les recettes « A » et « B » restent incomplètes" for several, the first sentence alone when no recipe holds it. It names the recipes as "Sert dans" counts them, those that hold the article themselves; a recipe that takes one of them as a base is incomplete through it. The page reads them outside any unit, only while the allergens are not typed. The values not typed say "Pas saisis" alone, as drawn.
+- **The count of the toolbar.** "à compléter" follows "sans prix" and comes before the prices grown old: "17 articles, 1 sans prix, 1 à compléter".
+- **The fixtures.** The articles of the example data the screens' tests read carry their facts as the core writes them; the article builder of the tests keeps none, so that its inspector shows neither part, unless a test gives them.
+
 ### The reading of the Code de la consommation and of Annex V
 
 Decided by Bram on 2026-12-24 ("Oui, tes recos"), on the three questions of the reading of R412-11 to R412-14 of the Code de la consommation and of Regulation (EU) 1169/2011 made that day, which answers choice 26 of "The choices of the tickets of AL". It is a reading of the texts against the tickets, not legal advice.
