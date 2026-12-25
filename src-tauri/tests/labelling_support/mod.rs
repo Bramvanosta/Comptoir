@@ -19,12 +19,13 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_labelling::LabellingPorts;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    Printing, read_recipe_allergens_inner, read_recipe_label_inner, read_recipe_values_inner,
-    read_shown_recipe_sheet_inner,
+    Printing, allergen_poster_inner, read_recipe_allergens_inner, read_recipe_label_inner,
+    read_recipe_values_inner, read_shown_recipe_sheet_inner,
 };
-use comptoir_lib::contract::ErrorDto;
+use comptoir_lib::contract::{ErrorDto, PrintColour};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::labelling::LabellingOnSqlite;
+use comptoir_lib::printing::WrittenDocument;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
 use comptoir_lib::venue::{MADE_AT_THE_OPENING, VenueMakingPorts, venue_made_when_none};
@@ -202,5 +203,31 @@ impl ExampleOnSqlite {
         let read =
             read_recipe_label_inner(ports, purchasing.unit, &self.station_time, recipe).await;
         as_json(read)
+    }
+
+    /// The poster of the allergens of the recipe, in colour or in black and white, and what the
+    /// sheet says before printing it.
+    pub async fn poster(
+        &self,
+        recipe: Uuid,
+        colour: PrintColour,
+    ) -> Result<(WrittenDocument, Option<String>), Value> {
+        let purchasing = self.purchasing.ports().await;
+        let on = LabellingOnSqlite::on(purchasing.unit, &self.database, &self.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let labelling = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        allergen_poster_inner(
+            &self.recipes.ports(),
+            labelling,
+            purchasing.unit,
+            &self.station_time,
+            recipe,
+            colour,
+        )
+        .await
+        .map_err(|error| serde_json::to_value(error).expect("an error serialises"))
     }
 }

@@ -83,6 +83,7 @@ const COMMANDS: &[&str] = &[
     "read_recipe_allergens",
     "read_recipe_values",
     "read_recipe_label",
+    "write_allergen_poster",
     "add_component",
     "change_component",
     "check_component_quantity",

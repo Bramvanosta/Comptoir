@@ -67,6 +67,7 @@
     "allow-read-recipe-allergens",
     "allow-read-recipe-values",
     "allow-read-recipe-label",
+    "allow-write-allergen-poster",
     "allow-add-component",
     "allow-change-component",
     "allow-check-component-quantity",

@@ -216,7 +216,7 @@ pub use offers::{
 };
 pub use old_prices::OldPriceSetting;
 pub use photo_reading::{FailureShown, PhotoGiven, PhotoReading, ReadingFailureKind, ReadingPhoto};
-pub use printing::{DocumentSaved, PrinterShown};
+pub use printing::{DocumentSaved, PagePicture, PosterWritten, PrintColour, PrinterShown};
 pub use products_to_sell::{
     PackagingChoice, ProductProposal, ProductProposals, ProductSoldOnChannel,
     ProductsSoldOnChannel, VatRateChoice,
