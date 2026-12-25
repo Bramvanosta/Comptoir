@@ -47,7 +47,7 @@ const PAGE_SHOWN: &str = "A4, une recette par page";
 const BADGE: &str = "badge.svg";
 
 /// The icon of a recipe whose own is not in the catalogue, as the interface draws it.
-const RECIPE_WITHOUT_ITS_ICON: &str = "chef-hat";
+pub(super) const RECIPE_WITHOUT_ITS_ICON: &str = "chef-hat";
 
 /// The inks of the page "Impression" (`print.mjs`): the text, the boxes and the marks, the
 /// kickers, the muted text and the rule of the foot.
@@ -58,12 +58,12 @@ const MUTED: &str = "#5e4c5b";
 const RULE: &str = "#d9cbd2";
 
 /// The ring a badge is drawn with on paper: the text's ink at 14 %, over its ground.
-const RING: ([u8; 3], f64) = ([0x23, 0x16, 0x26], 0.14);
+pub(super) const RING: ([u8; 3], f64) = ([0x23, 0x16, 0x26], 0.14);
 
 /// The ground and the ink of a badge of each colour of a category, the light ones of the tokens of
 /// the application (`packages/ui/src/tokens.css`, `--hue-<colour>-soft` and `--hue-<colour>-ink`);
 /// a recipe in no category is in grey, as the interface draws it.
-fn hue_of(colour: Option<CategoryColour>) -> (&'static str, &'static str) {
+pub(super) fn hue_of(colour: Option<CategoryColour>) -> (&'static str, &'static str) {
     match colour {
         Some(CategoryColour::Amber) => ("#f9e9d1", "#9f6c1f"),
         Some(CategoryColour::Gold) => ("#f7eeca", "#987d0b"),
@@ -78,13 +78,13 @@ fn hue_of(colour: Option<CategoryColour>) -> (&'static str, &'static str) {
 }
 
 /// The three channels of a colour written `#rrggbb`.
-fn channels_of(hex: &str) -> [u8; 3] {
+pub(super) fn channels_of(hex: &str) -> [u8; 3] {
     let channel = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).unwrap_or(0);
     [channel(1), channel(3), channel(5)]
 }
 
 /// A colour written `#rrggbb`.
-fn hex_of([red, green, blue]: [u8; 3]) -> String {
+pub(super) fn hex_of([red, green, blue]: [u8; 3]) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
@@ -97,7 +97,7 @@ fn rounded(value: f64) -> u8 {
 }
 
 /// The colour of `ink` at `share` over `ground`.
-fn over(ground: [u8; 3], (ink, share): ([u8; 3], f64)) -> [u8; 3] {
+pub(super) fn over(ground: [u8; 3], (ink, share): ([u8; 3], f64)) -> [u8; 3] {
     let mixed =
         |at: usize| rounded(f64::from(ground[at]) * (1.0 - share) + f64::from(ink[at]) * share);
     [mixed(0), mixed(1), mixed(2)]
@@ -365,7 +365,7 @@ where
 }
 
 /// The icon of an allergen of the catalogue, by the key both contexts list the fourteen under.
-fn icon_of(key: &str) -> IconKey {
+pub(super) fn icon_of(key: &str) -> IconKey {
     comptoir_purchasing::Allergen::of_key(key)
         .unwrap_or_else(|| panic!("Purchasing knows no allergen {key}"))
         .icon()
