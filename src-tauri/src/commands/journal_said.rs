@@ -23,8 +23,9 @@ use comptoir_profitability::{
     VENUE_OBJECT_KIND,
 };
 use comptoir_purchasing::{
-    ARTICLE_OBJECT_KIND, INVOICE_OBJECT_KIND, LABEL_CONFIRMED_OBJECT_KIND, OFFER_OBJECT_KIND,
-    PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND, VARIANT_OBJECT_KIND,
+    ARTICLE_OBJECT_KIND, Allergen, Cereal, INVOICE_OBJECT_KIND, LABEL_CONFIRMED_OBJECT_KIND,
+    LabelName, Nut, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
+    VARIANT_OBJECT_KIND, ValuesSource,
 };
 use comptoir_recipes::{
     CATEGORY_OBJECT_KIND, COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND,
@@ -106,6 +107,21 @@ enum Shape {
     /// identifier names had at the entry: said only by an entry that changes it, an offer moved or
     /// a component pointed at another article (CPT-15.11), `Beurre doux 82 % devient Beurre doux`.
     ArticleOfAnEntry,
+    /// The allergens an article contains, with the cereals of its gluten and the nuts of its
+    /// fruits à coque (CPT-26.17): `soja, lait`, `gluten (blé)`, `aucun`, `pas saisis`.
+    Allergens,
+    /// The traces of an article, each by its group: `fruits à coque`, `aucune`; said by nothing
+    /// while it is not typed.
+    Traces,
+    /// The values of an article per 100 g, by their energy, `565 kcal`, then those of the six
+    /// others that differ from the other side of the change, `sel 0,02 g`; `pas saisies`.
+    ValuesPer100G,
+    /// Where the values of an article come from, with the day of their last change: `Table de
+    /// référence du 2 mars 2026`.
+    ValuesSource,
+    /// The name of an article on its label, written as the label writes it, its asterisks left
+    /// out unless only they changed: `farine de blé`, `le nom de l'article` for none.
+    LabelName,
 }
 
 /// A field a detail says: its shape, and its label unless its value says what it is.
@@ -164,6 +180,11 @@ static KINDS: [Kind; 28] = [
             labelled("pieceWeight", Shape::Quantity, "Poids d'une pi\u{E8}ce"),
             labelled("litreWeight", Shape::Quantity, "Poids d'un litre"),
             labelled("icon", Shape::Icon, "Ic\u{F4}ne"),
+            labelled("allergens", Shape::Allergens, "Allerg\u{E8}nes"),
+            labelled("traces", Shape::Traces, "Traces"),
+            labelled("nutrition", Shape::ValuesPer100G, "Valeurs pour 100 g"),
+            labelled("valuesSource", Shape::ValuesSource, "D'apr\u{E8}s"),
+            labelled("labelName", Shape::LabelName, "Nom sur l'\u{E9}tiquette"),
         ],
         named_by: Some("name"),
     },
@@ -791,6 +812,11 @@ fn value_said(shape: Shape, value: Option<&Value>, companion: Option<&Value>) ->
         ),
         // Said by its name, which the objects of the entry hold (`article_of_an_entry_said`).
         Shape::ArticleOfAnEntry => None,
+        Shape::Allergens => allergens_said(value),
+        Shape::Traces => traces_said(value),
+        Shape::ValuesPer100G => values_per_100_g_said(value, companion),
+        Shape::ValuesSource => values_source_said(value),
+        Shape::LabelName => label_name_said(value, companion),
         Shape::Text
         | Shape::ApplianceOfAStep
         | Shape::Quoted
@@ -814,21 +840,34 @@ fn values_said(
     action: ChangeAction,
     fields: &[FieldChange],
 ) -> Option<String> {
-    // A yield is said with its noun, the amount of a charge with its period.
+    if said_by_nothing(said.shape, field) {
+        return None;
+    }
+    // A yield is said with its noun, the amount of a charge with its period; the values of an
+    // article and its name on the label beside the other side of the change.
     let nouns = match said.shape {
         Shape::Quantity if said.name == YIELD => told(fields, YIELD_NOUN),
         Shape::AmountOfAPeriod => told(fields, PERIOD),
         _ => None,
     };
+    let beside_the_other = matches!(said.shape, Shape::ValuesPer100G | Shape::LabelName);
     let before = value_said(
         said.shape,
         field.before(),
-        nouns.and_then(FieldChange::before),
+        if beside_the_other {
+            field.after()
+        } else {
+            nouns.and_then(FieldChange::before)
+        },
     );
     let after = value_said(
         said.shape,
         field.after(),
-        nouns.and_then(FieldChange::after),
+        if beside_the_other {
+            field.before()
+        } else {
+            nouns.and_then(FieldChange::after)
+        },
     );
     let preferred = |value: Option<&Value>| value.is_none_or(Value::is_null);
     match action {
@@ -845,12 +884,140 @@ fn values_said(
         ChangeAction::Created => after,
         ChangeAction::Deleted => before,
         ChangeAction::Changed if before.is_none() && after.is_none() => None,
+        // A source whose day and offer moved alone says nothing more than it was.
+        ChangeAction::Changed if said.shape == Shape::ValuesSource && before == after => None,
         ChangeAction::Changed => Some(format!(
             "{} {BECOMES} {}",
             before.as_deref().unwrap_or(NOTHING),
             after.as_deref().unwrap_or(NOTHING)
         )),
     }
+}
+
+/// Whether a change of a field is said by nothing: the traces of an article first typed with
+/// none, or given up with its allergens, which the line of its allergens says.
+fn said_by_nothing(shape: Shape, field: &FieldChange) -> bool {
+    let none = |value: Option<&Value>| value.and_then(Value::as_array).is_some_and(Vec::is_empty);
+    let not_typed = |value: Option<&Value>| value.is_none_or(Value::is_null);
+    shape == Shape::Traces
+        && ((not_typed(field.before()) && none(field.after()))
+            || (none(field.before()) && not_typed(field.after())))
+}
+
+/// A name of the fourteen, a cereal or a nut in the middle of a sentence: its first letter
+/// lowered, `lait`, `œufs`, `noix du Brésil` kept.
+fn lowered(name: &str) -> String {
+    let mut characters = name.chars();
+    characters.next().map_or_else(String::new, |first| {
+        first.to_lowercase().collect::<String>() + characters.as_str()
+    })
+}
+
+/// The keys of a list of the journal, each read by `of_key`; nothing when one is none of them.
+fn keys_of<T>(value: &Value, of_key: fn(&str) -> Option<T>) -> Option<Vec<T>> {
+    value
+        .as_array()?
+        .iter()
+        .map(|key| of_key(key.as_str()?))
+        .collect()
+}
+
+/// The allergens an article contains as the journal keeps them, `{"contained": ["gluten"],
+/// "cereals": ["wheat"], "nuts": []}`, said with their kinds: `gluten (blé)`; `aucun` for none,
+/// `pas saisis` for `null`.
+fn allergens_said(value: &Value) -> Option<String> {
+    if value.is_null() {
+        return Some("pas saisis".to_string());
+    }
+    let contained = keys_of(value.get("contained")?, Allergen::of_key)?;
+    let cereals = keys_of(value.get("cereals")?, Cereal::of_key)?;
+    let nuts = keys_of(value.get("nuts")?, Nut::of_key)?;
+    if contained.is_empty() {
+        return Some("aucun".to_string());
+    }
+    let said: Vec<String> = contained
+        .iter()
+        .map(|&allergen| {
+            let kinds: Vec<&str> = match allergen {
+                Allergen::Gluten => cereals.iter().map(|c| c.name()).collect(),
+                Allergen::Nuts => nuts.iter().map(|n| n.name()).collect(),
+                _ => Vec::new(),
+            };
+            let name = lowered(allergen.name());
+            if kinds.is_empty() {
+                name
+            } else {
+                format!("{name} ({})", kinds.join(", "))
+            }
+        })
+        .collect();
+    Some(said.join(", "))
+}
+
+/// The traces of an article as the journal keeps them, `["nuts"]`, each by its group: `fruits à
+/// coque`; `aucune` for none, nothing for `null`.
+fn traces_said(value: &Value) -> Option<String> {
+    let traces = keys_of(value, Allergen::of_key)?;
+    if traces.is_empty() {
+        return Some("aucune".to_string());
+    }
+    let said: Vec<String> = traces.iter().map(|t| lowered(t.name())).collect();
+    Some(said.join(", "))
+}
+
+/// The words of the six values beside the energy, as a sentence says them.
+const VALUES_BESIDE_THE_ENERGY: [(&str, &str); 6] = [
+    ("fat", "mati\u{E8}res grasses"),
+    ("saturates", "satur\u{E9}es"),
+    ("carbohydrate", "glucides"),
+    ("sugars", "sucres"),
+    ("protein", "prot\u{E9}ines"),
+    ("salt", "sel"),
+];
+
+/// The values of an article per 100 g as the journal keeps them, the exact wire form of each,
+/// said by their energy, then those of the six others that differ from the values of the other
+/// side of the change, when it has some: `565 kcal, sel 0,02 g`; `pas saisies` for `null`.
+fn values_per_100_g_said(value: &Value, other: Option<&Value>) -> Option<String> {
+    if value.is_null() {
+        return Some("pas saisies".to_string());
+    }
+    let energy = ratio_of(value.get("energy")?)?;
+    let mut said = vec![format!("{} kcal", shown_quantity_value(&energy))];
+    for (key, words) in VALUES_BESIDE_THE_ENERGY {
+        let grams = ratio_of(value.get(key)?)?;
+        let theirs = other.and_then(|other| other.get(key)).and_then(ratio_of);
+        if theirs.is_some_and(|theirs| theirs != grams) {
+            said.push(format!("{words} {} g", shown_quantity_value(&grams)));
+        }
+    }
+    Some(said.join(", "))
+}
+
+/// Where the values come from as the journal keeps it, `{"source": "reference_table", "day":
+/// "2026-03-02", "offerId": null}`, said with its day: `Table de référence du 2 mars 2026`.
+fn values_source_said(value: &Value) -> Option<String> {
+    let source = ValuesSource::of_key(value.get("source")?.as_str()?)?;
+    let day = CalendarDay::parse(value.get("day")?.as_str()?).ok()?;
+    Some(format!("{} du {}", source.name(), said_day(&day)))
+}
+
+/// The name of an article on its label as typed, said as the label writes it, without its
+/// asterisks, unless the other side of the change writes the same, which only its marks tell
+/// apart; `le nom de l'article` for `null`, its name standing for it.
+fn label_name_said(value: &Value, other: Option<&Value>) -> Option<String> {
+    let written = |value: &Value| -> Option<String> {
+        if value.is_null() {
+            return Some("le nom de l'article".to_string());
+        }
+        let typed = value.as_str()?;
+        Some(LabelName::parse(typed).ok()??.written())
+    };
+    let mine = written(value)?;
+    if other.and_then(written).is_some_and(|theirs| theirs == mine) {
+        return value.as_str().map(str::to_string);
+    }
+    Some(mine)
 }
 
 /// The appliance of a step on one side of a change: its name without an appliance, or the name the

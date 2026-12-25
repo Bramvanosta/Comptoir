@@ -450,6 +450,7 @@ test("CPT-06.7: an article the core does not know says so, with the way back to 
       countShown: "1 article",
       keptShown: "1 article",
       withoutPriceShown: "1",
+      toCompleteShown: null,
       daysOldOfEveryPrice: [],
     },
   });

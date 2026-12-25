@@ -2426,3 +2426,153 @@ async fn cpt_27_25_ac2_the_logo_and_the_colour_changed_then_undone_come_back_and
         "the undo, then the change it undoes, newest first"
     );
 }
+
+/// The latest changes of the article Activité shows, newest first: their action, the name, the
+/// detail and the write.
+async fn article_changes_shown(journal: &Journal, name: &str) -> Vec<(Value, Value, Value)> {
+    let page = as_json(
+        list_shown_changes_inner(
+            &journal.ports().await.expect("the ports"),
+            serde_json::from_value(json!({})).expect("a query"),
+        )
+        .await,
+    )
+    .expect("the page");
+    (page["days"].as_array())
+        .expect("its days")
+        .iter()
+        .flat_map(|day| day["changes"].as_array().expect("its changes").clone())
+        .filter(|change| change["namesShown"]["name"] == json!(name))
+        .take(2)
+        .map(|change| {
+            (
+                change["action"].clone(),
+                change["detailShown"].clone(),
+                change["write"].clone(),
+            )
+        })
+        .collect()
+}
+
+/// CPT-26.17 AC3: on the example data, the citron vert typed with no allergen, no trace and seven
+/// values from a reference table: Activité says each field on its line, "Allergènes" becoming
+/// "aucun" and "Valeurs pour 100 g" their energy; the write undone, the citron vert reads "Pas
+/// saisis" again.
+#[tokio::test]
+async fn cpt_26_17_ac3_the_citron_vert_typed_then_undone_activite_says_each_field_on_its_line() {
+    use comptoir_example_data::article_id;
+    let station = forecast_support::ForecastStation::loaded(
+        comptoir_lib::example_data::LoadOptions::default(),
+    )
+    .await;
+    let journal = Journal::on(
+        &station.database,
+        station.station,
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+    let purchasing = station.purchasing.ports().await;
+    let change = arguments(json!({
+        "allergens": [], "traces": [],
+        "nutrition": {
+            "energy": "30", "fat": "0,2", "saturates": "0", "carbohydrate": "1,9",
+            "sugars": "1,7", "protein": "0,7", "salt": "0",
+        },
+        "valuesSource": "reference_table",
+    }));
+    comptoir_lib::commands::change_article_on_its_page_inner(
+        &purchasing,
+        article_id::CITRON_VERT,
+        change,
+    )
+    .await
+    .expect("the citron vert typed");
+    let before_the_undo = article_changes_shown(&journal, "Citron vert").await;
+    let write: Uuid = (before_the_undo[0].2.as_str())
+        .expect("the write")
+        .parse()
+        .expect("a UUID");
+
+    comptoir_lib::commands::undo_write_inner(
+        &journal.ports().await.expect("the ports"),
+        purchasing.unit,
+        purchasing.actor,
+        write,
+    )
+    .await
+    .expect("the change undone");
+
+    let page = json_of(
+        comptoir_lib::commands::read_article_on_its_page_inner(
+            &purchasing,
+            article_id::CITRON_VERT,
+        )
+        .await
+        .expect("the citron vert"),
+    );
+    assert_eq!(
+        (&page["facts"]["allergens"], &page["facts"]["values"]),
+        (
+            &json!({ "state": "not_typed", "shown": "Pas saisis" }),
+            &json!({ "state": "not_typed", "shown": "Pas saisis" })
+        )
+    );
+    let typed = "Allerg\u{E8}nes\u{202F}: pas saisis devient aucun, Valeurs pour 100 g\u{202F}: pas saisies devient 30 kcal, D'apr\u{E8}s\u{202F}: rien devient Table de r\u{E9}f\u{E9}rence du 30 nov. 2026.";
+    let undone = "Allerg\u{E8}nes\u{202F}: aucun devient pas saisis, Valeurs pour 100 g\u{202F}: 30 kcal devient pas saisies, D'apr\u{E8}s\u{202F}: Table de r\u{E9}f\u{E9}rence du 30 nov. 2026 devient rien.";
+    let after_the_undo = article_changes_shown(&journal, "Citron vert").await;
+    let said: Vec<(Value, Value)> = after_the_undo
+        .iter()
+        .map(|(action, detail, _)| (action.clone(), detail.clone()))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (json!("changed"), json!(undone)),
+            (json!("changed"), json!(typed)),
+        ],
+        "the undo, then the change it undoes, newest first"
+    );
+}
+
+/// CPT-26.17: the traces, the values and the name on the label of the chocolat noir 64 % changed,
+/// as an example: Activité says the traces by their groups, the values by their energy and the
+/// value that moved, and the name on the label as the label writes it.
+#[tokio::test]
+async fn cpt_26_17_activite_says_the_traces_the_values_and_the_name_on_the_label_each_on_its_line()
+{
+    use comptoir_example_data::article_id;
+    let station = forecast_support::ForecastStation::loaded(
+        comptoir_lib::example_data::LoadOptions::default(),
+    )
+    .await;
+    let journal = Journal::on(
+        &station.database,
+        station.station,
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+    let purchasing = station.purchasing.ports().await;
+    let change = arguments(json!({
+        "traces": ["nuts", "peanuts"],
+        "nutrition": {
+            "energy": "565", "fat": "41", "saturates": "25", "carbohydrate": "38",
+            "sugars": "34", "protein": "8,1", "salt": "0,03",
+        },
+        "valuesSource": "supplier_label",
+        "labelName": "chocolat noir (cacao, sucre, *lait*)",
+    }));
+
+    comptoir_lib::commands::change_article_on_its_page_inner(
+        &purchasing,
+        article_id::CHOCOLAT,
+        change,
+    )
+    .await
+    .expect("the chocolat changed");
+
+    let shown = article_changes_shown(&journal, "Chocolat noir 64 %").await;
+    assert_eq!(
+        shown[0].1,
+        json!(
+            "Traces\u{202F}: fruits \u{E0} coque devient arachides, fruits \u{E0} coque, Valeurs pour 100 g\u{202F}: 565 kcal, sel 0,02 g devient 565 kcal, sel 0,03 g, Nom sur l'\u{E9}tiquette\u{202F}: chocolat noir 64 % (p\u{E2}te de cacao, sucre, beurre de cacao, \u{E9}mulsifiant : l\u{E9}cithine de soja, lait entier en poudre) devient chocolat noir (cacao, sucre, lait)."
+        )
+    );
+}

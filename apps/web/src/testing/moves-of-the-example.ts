@@ -51,6 +51,9 @@ const BEURRE_DOUX_WITHOUT_OFFER: ShownArticle = {
   variantsShown: null,
   preferredOffer: null,
   unitPrice: { outcome: "not_priced", reason: "no_offer" },
+  allergensShown: { shown: "Pas saisis", tone: "warn" },
+  energyShown: null,
+  toComplete: true,
 };
 
 /** "Beurre doux" holding the carton, as Articles lists it once the carton moved. */
@@ -261,6 +264,7 @@ const BEURRE_DOUX_ON_ITS_PAGE: ArticleOnItsPage = {
   litreWeight: null,
   conversions: ["pieceWeight", "litreWeight"],
   variants: [],
+  facts: null,
 };
 
 /** The recipe made for the test, which holds "Beurre doux". */

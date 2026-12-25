@@ -343,6 +343,7 @@ export const NO_ARTICLE: ShownArticles = {
   countShown: "17 articles",
   keptShown: "0 article",
   withoutPriceShown: "1",
+  toCompleteShown: "1",
   daysOldOfEveryPrice: [],
 };
 

@@ -988,3 +988,37 @@ fn cpt_26_18_ac5_the_bindings_type_the_weight_after_baking_and_the_mark() {
         );
     }
 }
+
+#[test]
+fn cpt_26_17_ac5_the_bindings_carry_the_facts_of_an_article_their_change_and_their_refusals() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "listArticles: (filter: ArticleFilter, options?: InvokeOptions) => typedError<ShownArticles, ErrorDto>(__TAURI_INVOKE(\"list_articles\", { filter }, options))",
+        "readArticle: (id: string, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE(\"read_article\", { id }, options))",
+        "changeArticle: (id: string, change: ArticleChange, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE(\"change_article\", { id, change }, options))",
+        "\tallergensShown: ShownAllergens | null,\n\tenergyShown: string | null,\n\ttoComplete: boolean,\n};",
+        "\twithoutPriceShown: string | null,\n\ttoCompleteShown: string | null,\n",
+        "\tvariants: ShownVariant[],\n\tfacts: ArticleFacts | null,\n};",
+        "\tallergens?: string[],\n\tcereals?: string[],\n\tnutKinds?: string[],\n\ttraces?: string[],\n\tnutrition?: TypedValues,\n\tvaluesSource?: string,\n\tlabelName?: string,\n",
+        "export type FactsTone = \"plain\" | \"muted\" | \"warn\";",
+        "export type ArticleAllergensShown = { state: \"not_typed\"; shown: string } | { state: \"typed\"; countShown: string; contained: AllergenTag[]; traces: AllergenTag[]; noneShown: string | null };",
+        "export type ArticleValuesShown = { state: \"not_typed\"; shown: string } | { state: \"typed\"; lines: ValuesLine[]; source: ValuesSourceShown };",
+        "{ kind: \"invalid_allergen\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_traces\"; message: string; data: RefusedField }",
+        "{ kind: \"kinds_missing\"; message: string; data: RefusedField }",
+        "{ kind: \"kinds_without_allergen\"; message: string; data: RefusedField }",
+        "{ kind: \"incomplete_values\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_values\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_label_name\"; message: string; data: RefusedField }",
+        "{ kind: \"not_a_food\"; message: string; data: RefusedField }",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

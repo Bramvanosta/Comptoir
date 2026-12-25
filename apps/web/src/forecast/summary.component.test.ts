@@ -266,6 +266,7 @@ test("CPT-27.10 AC4 AC5: with Commandes de fêtes added, the callout comes first
       count: 0,
       countShown: "0 article",
       withoutPriceShown: null,
+      toCompleteShown: null,
       keptShown: "0 article",
       daysOldOfEveryPrice: [],
     },
