@@ -71,6 +71,8 @@ import {
   type JournalQuery,
   type KwhPriceCorrection,
   type KwhPriceSetting,
+  type LabelNameShown,
+  type LabelNameTyped,
   type LastExportShown,
   type LoanAddition,
   type LoanChangeGiven,
@@ -568,6 +570,12 @@ export const desktopApi = {
   /** Changes the fields given of an article, and answers it as its page shows it. */
   changeArticle: (id: string, change: ArticleChange): Promise<ArticleOnItsPage> =>
     answered(() => commands.changeArticle(id, change)),
+  /**
+   * The name on the label of an article as the label writes it, from what the sheet "Modifier"
+   * holds as a person types: its runs, bold where it marks a word or adds an allergen.
+   */
+  previewLabelName: (typed: LabelNameTyped): Promise<LabelNameShown> =>
+    answered(() => commands.previewLabelName(typed)),
   /** Deletes an article that nothing uses. */
   deleteArticle: (id: string): Promise<null> => answered(() => commands.deleteArticle(id)),
   /** Every supplier, in the order of French, each with the number of its offers. */

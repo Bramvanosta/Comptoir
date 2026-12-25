@@ -635,3 +635,18 @@
 .article-facts-note {
   margin-top: var(--space-8);
 }
+
+/* "Modifier", which opens the sheet of the facts (CPT-26.4): at the end of "D'après", 16 points
+   under its line, or alone after a hairline while the values are not typed, as the primary
+   button of `AL-M3-pas-saisi`. */
+.article-facts-modify {
+  display: flex;
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--line);
+}
+
+.article-facts-modify[data-end] {
+  justify-content: flex-end;
+  padding-top: var(--space-16);
+  border-top: 0;
+}

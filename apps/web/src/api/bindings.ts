@@ -33,6 +33,8 @@ export const commands = {
 	createArticle: (creation: ArticleCreation, options?: InvokeOptions) => typedError<Article, ErrorDto>(__TAURI_INVOKE("create_article", { creation }, options)),
 	/**  Changes the fields given of an article, and answers it as its page shows it. */
 	changeArticle: (id: string, change: ArticleChange, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("change_article", { id, change }, options)),
+	/**  The name on the label as the label writes it, from what the sheet "Modifier" holds. */
+	previewLabelName: (typed: LabelNameTyped, options?: InvokeOptions) => typedError<LabelNameShown, ErrorDto>(__TAURI_INVOKE("preview_label_name", { typed }, options)),
 	/**  Deletes an article that nothing uses. */
 	deleteArticle: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_article", { id }, options)),
 	/**  Every supplier, in the order of French, each with the number of its offers written. */
@@ -943,7 +945,7 @@ export type ArticleFacts = {
  *  placeholder; the keys of the allergens it contains, of the cereals of its gluten, of the nuts of
  *  its fruits à coque and of its traces; its seven values in their fields and the key of their
  *  source, `null` while they are not typed; and the fourteen, the six cereals and the eight nuts of
- *  Annex II, and the four sources, in their order.
+ *  Annex II, and the four sources, in their order, each with the offer it names.
  */
 export type ArticleFactsForm = {
 	labelName: string,
@@ -957,7 +959,7 @@ export type ArticleFactsForm = {
 	allergenChoices: AllergenChoice[],
 	cerealChoices: FactChoice[],
 	nutChoices: FactChoice[],
-	sourceChoices: FactChoice[],
+	sourceChoices: SourceChoice[],
 };
 
 /**
@@ -3327,6 +3329,36 @@ export type KwhPriceOnTheAppliances = {
 export type KwhPriceSetting = {
 	date: string,
 	amount: string,
+};
+
+/**
+ *  A name on the label as the label writes it: its runs, the words it marks bold, its allergens
+ *  added in brackets, bold, when it marks none (`chocolat noir 64 % (soja, lait)`), and then what
+ *  that means, `null` otherwise.
+ */
+export type LabelNameShown = {
+	runs: LabelRun[],
+	note: string | null,
+};
+
+/**
+ *  What the line "Sur l'étiquette" of the sheet "Modifier" is asked for as a person types (CPT-26.4):
+ *  the article's name, which stands for its name on the label when that is empty; its name on the
+ *  label as typed, its asterisks kept; and the keys of the allergens, the cereals of its gluten and
+ *  the nuts of its fruits à coque turned on in the sheet, a key none of its list left out.
+ */
+export type LabelNameTyped = {
+	name: string,
+	labelName: string,
+	allergens: string[],
+	cereals: string[],
+	nutKinds: string[],
+};
+
+/**  A run of a name on a label: words as they are written, bold or not. */
+export type LabelRun = {
+	text: string,
+	bold: boolean,
 };
 
 /**
@@ -7003,6 +7035,18 @@ export type Sidebar = {
 export type SoldProduct = {
 	kind: ProductKind,
 	id: string,
+};
+
+/**
+ *  A source of the values as the menu "D'après" of the sheet offers it: its key, its words, and,
+ *  for a supplier's label or sheet, the offer it names under the menu, the preferred offer of the
+ *  day of the change (`Chocolatier exemple, sac de 5 kg, l'offre retenue le jour de
+ *  l'enregistrement`); `null` for a source that names none, or an article without a preferred offer.
+ */
+export type SourceChoice = {
+	key: string,
+	name: string,
+	detail: string | null,
 };
 
 /**

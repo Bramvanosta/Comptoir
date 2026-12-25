@@ -1710,6 +1710,65 @@ export const catalog = {
         allergens: "Allergènes",
         values: "Valeurs pour 100 g",
         source: "D'après",
+        // The button that opens the sheet of the facts (CPT-26.4): no ellipsis (G-26.3-1).
+        modify: "Modifier",
+      },
+      // The sheet "Modifier" of the facts of an article for its label (CPT-26.4): its name on the
+      // label, its allergens with the kinds of its gluten and its nuts, its traces, the source of
+      // its values and its seven values per 100 g. The core writes the line "Sur l'étiquette".
+      factsSheet: {
+        text: "Le nom sur l'étiquette, les allergènes et les valeurs pour 100 g.",
+        labelName: "Nom sur l'étiquette",
+        labelNameHint:
+          "Mets entre astérisques les mots à mettre en gras, les allergènes. Un article fait de plusieurs ingrédients recopie la liste que son fournisseur imprime.",
+        labelNameEmptyHint:
+          "Mets entre astérisques les mots à mettre en gras, les allergènes. Un article fait de plusieurs ingrédients recopie la liste que son fournisseur imprime. Vide, l'étiquette dit son nom.",
+        onTheLabel: "Sur l'étiquette",
+        allergens: "Allergènes",
+        notTypedHint:
+          "Aucun allumé à l'enregistrement\u202f: il n'en contient aucun. Tant qu'il n'est pas enregistré, il est à compléter.",
+        cereals: "Céréales du gluten",
+        cerealsHint:
+          "Avec le gluten, au moins une céréale, comme l'annexe II les nomme. Partout où ses allergènes se disent, l'article et ses recettes disent «\u202fGluten (blé)\u202f»\u202f; les fruits à coque disent les leurs de la même façon.",
+        nuts: "Fruits à coque",
+        nutsHint:
+          "Avec les fruits à coque, au moins un, comme l'annexe II les nomme. Partout où ses allergènes se disent, l'article et ses recettes les disent entre parenthèses, comme «\u202fFruits à coque (noisettes)\u202f».",
+        traces: "Traces possibles",
+        addTrace: "Ajouter",
+        source: "D'après",
+        values: "Valeurs pour 100 g",
+        energy: "Énergie",
+        fat: "Matières grasses",
+        saturates: "dont saturées",
+        carbohydrate: "Glucides",
+        sugars: "dont sucres",
+        protein: "Protéines",
+        salt: "Sel",
+        kcal: "kcal",
+        grams: "g",
+        valuesHint: "Les sept ensemble, ou aucune. 0 est une valeur.",
+        cancel: "Annuler",
+        save: "Enregistrer",
+        saving: "Enregistrement…",
+        // What the core refused, said on the field it names.
+        refused: {
+          labelName:
+            "Mets les mots à mettre en gras entre deux astérisques, comme farine de *blé*, sur une ligne de 500 caractères au plus.",
+          cereals: "Avec le gluten, choisis au moins une céréale.",
+          nutKinds: "Avec les fruits à coque, choisis au moins l'un d'eux.",
+          traces:
+            "Un allergène qu'il contient n'est pas aussi une trace\u202f: retire-le des allergènes ou des traces.",
+          incomplete: "Les sept valeurs se donnent ensemble\u202f: celle-ci manque.",
+          belowZero: "Une valeur de 0 ou plus.",
+          saturates:
+            "Une valeur de 0 ou plus, et pas plus que les matières grasses, dont elles font partie.",
+          sugars: "Une valeur de 0 ou plus, et pas plus que les glucides, dont ils font partie.",
+          notANumber: "Écris un nombre, comme 8,1 ou 0,02.",
+          source: "Choisis d'où viennent les valeurs.",
+          notAFood: "Un emballage n'a ni allergènes, ni valeurs, ni nom sur l'étiquette.",
+          failed:
+            "Les allergènes et les valeurs n'ont pas pu être enregistrés. Réessaie dans un instant.",
+        },
       },
       // The recipes the article is a component of.
       uses: {

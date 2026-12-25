@@ -109,7 +109,16 @@ function ShownArticle({
           {notice}
         </p>
       )}
-      {page.article.facts === null ? null : <ArticleFactsShown facts={page.article.facts} />}
+      {page.article.facts === null ? null : (
+        <ArticleFactsShown
+          article={page.article}
+          facts={page.article.facts}
+          onSaved={(article) => {
+            showArticle(article);
+            onListChanged();
+          }}
+        />
+      )}
       {preferred === undefined ? null : (
         <ArticlePrices
           key={preferred.id}
