@@ -151,8 +151,9 @@ export const commands = {
 	/**  The results of "Aller à" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
 	/**
-	 *  Greys the items of the bar that do not apply to the screen shown and enables those that do.
-	 *  A menu Tauri could not change is only logged: the screen has nothing to say of it.
+	 *  Greys the items of the bar that do not apply to the screen shown and enables those that do,
+	 *  and checks those the screen says are checked. A menu Tauri could not change is only logged:
+	 *  the screen has nothing to say of it.
 	 */
 	enableMenuItems: (applying: ScreenAction[], options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("enable_menu_items", { applying }, options)),
 	/**
