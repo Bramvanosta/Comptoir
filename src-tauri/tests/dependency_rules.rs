@@ -1488,6 +1488,33 @@ fn the_forecast_is_a_context_held_to_its_rule() {
     );
 }
 
+/// CPT-26.5 AC5: labelling is a context, so its crate lists no other context and no store: what it
+/// reads of Recipes and Purchasing comes through ports the app crate composes.
+#[test]
+fn cpt_26_5_ac5_labelling_is_a_context_that_lists_no_other_context_and_no_store() {
+    let manifest_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/labelling/Cargo.toml");
+    let manifest = std::fs::read_to_string(&manifest_path)
+        .unwrap_or_else(|e| panic!("{}: {e}", manifest_path.display()));
+    // The real manifest, then the same listing two contexts and a store, written for the test.
+    let listing = format!(
+        "{manifest}\n[target.'cfg(unix)'.dependencies]\ncomptoir-recipes = {{ workspace = true }}\ncomptoir-purchasing = {{ workspace = true }}\ncomptoir-sqlite = {{ workspace = true }}\n"
+    );
+
+    assert!(!NOT_CONTEXTS.contains(&"labelling"));
+    assert_eq!(
+        breaches("labelling", "crates/labelling/Cargo.toml", &manifest, ""),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        breaches("labelling", "crates/labelling/Cargo.toml", &listing, ""),
+        [
+            "crates/labelling/Cargo.toml: `[target.'cfg(unix)'.dependencies] comptoir-recipes = { workspace = true }` lists `comptoir-recipes`, another context, which only the app crate composes",
+            "crates/labelling/Cargo.toml: `[target.'cfg(unix)'.dependencies] comptoir-purchasing = { workspace = true }` lists `comptoir-purchasing`, another context, which only the app crate composes",
+            "crates/labelling/Cargo.toml: `[target.'cfg(unix)'.dependencies] comptoir-sqlite = { workspace = true }` lists `comptoir-sqlite`, a store, which only the app crate composes"
+        ]
+    );
+}
+
 #[test]
 fn every_crate_the_rule_names_is_refused() {
     for krate in SHELL_CRATES
