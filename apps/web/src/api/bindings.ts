@@ -857,11 +857,13 @@ export type Article = {
 
 /**
  *  The allergens of an article as its inspector shows them, told apart by `state`: not typed,
- *  said `Pas saisis`; or typed, with their count (`2 sur 14`, `aucun sur 14`), the tags of those
+ *  said `Pas saisis`, with what that means and the recipes it leaves incomplete (`Pas encore dit,
+ *  ce qui n'est pas « aucun ». La recette « Tartelette citron meringuée » reste incomplète tant
+ *  qu'il ne l'est pas.`); or typed, with their count (`2 sur 14`, `aucun sur 14`), the tags of those
  *  it contains and of its traces, in the order of Annex II, and, when it contains none and has no
  *  trace, what that means (`Ne contient aucun des 14, ni trace.`).
  */
-export type ArticleAllergensShown = { state: "not_typed"; shown: string } | { state: "typed"; countShown: string; contained: AllergenTag[]; traces: AllergenTag[]; noneShown: string | null };
+export type ArticleAllergensShown = { state: "not_typed"; shown: string; note: string } | { state: "typed"; countShown: string; contained: AllergenTag[]; traces: AllergenTag[]; noneShown: string | null };
 
 /**
  *  What changes an article: only the fields given change, the name and the weights as typed, a

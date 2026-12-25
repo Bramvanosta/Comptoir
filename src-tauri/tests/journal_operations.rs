@@ -2512,7 +2512,11 @@ async fn cpt_26_17_ac3_the_citron_vert_typed_then_undone_activite_says_each_fiel
     assert_eq!(
         (&page["facts"]["allergens"], &page["facts"]["values"]),
         (
-            &json!({ "state": "not_typed", "shown": "Pas saisis" }),
+            &json!({
+                "state": "not_typed",
+                "shown": "Pas saisis",
+                "note": "Pas encore dit, ce qui n'est pas \u{AB}\u{202F}aucun\u{202F}\u{BB}. La recette \u{AB}\u{202F}Tartelette citron meringu\u{E9}e\u{202F}\u{BB} reste incompl\u{E8}te tant qu'il ne l'est pas.",
+            }),
             &json!({ "state": "not_typed", "shown": "Pas saisis" })
         )
     );

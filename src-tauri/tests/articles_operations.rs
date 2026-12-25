@@ -1344,7 +1344,11 @@ async fn cpt_23_5_answers_the_article_on_its_page_with_the_values_of_its_convers
     assert_eq!(
         (&facts["allergens"], &facts["values"]),
         (
-            &json!({ "state": "not_typed", "shown": "Pas saisis" }),
+            &json!({
+                "state": "not_typed",
+                "shown": "Pas saisis",
+                "note": "Pas encore dit, ce qui n'est pas \u{AB}\u{202F}aucun\u{202F}\u{BB}.",
+            }),
             &json!({ "state": "not_typed", "shown": "Pas saisis" })
         )
     );
@@ -2119,7 +2123,7 @@ mod facts {
     };
     use comptoir_lib::contract::ArticleChange;
     use comptoir_lib::purchasing::{PurchasingPorts, PurchasingUnit};
-    use comptoir_purchasing::{ArticleSales, ArticleUses};
+    use comptoir_purchasing::{ArticleSales, ArticleUses, ArticleUsesReading};
     use serde_json::{Value, json};
     use uuid::Uuid;
 
@@ -2129,6 +2133,7 @@ mod facts {
     pub async fn listed<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>) -> Value
     where
         U: PurchasingUnit<E>,
+        R: ArticleUsesReading<Error: Display>,
         E: Display,
     {
         let filter = arguments(json!({ "search": "", "type": null, "without": null }));
@@ -2158,6 +2163,7 @@ mod facts {
     pub async fn page<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>, id: Uuid) -> Value
     where
         U: PurchasingUnit<E>,
+        R: ArticleUsesReading<Error: Display>,
         E: Display,
     {
         json_of(
@@ -2177,6 +2183,7 @@ mod facts {
         U: PurchasingUnit<E>,
         A: ArticleUses<U::Stores, Error = E>,
         C: ArticleSales<U::Stores, Error = E>,
+        R: ArticleUsesReading<Error: Display>,
         E: Display,
     {
         let change: ArticleChange = arguments(change);
@@ -2191,6 +2198,7 @@ mod facts {
     pub async fn ac1<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>)
     where
         U: PurchasingUnit<E>,
+        R: ArticleUsesReading<Error: Display>,
         E: Display,
     {
         let list = listed(ports).await;
@@ -2252,6 +2260,7 @@ mod facts {
     pub async fn ac2<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>)
     where
         U: PurchasingUnit<E>,
+        R: ArticleUsesReading<Error: Display>,
         E: Display,
     {
         let chocolate = page(ports, article_id::CHOCOLAT).await;
@@ -2363,6 +2372,7 @@ mod facts {
         U: PurchasingUnit<E>,
         A: ArticleUses<U::Stores, Error = E>,
         C: ArticleSales<U::Stores, Error = E>,
+        R: ArticleUsesReading<Error: Display>,
         E: Display,
     {
         let changed = changed(
@@ -2413,6 +2423,34 @@ mod facts {
         );
     }
 
+    /// CPT-26.3: the citron vert not typed says "Pas saisis" under its allergens, with what that
+    /// means and the recipe it leaves incomplete, and under its values; the boîte à tartelette,
+    /// a packaging, has no facts; the chocolat, typed, names no recipe.
+    pub async fn not_typed<U, A, R, C, E>(ports: &PurchasingPorts<'_, U, A, R, C>)
+    where
+        U: PurchasingUnit<E>,
+        R: ArticleUsesReading<Error: Display>,
+        E: Display,
+    {
+        let lime = page(ports, article_id::CITRON_VERT).await;
+        let box_ = page(ports, article_id::BOITE_A_TARTELETTE).await;
+        let chocolate = page(ports, article_id::CHOCOLAT).await;
+
+        assert_eq!(
+            (&lime["facts"]["allergens"], &lime["facts"]["values"]),
+            (
+                &json!({
+                    "state": "not_typed",
+                    "shown": "Pas saisis",
+                    "note": "Pas encore dit, ce qui n'est pas \u{AB}\u{202F}aucun\u{202F}\u{BB}. La recette \u{AB}\u{202F}Tartelette citron meringu\u{E9}e\u{202F}\u{BB} reste incompl\u{E8}te tant qu'il ne l'est pas.",
+                }),
+                &json!({ "state": "not_typed", "shown": "Pas saisis" }),
+            )
+        );
+        assert_eq!(box_["facts"], Value::Null);
+        assert_eq!(chocolate["facts"]["allergens"]["state"], json!("typed"));
+    }
+
     fn refused(kind: &str, field: &str, message: &str) -> Value {
         json!({ "kind": kind, "message": message, "data": { "field": field } })
     }
@@ -2426,6 +2464,7 @@ mod facts {
         U: PurchasingUnit<E>,
         A: ArticleUses<U::Stores, Error = E>,
         C: ArticleSales<U::Stores, Error = E>,
+        R: ArticleUsesReading<Error: Display>,
         E: Display,
     {
         let lime = article_id::CITRON_VERT;
@@ -2522,4 +2561,20 @@ async fn cpt_26_17_ac3_the_citron_vert_typed_with_none_and_seven_values_reads_au
 async fn cpt_26_17_ac4_each_refusal_of_the_facts_is_its_kind_of_the_typed_error_on_its_field() {
     facts::ac4(&InMemory::of_the_example_data().ports()).await;
     facts::ac4(&OnSqlite::of_the_example_data().await.ports().await).await;
+}
+
+#[tokio::test]
+async fn cpt_26_3_ac3_the_citron_vert_not_typed_says_pas_saisis_and_names_the_recipe_it_leaves_incomplete()
+ {
+    use comptoir_example_data::{article_id, recipe_id};
+
+    // In memory, the tartelette is told to hold the citron vert, as the recipes of the set do.
+    let tartelette = ArticleUse::Recipe {
+        id: recipe_id::TARTELETTE.into(),
+        name: "Tartelette citron meringu\u{E9}e".to_string(),
+    };
+    let uses =
+        InMemoryArticleUses::default().used_by(article_id::CITRON_VERT.into(), &[tartelette]);
+    facts::not_typed(&InMemory::of_the_example_data_used(uses).ports()).await;
+    facts::not_typed(&OnSqlite::of_the_example_data().await.ports().await).await;
 }

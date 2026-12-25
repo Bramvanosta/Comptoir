@@ -9,11 +9,12 @@ use comptoir_kernel::{
 };
 use comptoir_purchasing::{
     self as purchasing, AddVariantOutcome, AddVariantPorts, AddVariantRequest,
-    ArticleUses as UsesPort, ChangeVariantOutcome, ChangeVariantPorts, ChangeVariantRequest,
-    ChooseVariantForArticleOutcome, ChooseVariantForArticlePorts, ChooseVariantForArticleRequest,
-    CreateVariantsOutcome, CreateVariantsPorts, CreateVariantsRequest, DeleteVariantOutcome,
-    DeleteVariantPorts, DeleteVariantRequest, ListedVariant, add_variant, change_variant,
-    choose_variant_for_article, create_variants, delete_variant,
+    ArticleUses as UsesPort, ArticleUsesReading, ChangeVariantOutcome, ChangeVariantPorts,
+    ChangeVariantRequest, ChooseVariantForArticleOutcome, ChooseVariantForArticlePorts,
+    ChooseVariantForArticleRequest, CreateVariantsOutcome, CreateVariantsPorts,
+    CreateVariantsRequest, DeleteVariantOutcome, DeleteVariantPorts, DeleteVariantRequest,
+    ListedVariant, add_variant, change_variant, choose_variant_for_article, create_variants,
+    delete_variant,
 };
 use uuid::Uuid;
 
@@ -84,6 +85,7 @@ pub async fn create_variants_inner<U, A, R, C, E>(
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where
     U: PurchasingUnit<E>,
+    R: ArticleUsesReading<Error: Display>,
     E: Display,
 {
     typed_bounded(FIRST_NAME, &creation.first_name, LONGEST_NAME_READ)?;
@@ -140,6 +142,7 @@ pub async fn add_variant_inner<U, A, R, C, E>(
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where
     U: PurchasingUnit<E>,
+    R: ArticleUsesReading<Error: Display>,
     E: Display,
 {
     typed_bounded(NAME, &addition.name, LONGEST_NAME_READ)?;
@@ -191,6 +194,7 @@ pub async fn change_variant_inner<U, A, R, C, E>(
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where
     U: PurchasingUnit<E>,
+    R: ArticleUsesReading<Error: Display>,
     E: Display,
 {
     if let Some(name) = &change.name {
@@ -239,6 +243,7 @@ pub async fn choose_variant_for_article_inner<U, A, R, C, E>(
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where
     U: PurchasingUnit<E>,
+    R: ArticleUsesReading<Error: Display>,
     E: Display,
 {
     let request = ChooseVariantForArticleRequest {
@@ -270,6 +275,7 @@ pub async fn delete_variant_inner<U, A, R, C, E>(
 where
     U: PurchasingUnit<E>,
     A: UsesPort<U::Stores, Error = E>,
+    R: ArticleUsesReading<Error: Display>,
     E: Display,
 {
     let request = DeleteVariantRequest {

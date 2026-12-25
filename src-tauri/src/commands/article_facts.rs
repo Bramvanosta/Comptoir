@@ -3,7 +3,7 @@
 //! values per 100 g and where they come from; how a change gives them; and each refusal of them
 //! as a kind of the typed error, on its field.
 
-use comptoir_kernel::{Ratio, Refusal, shown_day, shown_quantity_value};
+use comptoir_kernel::{Ratio, Refusal, listed_in_french, shown_day, shown_quantity_value};
 use comptoir_purchasing::{
     self as purchasing, Allergen, ArticleField, ArticleType, Cereal, ChangeArticleOutcome,
     ListedOffer, Nut, NutritionChange, SourcedValues, TypedAllergens, ValuesField, ValuesSource,
@@ -113,23 +113,53 @@ fn grams(value: &Ratio) -> String {
     format!("{} g", shown_quantity_value(value))
 }
 
+/// What an article whose allergens are not typed means, under "Pas saisis".
+const NOT_SAID: &str = "Pas encore dit, ce qui n'est pas \u{AB}\u{202F}aucun\u{202F}\u{BB}.";
+
+/// Whether the page of an article names the recipes it leaves incomplete: those of an ingredient
+/// or a product resold whose allergens are not typed.
+pub(super) fn leaves_recipes_incomplete(article: &purchasing::Article) -> bool {
+    article.article_type() != ArticleType::Packaging && article.allergens().as_typed().is_none()
+}
+
 /// The facts of an article as its page shows them, the offers of the article given to name the
-/// one its values were typed against; none for a packaging.
+/// one its values were typed against, and the names of the recipes that hold it among their
+/// components, which its allergens not typed leave incomplete; none for a packaging.
 pub(super) fn facts_on_its_page(
     article: &purchasing::Article,
     offers: &[ListedOffer],
+    recipes: &[&str],
 ) -> Option<ArticleFacts> {
     (article.article_type() != ArticleType::Packaging).then(|| ArticleFacts {
-        allergens: allergens_on_its_page(article),
+        allergens: allergens_on_its_page(article, recipes),
         values: values_on_its_page(article, offers),
         form: form_of(article),
     })
 }
 
-fn allergens_on_its_page(article: &purchasing::Article) -> ArticleAllergensShown {
+/// What an article not typed means, then the recipes it leaves incomplete, by their names as a
+/// sentence quotes them: `La recette « Tartelette citron meringuée » reste incomplète tant qu'il
+/// ne l'est pas.`
+fn not_said_note(recipes: &[&str]) -> String {
+    let left = match recipes {
+        [] => return NOT_SAID.to_string(),
+        [_] => format!(
+            "La recette {} reste incompl\u{E8}te tant qu'il ne l'est pas.",
+            listed_in_french(recipes)
+        ),
+        _ => format!(
+            "Les recettes {} restent incompl\u{E8}tes tant qu'il ne l'est pas.",
+            listed_in_french(recipes)
+        ),
+    };
+    format!("{NOT_SAID} {left}")
+}
+
+fn allergens_on_its_page(article: &purchasing::Article, recipes: &[&str]) -> ArticleAllergensShown {
     let Some(typed) = article.allergens().as_typed() else {
         return ArticleAllergensShown::NotTyped {
             shown: NOT_TYPED.to_string(),
+            note: not_said_note(recipes),
         };
     };
     let contained = typed.contained();
