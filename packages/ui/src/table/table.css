@@ -23,6 +23,15 @@
   white-space: nowrap;
 }
 
+/* The head of a column that says nothing, an empty cell drawn as the head it stands in. */
+.ui-table thead td {
+  height: 36px;
+  padding: 0 var(--space-16);
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunken);
+}
+
 .ui-table td {
   padding: var(--space-12) var(--space-16);
   border-top: 1px solid var(--line);

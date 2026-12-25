@@ -1,0 +1,80 @@
+/* The allergens and the values of a recipe in the narrow column of its technical sheet, and their
+   two details (CPT-26.7, `AL-fiche`, `AL-detail-allergenes`, `AL-detail-valeurs`). Every gap is a
+   margin or a grid's: Safari 13.1 has no gap in a flex container. */
+
+/* What a part holds under its heading, 10 points apart, as the mockup's column of parts. */
+.recipe-facts-body > * + * {
+  margin-top: var(--space-10);
+}
+
+/* Tags on a line, wrapping, 6 points apart; "Peut contenir" before the traces, in their line. */
+.recipe-facts-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: calc(0px - var(--space-6));
+}
+
+.recipe-facts-tags > * {
+  margin: 0 var(--space-6) var(--space-6) 0;
+}
+
+.recipe-facts-may-contain {
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+/* What none means, a sentence in the size of the text. */
+.recipe-facts-none {
+  margin: 0;
+  font-size: var(--body-size);
+}
+
+/* The two columns of a detail, 28 points apart, each from its top. */
+.recipe-facts-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-column-gap: var(--space-28);
+  align-items: start;
+}
+
+/* A column of a detail: each label 8 points above what it names, 20 under what comes before. */
+.recipe-facts-column {
+  min-width: 0;
+}
+
+.recipe-facts-column > * + * {
+  margin-top: var(--space-8);
+}
+
+.recipe-facts-label {
+  display: block;
+}
+
+.recipe-facts-column > .recipe-facts-label[data-apart] {
+  margin-top: var(--space-20);
+}
+
+/* "sous réserve de Citron vert", after the count, in the weight of the text. */
+.recipe-facts-reservation {
+  font-weight: 400;
+}
+
+/* The tags of a component, at the end of its row, wrapping from the end within 230 points. */
+.recipe-facts-component-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  max-width: 230px;
+  margin-bottom: calc(0px - var(--space-6));
+}
+
+.recipe-facts-component-tags > * {
+  margin: 0 0 var(--space-6) var(--space-6);
+}
+
+/* A "dont" line of the table of values, muted. */
+.recipe-facts-muted {
+  color: var(--muted);
+}

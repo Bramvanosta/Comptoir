@@ -28,6 +28,7 @@ import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
 import { asksThePrint } from "./print-asked.ts";
 import { useHeadKept } from "./recipe-heads.ts";
+import { RecipeFacts } from "./recipe-facts.tsx";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
 import { RecipePrintedPage } from "./recipe-printed-page.tsx";
 import type { Sheet, SheetShown } from "./recipe-sheet.ts";
@@ -110,14 +111,27 @@ function IngredientRow({ ingredient }: { readonly ingredient: Ingredient }): Rea
   );
 }
 
-/** The quantities, in the column of 328 points: the bases to prepare, then what to weigh. */
-function Quantities({ shown }: { readonly shown: SheetShown }): ReactElement {
+/**
+ * The column of 328 points: the bases to prepare, then what to weigh, then the allergens and the
+ * values of the recipe (CPT-26.7).
+ */
+function Quantities({
+  shown,
+  onChanged,
+}: {
+  readonly shown: SheetShown;
+  readonly onChanged: () => void;
+}): ReactElement {
   const { t } = useTranslation();
   const { sheet, categories } = shown;
+  const facts = <RecipeFacts shown={shown} onChanged={onChanged} />;
   if (sheet.bases.length === 0 && sheet.ingredients.length === 0) {
     return (
       <div className="recipe-sheet-quantities">
-        <Text tone={TextTone.Muted}>{t("recipes.sheet.noComponent")}</Text>
+        <div className="recipe-sheet-no-component">
+          <Text tone={TextTone.Muted}>{t("recipes.sheet.noComponent")}</Text>
+        </div>
+        {facts}
       </div>
     );
   }
@@ -143,6 +157,7 @@ function Quantities({ shown }: { readonly shown: SheetShown }): ReactElement {
           </List>
         </Section>
       )}
+      {facts}
     </div>
   );
 }
@@ -237,17 +252,25 @@ function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
  * The technical sheet of a recipe (CPT-07.7, CPT-25.19): the reading mode of its page, for the
  * tablet and for paper. Its quantities in a column of 328 points, the bases to prepare apart from
  * what to weigh, its method beside them; nothing is edited and no cost shows. The sidebar gives
- * Recettes its sub-entries, the recipe's category current. Its printed page is laid out beside
- * it, which only paper shows.
+ * Recettes its sub-entries, the recipe's category current. Under the quantities, its allergens and
+ * its values, each with its detail (CPT-26.7). Its printed page is laid out beside it, which only
+ * paper shows.
  */
-export function RecipeSheet({ shown }: { readonly shown: SheetShown }): ReactElement {
+export function RecipeSheet({
+  shown,
+  onChanged,
+}: {
+  readonly shown: SheetShown;
+  /** Reads the sheet again, once something it shows was changed from it. */
+  readonly onChanged: () => void;
+}): ReactElement {
   const { sheet } = shown;
   useRecipesInTheSidebar(sheet.categoryId, sheet.categoryId ?? "");
   return (
     <Content>
       <SheetToolbar shown={shown} />
       <div className="recipe-sheet recipe-sheet-on-screen">
-        <Quantities shown={shown} />
+        <Quantities shown={shown} onChanged={onChanged} />
         <Method sheet={sheet} />
       </div>
       <RecipePrintedPage shown={shown} />

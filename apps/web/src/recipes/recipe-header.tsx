@@ -9,8 +9,9 @@ import {
   TriggerLook,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router";
 import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
@@ -24,6 +25,7 @@ import { useHeadKept } from "./recipe-heads.ts";
 import { RecipeMenu } from "./recipe-menu.tsx";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
 import type { Recipe } from "./recipe-page.ts";
+import { asksTheYield } from "./yield-asked.ts";
 import { YieldForm } from "./yield-form.tsx";
 
 /** What is said beside the name when the core refused it, or did not answer. */
@@ -89,7 +91,11 @@ function RecipeName({
   );
 }
 
-/** The yield in the subtitle, a text that opens the form that changes it. */
+/**
+ * The yield in the subtitle, a text that opens the form that changes it; open as the page shows
+ * when the technical sheet asked for the weight of a piece after baking (CPT-26.7), the location
+ * then forgetting it so that going back does not open it again.
+ */
 function YieldOfTheRecipe({
   recipe,
   onChanged,
@@ -98,7 +104,15 @@ function YieldOfTheRecipe({
   readonly onChanged: (recipe: Recipe) => Promise<void>;
 }): ReactElement {
   const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
+  const navigate = useNavigate();
+  const { pathname, state } = useLocation();
+  const isAsked = asksTheYield(state);
+  const [isOpen, setIsOpen] = useState(isAsked);
+  useEffect(() => {
+    if (isAsked) {
+      void navigate(pathname, { replace: true, state: null });
+    }
+  }, [isAsked, navigate, pathname]);
   return (
     <Popover
       trigger={{

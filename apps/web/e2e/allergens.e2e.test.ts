@@ -67,3 +67,63 @@ test("CPT-26.4 AC2: the citron vert typed with no chip on and seven values, Enre
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Activité");
   await expect(dayLines(page).filter({ hasText: "Citron vert" })).toHaveCount(1);
 });
+
+// The allergens and the values of a recipe on its technical sheet (CPT-26.7), on the example data:
+// the tartelette, its citron vert not typed, and the cookie, whose chocolate may contain fruits à
+// coque. Every word and figure the journey reads is the core's.
+
+/** The tartelette and the cookie of the example data (`recipe_id::TARTELETTE`, `COOKIE`). */
+const TART_ID = "60000000-0000-4000-8000-000000000005";
+const COOKIE_ID = "60000000-0000-4000-8000-000000000007";
+const sheetOf = (id: string) => `/recettes/${id}/fiche`;
+const partOf = (page: Page, title: string) =>
+  page
+    .locator(".recipe-sheet-quantities > .ui-section")
+    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+
+test("CPT-26.7 AC1, AC2: the tartelette's sheet says « 3 sur 14 », « Gluten (blé) », « Œufs », « Lait » and a piece of 100 g in four lines; its detail « Contient, 3 », « Ne contient pas, 11 » under the citron vert and « Saisir » on it; the cookie's detail « Peut contenir » « Fruits à coque » alone", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address(sheetOf(TART_ID)));
+  const allergens = partOf(page, "Allergènes");
+  await expect(allergens.locator(".ui-section-meta")).toHaveText("3 sur 14");
+  await expect(allergens.locator(".ui-tag")).toHaveText(["Gluten (blé)", "Œufs", "Lait"]);
+  const values = partOf(page, "Valeurs");
+  await expect(values.locator(".ui-section-meta")).toHaveText("une pièce de 100 g");
+  await expect(values.locator(".ui-line")).toHaveText([
+    /^Énergie\s*494 kcal$/u,
+    /^Matières grasses\s*27 g$/u,
+    /^Sucres\s*47 g$/u,
+    /^Sel\s*0,13 g$/u,
+  ]);
+  await checkAndKeepScreen(page, { screen: "recipe-sheet", state: "allergens-journey" });
+
+  await allergens.getByRole("button", { name: "Détail" }).click();
+  const detail = page.getByRole("dialog", { name: "Allergènes" });
+  await expect(detail.locator(".recipe-facts-label")).toHaveText([
+    "Contient, 3",
+    "Ne contient pas, 11 sous réserve de Citron vert",
+    "Par composant, 1 à compléter",
+  ]);
+  await expect(
+    detail.getByRole("list", { name: "Contient, 3" }).getByRole("listitem").first(),
+  ).toHaveText("Gluten (blé)Crème citron, pâte sucrée, par farine T55");
+  const components = detail.getByRole("list", { name: "Par composant, 1 à compléter" });
+  await expect(
+    components.getByRole("listitem").filter({ hasText: "Citron vert" }).getByRole("button"),
+  ).toHaveText("Saisir");
+  await expect(
+    components.getByRole("listitem").filter({ hasText: "Crème citron" }).locator(".ui-tag").first(),
+  ).toHaveText("Gluten (blé)");
+  await checkAndKeepScreen(page, { screen: "recipe-sheet", state: "allergens-detail-journey" });
+  await detail.getByRole("button", { name: "Fermer" }).click();
+  await expect(detail).toBeHidden();
+
+  await page.goto(exampleStation.address(sheetOf(COOKIE_ID)));
+  await partOf(page, "Allergènes").getByRole("button", { name: "Détail" }).click();
+  const traces = page
+    .getByRole("dialog", { name: "Allergènes" })
+    .getByRole("list", { name: "Peut contenir, 1" });
+  await expect(traces.getByRole("listitem").locator("b")).toHaveText(["Fruits à coque"]);
+});

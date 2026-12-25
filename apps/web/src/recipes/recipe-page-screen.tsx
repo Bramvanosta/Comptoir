@@ -16,7 +16,7 @@ import { useFullCost } from "./full-cost.ts";
 import { headOf } from "./recipe-heads.ts";
 import { RecipeInspector } from "./recipe-inspector.tsx";
 import { type Component, PageStatus, type RecipeShown, useRecipePage } from "./recipe-page.ts";
-import { type SheetPage, useRecipeSheet } from "./recipe-sheet.ts";
+import { type SheetRead, useRecipeSheet } from "./recipe-sheet.ts";
 import { RecipeSheet } from "./recipe-sheet.tsx";
 import { useRecipeSteps } from "./recipe-steps.ts";
 import { RecipeSteps } from "./recipe-steps.tsx";
@@ -168,9 +168,9 @@ function RecipeSheetOf({
   readonly id: string;
   readonly onRetry: () => void;
 }): ReactElement {
-  const page: SheetPage = useRecipeSheet(id);
+  const { page, readAgain }: SheetRead = useRecipeSheet(id);
   if (page.status === PageStatus.Shown) {
-    return <RecipeSheet shown={page.shown} />;
+    return <RecipeSheet shown={page.shown} onChanged={readAgain} />;
   }
   return <NotShown id={id} status={page.status} onRetry={onRetry} />;
 }

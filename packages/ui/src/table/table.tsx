@@ -21,6 +21,11 @@ export type TableColumn = {
   readonly align?: ColumnAlign;
   /** Without it, the column takes the width the table gives it. */
   readonly width?: ColumnWidth;
+  /**
+   * A column whose head says nothing, as the labels of the rows of a table of figures: its head
+   * is an empty cell rather than a header without words, its label naming it in the code alone.
+   */
+  readonly isHeadEmpty?: boolean;
 };
 
 export type TableRow = {
@@ -114,16 +119,20 @@ export function Table({
       <table aria-label={label}>
         <thead>
           <tr>
-            {columns.map((column) => (
-              <th
-                key={column.label}
-                scope="col"
-                data-align={column.align}
-                data-width={column.width}
-              >
-                {column.label}
-              </th>
-            ))}
+            {columns.map((column) =>
+              column.isHeadEmpty === true ? (
+                <td key={column.label} data-width={column.width} />
+              ) : (
+                <th
+                  key={column.label}
+                  scope="col"
+                  data-align={column.align}
+                  data-width={column.width}
+                >
+                  {column.label}
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>
