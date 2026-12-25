@@ -7,13 +7,18 @@
 //! not contain, said under what is to complete; each component's allergens; the articles to
 //! complete; and its day. A recipe's nutrition values (CPT-26.6): its batch, what each component
 //! brings, its values per 100 g and per piece, its energy by Annex XIV, each exact and written by
-//! the rounding of table 4 of the guidance of the Commission of December 2012.
+//! the rounding of table 4 of the guidance of the Commission of December 2012. A recipe's list of
+//! ingredients (CPT-26.8): its parts in decreasing weight, each base followed by its own in
+//! brackets at any depth, written as runs, bold where the name on the label marks a word or where
+//! the allergens of an article whose name marks none are added; the parts without a weight, last,
+//! and the articles to complete.
 
 mod application;
 mod domain;
 #[cfg(feature = "test-support")]
 pub mod testing;
 
+pub use application::ingredients_list::read_ingredients_list;
 pub use application::ports::{ArticleFactsToLabel, CompositionsToLabel};
 pub use application::recipe_allergens::{LabellingPorts, read_recipe_allergens};
 pub use application::recipe_values::read_recipe_values;
@@ -21,8 +26,10 @@ pub use domain::allergen::{
     Allergen, ArticleAllergens, Cereal, NamedAllergen, Nut, TypedAllergens,
 };
 pub use domain::composition::{
-    ArticleFacts, ArticleId, ComponentContent, ComponentId, ComponentToLabel, Composition, RecipeId,
+    ArticleFacts, ArticleId, ComponentContent, ComponentId, ComponentToLabel, Composition,
+    LabelName, LabelPart, RecipeId,
 };
+pub use domain::ingredients_list::{IngredientPart, IngredientsList, PartWithoutWeight, Run};
 pub use domain::recipe_allergens::{
     ArticleNamed, BroughtBy, ComponentAllergens, ContainedAllergen, RecipeAllergens, RecipeTrace,
 };

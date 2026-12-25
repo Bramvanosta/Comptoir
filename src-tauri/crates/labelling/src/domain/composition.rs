@@ -62,8 +62,8 @@ pub enum ComponentContent {
 }
 
 /// What Labelling reads of an article from Purchasing: its allergens and its traces, and the day
-/// of their latest change; its values per 100 g and the conversions its cost converts with.
-/// CPT-26.8 adds its name on the label.
+/// of their latest change; its values per 100 g and the conversions its cost converts with; its
+/// name on the label (CPT-26.8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleFacts {
     pub article: ArticleId,
@@ -78,6 +78,31 @@ pub struct ArticleFacts {
     /// offer first, then its own: the weight of a piece, of a litre. What a component in pieces
     /// or in litres weighs into the bowl ("The total weight of the ingredients of a recipe").
     pub conversions: Vec<Conversion>,
+    /// Its name on the label, the words it marks to emphasise, a compound article's own list in it
+    /// (AL, choice 5); none while none is typed, its name then standing for it, nothing marked.
+    pub label_name: Option<LabelName>,
+}
+
+/// The name of an article on a label as Purchasing parses it (CPT-26.2), in parts marked to be
+/// emphasised or not: "farine de *blé*" is "farine de " then "blé" marked.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LabelName {
+    /// In their order, none empty.
+    pub parts: Vec<LabelPart>,
+}
+
+/// A part of a name on the label: words as they are written, marked to be emphasised or not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LabelPart {
+    pub text: String,
+    pub marked: bool,
+}
+
+impl LabelName {
+    /// Whether it marks a word to emphasise.
+    pub fn marks_a_word(&self) -> bool {
+        self.parts.iter().any(|part| part.marked)
+    }
 }
 
 impl Composition {

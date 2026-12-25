@@ -240,19 +240,30 @@ fn weight_of_a_base(
 fn ingredients_weight(composition: &Composition, facts: &[ArticleFacts]) -> Option<Ratio> {
     let mut weights = (composition.components.iter())
         .filter(|component| !component.on_demand)
-        .map(|component| match &component.content {
-            ComponentContent::Article(article) => {
-                let facts = facts.iter().find(|known| known.article == *article);
-                weight_of_an_article(&component.quantity, facts)
-            }
-            ComponentContent::Recipe(base) => {
-                let share = share_of_its_batch(&component.quantity, &base.r#yield);
-                weight_of_a_base(&component.quantity, share.as_ref(), base, facts)
-            }
-        })
+        .map(|component| weight_into_the_bowl(component, facts))
         .peekable();
     weights.peek()?;
     weights.try_fold(Ratio::zero(), |sum, weight| Some(sum.plus(&weight?)))
+}
+
+/// What a component puts into the bowl of its recipe in grams, its loss not applied: an article
+/// by its quantity in a mass or converted, a base by its quantity in a mass or by the weight of
+/// its own ingredients for its share of its batch; none when it is not known. The list of
+/// ingredients orders its parts by it (CPT-26.8).
+pub(super) fn weight_into_the_bowl(
+    component: &ComponentToLabel,
+    facts: &[ArticleFacts],
+) -> Option<Ratio> {
+    match &component.content {
+        ComponentContent::Article(article) => {
+            let facts = facts.iter().find(|known| known.article == *article);
+            weight_of_an_article(&component.quantity, facts)
+        }
+        ComponentContent::Recipe(base) => {
+            let share = share_of_its_batch(&component.quantity, &base.r#yield);
+            weight_of_a_base(&component.quantity, share.as_ref(), base, facts)
+        }
+    }
 }
 
 /// The share of its batch a quantity of a base takes: the quantity divided by the yield, both of
