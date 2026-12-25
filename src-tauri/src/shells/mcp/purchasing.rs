@@ -1,12 +1,12 @@
-//! The tools of Purchasing: its articles with their unit prices, an article with its offers and its
-//! variants, the purchase prices of an offer and the suppliers, read in pages; the articles, their
-//! variants, the suppliers, the offers and the purchase prices created and changed, never deleted
-//! (Q-209). Each tool converts its input and calls the same `*_inner` operation as the command of
-//! the application, on the Purchasing the assistant writes (`ComptoirMcp::purchasing`), so every
-//! write is journaled with the name its client declared. An amount or a quantity is taken as the
-//! decimal text a person types, which the operation reads as it reads what the window sends. Beside
-//! the date of each price a read answers stands its age today, `daysOld`, which the window says old
-//! past the days the station sets.
+//! The tools of Purchasing: its articles with their unit prices, an article with its offers, its
+//! variants and its facts for the label (CPT-26.14), the purchase prices of an offer and the
+//! suppliers, read in pages; the articles, their variants, the suppliers, the offers and the
+//! purchase prices created and changed, never deleted (Q-209). Each tool converts its input and
+//! calls the same `*_inner` operation as the command of the application, on the Purchasing the
+//! assistant writes (`ComptoirMcp::purchasing`), so every write is journaled with the name its
+//! client declared. An amount or a quantity is taken as the decimal text a person types, which the
+//! operation reads as it reads what the window sends. Beside the date of each price a read answers
+//! stands its age today, `daysOld`, which the window says old past the days the station sets.
 
 use comptoir_kernel::CalendarDay;
 use rmcp::handler::server::router::tool::ToolRouter;
@@ -28,14 +28,15 @@ use crate::commands::{
     choose_variant_for_article_inner, correct_purchase_price_inner, create_article_inner,
     create_supplier_inner, create_variants_inner, list_articles_inner,
     list_offers_and_variants_of_article_inner, list_purchase_prices_of_offer_inner,
-    list_suppliers_inner, read_article_inner, read_unit_price_of_article_inner,
+    list_suppliers_inner, read_article_facts_with_exact_inner, read_article_inner,
+    read_unit_price_of_article_inner,
 };
 use crate::contract::{
-    Article, ArticleChange, ArticleCreation, ArticleOnItsPage, ArticleType, ArticleUnitPrice,
-    ErrorDto, ListedArticle, ListedSupplier, OfferAddition, OfferChange, OfferWithItsUnitPrice,
-    PreferredOfferChoice, PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection,
-    SupplierChange, SupplierCreation, Unit, Variant, VariantAddition, VariantChange,
-    VariantsCreation, given, present,
+    Article, ArticleChange, ArticleCreation, ArticleFactsRead, ArticleOnItsPage, ArticleType,
+    ArticleUnitPrice, ErrorDto, ExactArticleFacts, ListedArticle, ListedSupplier, OfferAddition,
+    OfferChange, OfferWithItsUnitPrice, PreferredOfferChoice, PurchasePrice, PurchasePriceAddition,
+    PurchasePriceCorrection, SupplierChange, SupplierCreation, TypedValues, Unit, Variant,
+    VariantAddition, VariantChange, VariantsCreation, WithExact, given, present,
 };
 
 /// The purchase prices of one offer, by page.
@@ -107,6 +108,89 @@ pub struct ArticleChangeInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String")]
     pub icon: Option<String>,
+    /// The keys of the allergens of Annex II it contains (`gluten`, `milk`), as `read_article`
+    /// offers them in `facts.form.allergenChoices`, replacing those typed; `[]` for none.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "Vec<String>")]
+    pub allergens: Option<Vec<String>>,
+    /// The keys of the cereals of its gluten (`wheat`), at least one when it contains gluten, as
+    /// `facts.form.cerealChoices` offers them.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "Vec<String>")]
+    pub cereals: Option<Vec<String>>,
+    /// The keys of the nuts of its fruits à coque (`hazelnuts`), at least one when it contains
+    /// them, as `facts.form.nutChoices` offers them.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "Vec<String>")]
+    pub nut_kinds: Option<Vec<String>>,
+    /// The keys of the allergens it may hold as traces, none it contains; `[]` for none.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "Vec<String>")]
+    pub traces: Option<Vec<String>>,
+    /// Its seven values per 100 g, given together with `valuesSource`; `{}` takes its values away.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "ValuesInput")]
+    pub nutrition: Option<ValuesInput>,
+    /// Where its values come from, a key of `facts.form.sourceChoices` (`supplier_label`,
+    /// `reference_table`).
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub values_source: Option<String>,
+    /// Its name on the label, its allergens marked between asterisks (`*beurre* doux`); empty for
+    /// its name.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub label_name: Option<String>,
+}
+
+/// The seven values per 100 g of an article, each a decimal text such as `8,1`, all seven given
+/// together: a value left out is refused `incomplete_values` on its key.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ValuesInput {
+    /// The energy in kcal.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub energy: Option<String>,
+    /// The fat in grams.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub fat: Option<String>,
+    /// Of the fat, the saturates in grams.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub saturates: Option<String>,
+    /// The carbohydrate in grams.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub carbohydrate: Option<String>,
+    /// Of the carbohydrate, the sugars in grams.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub sugars: Option<String>,
+    /// The protein in grams.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub protein: Option<String>,
+    /// The salt in grams.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub salt: Option<String>,
+}
+
+impl From<ValuesInput> for TypedValues {
+    fn from(input: ValuesInput) -> Self {
+        Self {
+            energy: input.energy,
+            fat: input.fat,
+            saturates: input.saturates,
+            carbohydrate: input.carbohydrate,
+            sugars: input.sugars,
+            protein: input.protein,
+            salt: input.salt,
+        }
+    }
 }
 
 /// A new supplier.
@@ -379,7 +463,8 @@ struct AgedPurchasePrice {
     days_old: u32,
 }
 
-/// An article with its unit price today, its offers and its variants.
+/// An article with its unit price today, its offers and its variants, and its facts for the
+/// label with the exact values of its values per 100 g.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ArticleWithItsOffers {
@@ -387,6 +472,8 @@ struct ArticleWithItsOffers {
     unit_price: ArticleUnitPrice,
     offers: Vec<OfferWithItsUnitPrice>,
     variants: Vec<Variant>,
+    #[serde(flatten)]
+    facts: WithExact<ArticleFactsRead, ExactArticleFacts>,
 }
 
 /// The key of the age of a price answered beside its date.
@@ -452,11 +539,13 @@ impl ComptoirMcp {
         let article = read_article_inner(&ports, id).await?;
         let unit_price = read_unit_price_of_article_inner(&ports, id).await?;
         let listed = list_offers_and_variants_of_article_inner(&ports, id).await?;
+        let facts = read_article_facts_with_exact_inner(&ports, id).await?;
         Ok(ArticleWithItsOffers {
             article,
             unit_price,
             offers: listed.offers,
             variants: listed.variants,
+            facts,
         })
     }
 
@@ -513,7 +602,7 @@ impl ComptoirMcp {
         name = "read_article",
         input_schema = input_schema_of::<IdInput>(),
         title = "An article and its offers",
-        description = "One article, its unit price today (or why it has none) and its offers, the preferred one first, each with its supplier, its pack, its details (brand, range, label, link, note), its current price, the unit price it gives, its variant (`variantId`, null for an article without variants) and whether it is the preferred offer of that variant. And its variants (`variants`, none for an article without variants), the variant for the article first: each with its name, how many offers it has, whether it is the variant for the article (whose preferred offer is the article's), its own weights (null where the article's count) and the unit price at its preferred offer (null without offer). Beside the date of a price stands `daysOld`, how many days before today it is. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a quantity under 0,005 reads 0,00 beside its exact ratio. Read only.",
+        description = "One article, its unit price today (or why it has none) and its offers, the preferred one first, each with its supplier, its pack, its details (brand, range, label, link, note), its current price, the unit price it gives, its variant (`variantId`, null for an article without variants) and whether it is the preferred offer of that variant. And its variants (`variants`, none for an article without variants), the variant for the article first: each with its name, how many offers it has, whether it is the variant for the article (whose preferred offer is the article's), its own weights (null where the article's count) and the unit price at its preferred offer (null without offer). And its facts for the label (`facts`, null for a packaging), as its page shows them: its allergens (`state` `not_typed`, said `Pas saisis`, or `typed` with their count, the tags of those it contains, a gluten or fruits à coque followed by its cereals or its nuts (`Gluten (blé)`), and of its traces), its values per 100 g (`not_typed`, or `typed` with their lines and their source, the offer and the day), and in `form` its name on the label as typed, the keys of its allergens, cereals, nuts and traces, its seven values as typed and the key of their source, with every key `change_article` takes (`allergenChoices`, `cerealChoices`, `nutChoices`, `sourceChoices`); `exact.values` gives its seven values as exact numbers, null while they are not typed. Beside the date of a price stands `daysOld`, how many days before today it is. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a quantity under 0,005 reads 0,00 beside its exact ratio. Read only.",
         annotations(
             title = "An article and its offers",
             read_only_hint = true,
@@ -648,7 +737,7 @@ impl ComptoirMcp {
         name = "change_article",
         input_schema = input_schema_of::<ArticleChangeInput>(),
         title = "Change an article",
-        description = "Changes the fields given of an article: its name, its type, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. Its unit stays as it is: another unit is refused on `unit`, as it changes through `change_article_dose`, which says and writes what follows in its offers, its recipes and its packaging. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
+        description = "Changes the fields given of an article: its name, its type, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. Its unit stays as it is: another unit is refused on `unit`, as it changes through `change_article_dose`, which says and writes what follows in its offers, its recipes and its packaging. An article that recipes use as an ingredient cannot become packaging. And its facts for the label, as the sheet of the application takes them: the keys of the allergens it contains (`[]` for none), of the cereals of its gluten and of the nuts of its fruits à coque, at least one each, and of its traces, none it contains, each list given replacing what was typed; its seven values per 100 g (`nutrition`), each a decimal text, given together with `valuesSource` (`{}` takes them away), six refused `incomplete_values`; its name on the label, its allergens between asterisks, empty for its name. A packaging takes none (`not_a_food`). Every recipe that holds it draws its allergens and its values from them. Answers the article, `read_article` reading its facts. Kept in the change journal with your name.",
         annotations(
             title = "Change an article",
             read_only_hint = false,
@@ -672,8 +761,13 @@ impl ComptoirMcp {
             article_type: input.article_type,
             unit: input.unit,
             icon: input.icon,
-            // The facts for the label reach the assistant with CPT-26.14.
-            ..ArticleChange::default()
+            allergens: input.allergens,
+            cereals: input.cereals,
+            nut_kinds: input.nut_kinds,
+            traces: input.traces,
+            nutrition: input.nutrition.map(TypedValues::from),
+            values_source: input.values_source,
+            label_name: input.label_name,
         };
         answer_of(change_article_inner(&self.purchasing().ports().await, input.id, change).await)
     }

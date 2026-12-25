@@ -3312,6 +3312,16 @@ Claude's calls of 2026-12-25, made while building CPT-26.17 where the ticket and
 - **Activité says each field on its line** (G-26.17-1): "Allergènes", "Traces", "Valeurs pour 100 g", "D'après" with the day, and "Nom sur l'étiquette", as every other field of an article is said; the traces first typed with none, or given up with the allergens, say nothing beside the allergens.
 - **The assistant later.** The tools of the assistant give no facts yet; CPT-26.14 gives them.
 
+### The allergens and the values for the assistant and in the export
+
+Claude's calls of 2026-12-25, made while building CPT-26.14 where the ticket and the calls of CPT-26.17, CPT-26.18 and CPT-26.19 leave a detail open; Bram can reverse each.
+
+- **`read_article` answers the facts as the page shows them.** Beside the article, its offers and its variants, `facts` gives the facts the page of the article gives (its allergens with their kinds and its traces, its values with their source, and the form with its name on the label, the keys typed and every key a change takes: the fourteen, the six cereals, the eight nuts and the four sources), `null` for a packaging; `exact.values` gives its seven values as typed, as exact numbers. The assistant reads there the keys it writes, rather than in a list of its own.
+- **`change_article` answers the article as before.** It takes the facts as the command does, each refusal by its kind on its field, and answers the article without its facts, as it did; `read_article` reads them.
+- **`read_recipe_label` answers the tab Étiquette.** Its allergens with what brings each, its traces, its values, its product label with its list and its declaration, what is to complete and what it does not contain, as the tab writes them; `exact` gives its values per 100 g and per piece, the energy in kJ and in kcal and the six others, `null` where the table has no such column. The details of the technical sheet, component by component, are not a tool.
+- **The guide asks the assistant to type from the label.** The topic `purchasing` says to type the facts from the label or the sheet of the product and never guess, an allergen left out being worse than one not typed.
+- **The export carries them unchanged.** `VACUUM INTO` and the import, which copies every table of the schema, carry the tables of CPT-26.16 and the columns of CPT-26.18 as they carry the others: the ticket adds their tests and no code.
+
 ### A recipe's list of ingredients in the core
 
 Claude's calls of 2026-12-25, made while building CPT-26.8 where choices 5, 9, 23 and 24 of "The choices of the tickets of AL", "The reading of the Code de la consommation and of Annex V" and the mockup `AL-M2-nom-sans-marque` leave a detail open; Bram can reverse each.

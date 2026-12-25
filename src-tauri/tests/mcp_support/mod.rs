@@ -33,7 +33,7 @@ pub const NEWER_SCHEMA: i64 = 99_999_999_999_999;
 pub const CLIENT_NAME: &str = "Assistant exemple";
 
 /// The tools of Recipes and of the material cost, by name.
-pub const RECIPES_TOOLS: [&str; 14] = [
+pub const RECIPES_TOOLS: [&str; 15] = [
     "add_component",
     "add_step",
     "change_category",
@@ -48,6 +48,7 @@ pub const RECIPES_TOOLS: [&str; 14] = [
     "move_category",
     "move_step",
     "read_recipe",
+    "read_recipe_label",
 ];
 
 /// The reading tools of M2, by name.

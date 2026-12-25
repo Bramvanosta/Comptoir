@@ -14,11 +14,17 @@
 - **Variants** split an article sold in kinds that cost differently (an example: a flour of two
   types). Each variant has its offers and its preferred offer; one variant is the variant for the
   article, which gives the article its unit price.
+- The **facts for the label** of an ingredient or a product resold: the allergens of Annex II it
+  contains, a gluten with its cereals and fruits à coque with their nuts (an example: "Gluten
+  (blé)"), the allergens it may hold as traces, its seven values per 100 g with their source, and
+  its name on the label, its allergens between asterisks. Until they are typed they are "Pas
+  saisis", which is not "aucun", and every recipe that holds the article is incomplete.
 
 ## Reading
 
 - `list_articles`: every article with its unit price today, or why it has none.
-- `read_article`: one article, its offers with their details, and its variants.
+- `read_article`: one article, its offers with their details, its variants, and its facts for the
+  label with every key `change_article` takes.
 - `list_purchase_prices_of_offer`: the price history of one offer.
 - `list_suppliers`: the suppliers.
 
@@ -60,6 +66,12 @@ reads one, or records an invoice. Tell the person to drop it on Factures.
 ## Writing
 
 - `create_article`, `change_article`.
+- `change_article` also types the facts for the label: `allergens` (`[]` for none), `cereals` and
+  `nutKinds` for a gluten or fruits à coque, `traces`, the seven values of `nutrition` given
+  together with `valuesSource`, and `labelName`. Type them from the label or the sheet of the
+  product, never guess: an allergen left out is worse than one not typed. {product} draws a
+  recipe's allergens and values from its articles (see `recipes`), so typing an article completes
+  every recipe that holds it.
 - `create_supplier`, `change_supplier`.
 - `add_offer` (with `variantId` for an article with variants), `change_offer`,
   `choose_preferred_offer`.

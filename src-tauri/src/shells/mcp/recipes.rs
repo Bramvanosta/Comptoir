@@ -1,6 +1,7 @@
 //! The tools of Recipes and of the material cost: the recipes and the categories read in pages, a
 //! recipe read with its components, its steps, its category and its material cost with what it
-//! misses; a recipe created and changed (its name, its yield, its category), a component and a
+//! misses, and its allergens, values and label (CPT-26.14); a recipe created and changed (its
+//! name, its yield, its category, its weight after baking and its mark), a component and a
 //! step added and changed (a quantity, a loss, a note, the offer or the variant of its article an
 //! ingredient asks for, the text and the times of a step), a recipe duplicated and a step moved, a
 //! category created, changed and moved, never deleted (Q-209). Each tool converts its input and
@@ -9,6 +10,7 @@
 //! declared. A quantity and a loss are taken as decimal texts and handed to the operation as they
 //! were given, which reads them as it reads what a person typed.
 
+use comptoir_labelling::LabellingPorts;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, JsonObject};
@@ -26,12 +28,14 @@ use crate::commands::{
     change_recipe_inner, change_step_inner, create_category_inner, create_recipe_inner,
     duplicate_recipe_inner, list_categories_inner, list_recipes_inner, move_category_inner,
     move_step_inner, read_recipe_cost_and_its_prices_inner, read_recipe_inner,
+    read_recipe_label_with_exact_inner,
 };
 use crate::contract::{
     Category, CategoryChange, CategoryColour, CategoryCreation, CategoryMove, ComponentAddition,
     ComponentChange, DatedPrice, ListedRecipe, Recipe, RecipeChange, RecipeCost, RecipeCreation,
     StepAddition, StepChange, StepMove, given, present,
 };
+use crate::labelling::LabellingOnSqlite;
 use crate::profitability::CostsPorts;
 
 /// A new recipe, without a component.
@@ -88,6 +92,16 @@ pub struct RecipeChangeInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String")]
     pub icon: Option<String>,
+    /// What one piece of a yield in pieces weighs after baking, weighed once, a mass above zero
+    /// such as 100 g: its values per 100 g wait for it; `null` removes it.
+    #[serde(default, deserialize_with = "given")]
+    #[schemars(with = "Option<QuantityInput>")]
+    pub piece_weight_after_baking: Option<Option<QuantityInput>>,
+    /// Whether the recipe is marked without nutrition values, its allergens alone given, such as
+    /// a tea; `false` takes the mark away.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "bool")]
+    pub without_nutrition_values: Option<bool>,
 }
 
 /// A new category of recipes, last of the order.
@@ -524,6 +538,46 @@ impl ComptoirMcp {
         answer_of(read.await)
     }
 
+    /// `read_recipe_label_with_exact_inner`.
+    #[tool(
+        name = "read_recipe_label",
+        input_schema = input_schema_of::<IdInput>(),
+        title = "A recipe's allergens, values and label",
+        description = "The allergens, the values and the label of one recipe, as its tab Étiquette shows them, every word written by the application, which draws them from the facts of the articles it holds at any depth: the allergens it contains (`allergens`), each tag with its cereals or its nuts (`Gluten (blé)`) and what brings it (`broughtBy`), and its traces (`traces`); its values (`values`, `state` `none` for a recipe marked without them, or `drawn` with their table, a column for 100 g and one for a piece); its product label (`label`) with its list of ingredients as runs, the words of an allergen bold, its traces and its declaration; what is to complete before it is whole (`toType`), each article or base with what it misses, or the weight of a piece after baking; and what it does not contain (`notContained`), under what is to complete. `exact` gives its values per 100 g (`perHundredGrams`) and per piece (`perPiece`), the energy in kJ and in kcal and the six others in grams, as exact numbers, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth, each null where the table has no such column. Read only.",
+        annotations(
+            title = "A recipe's allergens, values and label",
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    pub async fn read_recipe_label(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: IdInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let purchasing = self.purchasing().ports().await;
+        let on = LabellingOnSqlite::on(purchasing.unit, self.database(), purchasing.station_time);
+        let (compositions, articles) = (on.compositions(), on.facts());
+        let ports = LabellingPorts {
+            compositions: &compositions,
+            articles: &articles,
+        };
+        answer_of(
+            read_recipe_label_with_exact_inner(
+                ports,
+                purchasing.unit,
+                purchasing.station_time,
+                input.id,
+            )
+            .await,
+        )
+    }
+
     /// `create_recipe_inner`.
     #[tool(
         name = "create_recipe",
@@ -561,7 +615,7 @@ impl ComptoirMcp {
         name = "change_recipe",
         input_schema = input_schema_of::<RecipeChangeInput>(),
         title = "Change a recipe",
-        description = "Changes the fields given of a recipe: its name, its yield given whole with `yieldNoun` (a recipe nested in others keeps the dimension of its yield), its category (`categoryId`, null takes it out of its category), its icon. Answers the recipe as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
+        description = "Changes the fields given of a recipe: its name, its yield given whole with `yieldNoun` (a recipe nested in others keeps the dimension of its yield), its category (`categoryId`, null takes it out of its category), its icon, the weight of a piece after baking of a yield in pieces (`pieceWeightAfterBaking`, a mass above zero, null removes it), which its values per 100 g wait for, and whether it is marked without nutrition values (`withoutNutritionValues`). Answers the recipe as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
         annotations(
             title = "Change a recipe",
             read_only_hint = false,
@@ -584,8 +638,8 @@ impl ComptoirMcp {
             yield_noun: input.yield_noun,
             category_id: input.category_id,
             icon: input.icon,
-            piece_weight_after_baking: None,
-            without_nutrition_values: None,
+            piece_weight_after_baking: input.piece_weight_after_baking,
+            without_nutrition_values: input.without_nutrition_values,
         };
         answer_of(change_recipe_inner(&self.recipes().ports(), input.id, change).await)
     }

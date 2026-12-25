@@ -18,6 +18,7 @@ mod doses;
 mod error;
 mod exact;
 mod exact_forecast;
+mod exact_labelling;
 mod exports;
 mod forecast;
 mod forecast_charges;
@@ -127,6 +128,9 @@ pub use exact_forecast::{
     ExactListedInvestment, ExactListedSale, ExactListedStaffMember, ExactLoan, ExactLowestCash,
     ExactSaleLine, ExactSaleOfTheYear, ExactSaleUnit, ExactScenario, ExactStaffMember,
     ExactWhatIsLeft,
+};
+pub use exact_labelling::{
+    ArticleFactsRead, ExactArticleFacts, ExactArticleValues, ExactRecipeLabel, ExactRecipeValues,
 };
 pub use exports::LastExportShown;
 pub use forecast::{

@@ -21,9 +21,9 @@ use super::recipe_draft::with_its_first_letter;
 use super::venue::venue_name_of;
 use crate::contract::{
     AllergenBrought, AllergenTag, ComponentAllergensShown, ComponentValuesShown, ErrorDto,
-    FactsTone, LabelRun, LabelValues, ProductLabel, RecipeAllergensShown, RecipeLabelShown,
-    RecipeValuesShown, SheetAllergens, SheetValues, ToType, ToTypeIn, ValuesRow, ValuesTable,
-    sentence_of,
+    ExactRecipeLabel, ExactRecipeValues, FactsTone, LabelRun, LabelValues, ProductLabel,
+    Ratio as ExactRatio, RecipeAllergensShown, RecipeLabelShown, RecipeValuesShown, SheetAllergens,
+    SheetValues, ToType, ToTypeIn, ValuesRow, ValuesTable, WithExact, sentence_of,
 };
 use crate::labelling::ReadOnce;
 
@@ -370,6 +370,27 @@ where
     V: VenueReading<Error = E>,
     E: Display,
 {
+    Ok(
+        read_recipe_label_with_exact_inner(ports, venue, station_time, id)
+            .await?
+            .shown,
+    )
+}
+
+/// The tab Étiquette of the recipe as `read_recipe_label_inner` reads it, with the exact values of
+/// its values per 100 g and per piece beside it (CPT-26.14).
+pub async fn read_recipe_label_with_exact_inner<C, A, V, E>(
+    ports: LabellingPorts<'_, C, A>,
+    venue: &V,
+    station_time: &dyn StationTime,
+    id: Uuid,
+) -> Result<WithExact<RecipeLabelShown, ExactRecipeLabel>, ErrorDto>
+where
+    C: CompositionsToLabel<Error = E>,
+    A: ArticleFactsToLabel<Error = E>,
+    V: VenueReading<Error = E>,
+    E: Display,
+{
     let once = ReadOnce::over(ports.compositions, ports.articles);
     let drawn = drawn(&once, id).await?.ok_or_else(|| unknown_recipe(id))?;
     let list = read_ingredients_list(
@@ -433,7 +454,14 @@ where
         venue_name_of(venue).await?,
         station_time,
     );
-    Ok(RecipeLabelShown {
+    let exact = ExactRecipeLabel {
+        per_hundred_grams: values.and_then(|values| match &values.per_hundred_grams {
+            PerHundredGrams::Given(hundred) => Some(exact_values(hundred)),
+            PerHundredGrams::WaitsForTheWeightAfterBaking | PerHundredGrams::NotAMass => None,
+        }),
+        per_piece: values.and_then(|values| values.per_piece.as_ref().map(exact_values)),
+    };
+    let shown = RecipeLabelShown {
         allergens_shown: format!(
             "{}, tirés des composants",
             count_of_the_fourteen(allergens.contained.len())
@@ -447,7 +475,22 @@ where
         to_type,
         not_contained_shown,
         not_contained: not_contained_tags(allergens),
-    })
+    };
+    Ok(WithExact { shown, exact })
+}
+
+/// Values as the core draws them, each an exact ratio, the energy in kJ and in kcal by Annex XIV.
+fn exact_values(values: &NutritionValues) -> ExactRecipeValues {
+    ExactRecipeValues {
+        energy_kj: ExactRatio::of(&values.energy_kj()),
+        energy_kcal: ExactRatio::of(&values.energy_kcal()),
+        fat: ExactRatio::of(&values.fat),
+        saturates: ExactRatio::of(&values.saturates),
+        carbohydrate: ExactRatio::of(&values.carbohydrate),
+        sugars: ExactRatio::of(&values.sugars),
+        protein: ExactRatio::of(&values.protein),
+        salt: ExactRatio::of(&values.salt),
+    }
 }
 
 /// The product label as it prints: its name, its list, its traces, its values declared with the

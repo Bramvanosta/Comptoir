@@ -14,9 +14,10 @@ Call `guide` with `topic` set to one of them:
 - `conventions`: the rules every tool follows (numbers, dates and ages, pages, identifiers,
   refusals, the change journal), and how to read the journal and the requests. Read it before your
   first write.
-- `purchasing`: articles, suppliers, offers, variants and purchase prices, the supplier report,
-  and the invoices and the spending per supplier.
-- `recipes`: recipes, categories, components, steps, and the material cost.
+- `purchasing`: articles and their allergens and values, suppliers, offers, variants and purchase
+  prices, the supplier report, and the invoices and the spending per supplier.
+- `recipes`: recipes, categories, components, steps, the material cost, and a recipe's allergens,
+  values and label.
 - `profitability`: the venue and its settings, fixed charges, appliances, channels, selling prices,
   the full cost and the margins.
 - `forecast`: the forecast over three years, its sales, charges, investments and financing, its

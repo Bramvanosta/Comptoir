@@ -1880,7 +1880,7 @@
         "readOnlyHint": false,
         "title": "Change an article"
       },
-      "description": "Changes the fields given of an article: its name, its type, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. Its unit stays as it is: another unit is refused on `unit`, as it changes through `change_article_dose`, which says and writes what follows in its offers, its recipes and its packaging. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
+      "description": "Changes the fields given of an article: its name, its type, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. Its unit stays as it is: another unit is refused on `unit`, as it changes through `change_article_dose`, which says and writes what follows in its offers, its recipes and its packaging. An article that recipes use as an ingredient cannot become packaging. And its facts for the label, as the sheet of the application takes them: the keys of the allergens it contains (`[]` for none), of the cereals of its gluten and of the nuts of its fruits à coque, at least one each, and of its traces, none it contains, each list given replacing what was typed; its seven values per 100 g (`nutrition`), each a decimal text, given together with `valuesSource` (`{}` takes them away), six refused `incomplete_values`; its name on the label, its allergens between asterisks, empty for its name. A packaging takes none (`not_a_food`). Every recipe that holds it draws its allergens and its values from them. Answers the article, `read_article` reading its facts. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "ArticleType": {
@@ -1920,11 +1920,60 @@
               "piece"
             ],
             "type": "string"
+          },
+          "ValuesInput": {
+            "additionalProperties": false,
+            "description": "The seven values per 100 g of an article, each a decimal text such as `8,1`, all seven given together: a value left out is refused `incomplete_values` on its key.",
+            "properties": {
+              "carbohydrate": {
+                "description": "The carbohydrate in grams.",
+                "type": "string"
+              },
+              "energy": {
+                "description": "The energy in kcal.",
+                "type": "string"
+              },
+              "fat": {
+                "description": "The fat in grams.",
+                "type": "string"
+              },
+              "protein": {
+                "description": "The protein in grams.",
+                "type": "string"
+              },
+              "salt": {
+                "description": "The salt in grams.",
+                "type": "string"
+              },
+              "saturates": {
+                "description": "Of the fat, the saturates in grams.",
+                "type": "string"
+              },
+              "sugars": {
+                "description": "Of the carbohydrate, the sugars in grams.",
+                "type": "string"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "allergens": {
+            "description": "The keys of the allergens of Annex II it contains (`gluten`, `milk`), as `read_article` offers them in `facts.form.allergenChoices`, replacing those typed; `[]` for none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cereals": {
+            "description": "The keys of the cereals of its gluten (`wheat`), at least one when it contains gluten, as `facts.form.cerealChoices` offers them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "icon": {
             "description": "The key of its icon in the catalogue of the icons, as an article read gives it (`beurre`, `citron`).",
             "type": "string"
@@ -1932,6 +1981,10 @@
           "id": {
             "description": "The identifier of the article, as a tool gave it.",
             "format": "uuid",
+            "type": "string"
+          },
+          "labelName": {
+            "description": "Its name on the label, its allergens marked between asterisks (`*beurre* doux`); empty for its name.",
             "type": "string"
           },
           "litreWeight": {
@@ -1948,6 +2001,17 @@
           "name": {
             "type": "string"
           },
+          "nutKinds": {
+            "description": "The keys of the nuts of its fruits à coque (`hazelnuts`), at least one when it contains them, as `facts.form.nutChoices` offers them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "nutrition": {
+            "$ref": "#/$defs/ValuesInput",
+            "description": "Its seven values per 100 g, given together with `valuesSource`; `{}` takes its values away."
+          },
           "pieceWeight": {
             "anyOf": [
               {
@@ -1959,11 +2023,22 @@
             ],
             "description": "What a piece of it weighs; `null` removes it."
           },
+          "traces": {
+            "description": "The keys of the allergens it may hold as traces, none it contains; `[]` for none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "type": {
             "$ref": "#/$defs/ArticleType"
           },
           "unit": {
             "$ref": "#/$defs/Unit"
+          },
+          "valuesSource": {
+            "description": "Where its values come from, a key of `facts.form.sourceChoices` (`supplier_label`, `reference_table`).",
+            "type": "string"
           }
         },
         "required": [
@@ -3463,7 +3538,7 @@
         "readOnlyHint": false,
         "title": "Change a recipe"
       },
-      "description": "Changes the fields given of a recipe: its name, its yield given whole with `yieldNoun` (a recipe nested in others keeps the dimension of its yield), its category (`categoryId`, null takes it out of its category), its icon. Answers the recipe as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
+      "description": "Changes the fields given of a recipe: its name, its yield given whole with `yieldNoun` (a recipe nested in others keeps the dimension of its yield), its category (`categoryId`, null takes it out of its category), its icon, the weight of a piece after baking of a yield in pieces (`pieceWeightAfterBaking`, a mass above zero, null removes it), which its values per 100 g wait for, and whether it is marked without nutrition values (`withoutNutritionValues`). Answers the recipe as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -3518,6 +3593,21 @@
           },
           "name": {
             "type": "string"
+          },
+          "pieceWeightAfterBaking": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QuantityInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What one piece of a yield in pieces weighs after baking, weighed once, a mass above zero such as 100 g: its values per 100 g wait for it; `null` removes it."
+          },
+          "withoutNutritionValues": {
+            "description": "Whether the recipe is marked without nutrition values, its allergens alone given, such as a tea; `false` takes the mark away.",
+            "type": "boolean"
           },
           "yield": {
             "$ref": "#/$defs/QuantityInput",
@@ -6303,7 +6393,7 @@
         "readOnlyHint": true,
         "title": "An article and its offers"
       },
-      "description": "One article, its unit price today (or why it has none) and its offers, the preferred one first, each with its supplier, its pack, its details (brand, range, label, link, note), its current price, the unit price it gives, its variant (`variantId`, null for an article without variants) and whether it is the preferred offer of that variant. And its variants (`variants`, none for an article without variants), the variant for the article first: each with its name, how many offers it has, whether it is the variant for the article (whose preferred offer is the article's), its own weights (null where the article's count) and the unit price at its preferred offer (null without offer). Beside the date of a price stands `daysOld`, how many days before today it is. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a quantity under 0,005 reads 0,00 beside its exact ratio. Read only.",
+      "description": "One article, its unit price today (or why it has none) and its offers, the preferred one first, each with its supplier, its pack, its details (brand, range, label, link, note), its current price, the unit price it gives, its variant (`variantId`, null for an article without variants) and whether it is the preferred offer of that variant. And its variants (`variants`, none for an article without variants), the variant for the article first: each with its name, how many offers it has, whether it is the variant for the article (whose preferred offer is the article's), its own weights (null where the article's count) and the unit price at its preferred offer (null without offer). And its facts for the label (`facts`, null for a packaging), as its page shows them: its allergens (`state` `not_typed`, said `Pas saisis`, or `typed` with their count, the tags of those it contains, a gluten or fruits à coque followed by its cereals or its nuts (`Gluten (blé)`), and of its traces), its values per 100 g (`not_typed`, or `typed` with their lines and their source, the offer and the day), and in `form` its name on the label as typed, the keys of its allergens, cereals, nuts and traces, its seven values as typed and the key of their source, with every key `change_article` takes (`allergenChoices`, `cerealChoices`, `nutChoices`, `sourceChoices`); `exact.values` gives its seven values as exact numbers, null while they are not typed. Beside the date of a price stands `daysOld`, how many days before today it is. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a quantity under 0,005 reads 0,00 beside its exact ratio. Read only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -6875,6 +6965,33 @@
       },
       "name": "read_recipe",
       "title": "A recipe and its material cost"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "A recipe's allergens, values and label"
+      },
+      "description": "The allergens, the values and the label of one recipe, as its tab Étiquette shows them, every word written by the application, which draws them from the facts of the articles it holds at any depth: the allergens it contains (`allergens`), each tag with its cereals or its nuts (`Gluten (blé)`) and what brings it (`broughtBy`), and its traces (`traces`); its values (`values`, `state` `none` for a recipe marked without them, or `drawn` with their table, a column for 100 g and one for a piece); its product label (`label`) with its list of ingredients as runs, the words of an allergen bold, its traces and its declaration; what is to complete before it is whole (`toType`), each article or base with what it misses, or the weight of a piece after baking; and what it does not contain (`notContained`), under what is to complete. `exact` gives its values per 100 g (`perHundredGrams`) and per piece (`perPiece`), the energy in kJ and in kcal and the six others in grams, as exact numbers, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth, each null where the table has no such column. Read only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "read_recipe_label",
+      "title": "A recipe's allergens, values and label"
     },
     {
       "annotations": {

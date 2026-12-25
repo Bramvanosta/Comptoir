@@ -718,3 +718,75 @@ fn cpt_27_34_ac1_the_writing_tools_of_the_forecast_say_whether_they_change_an_ob
         "{flat}"
     );
 }
+
+/// CPT-26.14 AC1: `read_recipe_label` has a title and `readOnlyHint` true, and the snapshot holds
+/// it with the new fields of `read_article`, `change_article` and `change_recipe`; the topics
+/// `purchasing` and `recipes` name them and say that the application draws a recipe's allergens
+/// from its articles.
+#[test]
+fn cpt_26_14_ac1_read_recipe_label_is_read_only_and_the_snapshot_holds_the_facts_for_the_label() {
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        let tool = |name: &str| {
+            tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"))
+        };
+        let label = tool("read_recipe_label");
+        let title = label["title"].as_str().unwrap_or_default();
+        assert!(!title.is_empty(), "read_recipe_label has a title");
+        let annotations = &label["annotations"];
+        assert_eq!(annotations["title"], title);
+        assert_eq!(annotations["readOnlyHint"], true);
+        assert_eq!(annotations["destructiveHint"], false);
+        assert_eq!(annotations["idempotentHint"], true);
+        assert_eq!(annotations["openWorldHint"], false);
+        let read_article = tool("read_article")["description"]
+            .as_str()
+            .unwrap_or_default();
+        for said in [
+            "`facts`",
+            "`cerealChoices`",
+            "`nutChoices`",
+            "`exact.values`",
+        ] {
+            assert!(read_article.contains(said), "read_article says {said}");
+        }
+        let change = &tool("change_article")["inputSchema"]["properties"];
+        for field in [
+            "allergens",
+            "cereals",
+            "nutKinds",
+            "traces",
+            "nutrition",
+            "valuesSource",
+            "labelName",
+        ] {
+            assert!(change.get(field).is_some(), "change_article takes {field}");
+        }
+        let recipe = &tool("change_recipe")["inputSchema"]["properties"];
+        for field in ["pieceWeightAfterBaking", "withoutNutritionValues"] {
+            assert!(recipe.get(field).is_some(), "change_recipe takes {field}");
+        }
+    }
+    let product = comptoir_lib::PRODUCT_NAME;
+    let recipes = Topic::Recipes.text();
+    assert!(
+        quoted_in(&recipes).contains("read_recipe_label"),
+        "{recipes}"
+    );
+    let purchasing = Topic::Purchasing.text();
+    for topic in [&recipes, &purchasing] {
+        let said = topic.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            said.contains(&format!("{product} draws a recipe's allergens")),
+            "{topic}"
+        );
+        assert!(said.contains("from its articles"), "{topic}");
+    }
+    assert!(
+        quoted_in(&purchasing).contains("change_article"),
+        "{purchasing}"
+    );
+}

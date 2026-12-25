@@ -116,3 +116,35 @@ async fn cpt_27_34_ac1_the_topic_forecast_names_the_tools_that_write_the_forecas
         assert!(forecast.contains(section), "{section}");
     }
 }
+
+/// CPT-26.14 AC1: the guide answers the topics `purchasing` and `recipes` naming the tools of the
+/// facts for the label, each saying that the application draws a recipe's allergens from its
+/// articles.
+#[tokio::test]
+async fn cpt_26_14_ac1_the_topics_purchasing_and_recipes_name_the_tools_of_the_allergens_and_the_values()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    data_at_the_current_schema(folder.path()).await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let purchasing = text_of(&client, json!({"topic": "purchasing"})).await;
+    let recipes = text_of(&client, json!({"topic": "recipes"})).await;
+    closed(client).await;
+
+    assert_eq!(purchasing, Topic::Purchasing.text());
+    assert_eq!(recipes, Topic::Recipes.text());
+    for tool in ["read_article", "change_article"] {
+        assert!(purchasing.contains(&format!("`{tool}`")), "{tool}");
+    }
+    for tool in ["read_recipe_label", "change_article", "change_recipe"] {
+        assert!(recipes.contains(&format!("`{tool}`")), "{tool}");
+    }
+    let product = comptoir_lib::PRODUCT_NAME;
+    for topic in [&purchasing, &recipes] {
+        let said = topic.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            said.contains(&format!("{product} draws a recipe's allergens")),
+            "{topic}"
+        );
+    }
+}

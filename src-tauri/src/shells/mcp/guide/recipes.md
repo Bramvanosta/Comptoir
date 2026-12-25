@@ -21,11 +21,23 @@ unit prices: each line, the total, the cost per unit of its yield, and what it m
 without a price, a quantity that does not convert) with every path to it through nested recipes.
 It lists each purchase price the cost uses with its `daysOld`.
 
+## The allergens, the values and the label
+
+{product} draws a recipe's allergens from its articles, at any depth through its nested recipes,
+and its values per 100 g and per piece from their values and the weights of its components; it
+computes every figure and writes every word, and the assistant computes none. `read_recipe_label`
+answers them as the tab Étiquette shows them: each allergen with what brings it, the traces, the
+values, the list of ingredients, and what is to complete (`toType`): an article whose allergens or
+values are not typed, typed through `change_article`, or the weight of a piece after baking, typed
+through `change_recipe` (`pieceWeightAfterBaking`). A recipe marked without nutrition values
+(`withoutNutritionValues`) gives its allergens alone.
+
 ## Reading
 
 - `list_recipes`: the recipes with their yield and category.
 - `list_categories`: the categories in their order.
 - `read_recipe`: one recipe and its material cost.
+- `read_recipe_label`: one recipe's allergens, values and label.
 
 ## Writing
 
