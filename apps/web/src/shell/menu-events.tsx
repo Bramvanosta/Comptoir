@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { ScreenAction } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
-import { ACTION_OF, MENU_ITEM_EVENT, type MenuItem } from "./menu-items.ts";
+import { ACTION_OF, CHECK_OF, MENU_ITEM_EVENT, type MenuItem } from "./menu-items.ts";
 
 /** The id of the item an event of the menus carries, or nothing for another event. */
 export function chosenItemOf(event: Event): string | undefined {
@@ -36,6 +36,8 @@ export function listenToTheMenus(onChosen: (id: string) => void): () => void {
 type Doing = {
   readonly item: MenuItem;
   readonly run: { readonly current: (() => void) | undefined };
+  /** Whether the screen shows what the item opens, which checks an item that takes a check. */
+  readonly isChecked: boolean;
 };
 
 type MenuItems = {
@@ -45,17 +47,26 @@ type MenuItems = {
 
 const MenuItemsOfTheScreens = createContext<MenuItems | undefined>(undefined);
 
-/** The actions applying, in the order of the core's words, each once. */
+/**
+ * The actions applying, in the order of the core's words, each once: those of the items the
+ * screens do, then those that check the items they say are checked.
+ */
 function applyingOf(doings: readonly Doing[]): readonly ScreenAction[] {
-  const applying = new Set(doings.map(({ item }) => ACTION_OF[item]));
-  return Object.values(ACTION_OF).filter((action) => applying.has(action));
+  const applying = new Set([
+    ...doings.map(({ item }) => ACTION_OF[item]),
+    ...doings.filter(({ isChecked }) => isChecked).map(({ item }) => CHECK_OF[item]),
+  ]);
+  return [...Object.values(ACTION_OF), ...Object.values(CHECK_OF)].filter((action) =>
+    applying.has(action),
+  );
 }
 
 /**
  * The menus on the window's side: an item chosen in the menu bar runs what the screen shown does
  * for it, the one mounted last when two do; an item no screen does is left alone. The shell is
  * told which items that wait for a screen apply each time that changes, and greys the others; at
- * first none applies, as the shell builds them.
+ * first none applies, as the shell builds them. An item that takes a check is told again once
+ * chosen, since macOS turns its mark itself on a click.
  */
 export function MenuItemsProvider({ children }: { readonly children: ReactNode }): ReactElement {
   const doings = useRef<Doing[]>([]);
@@ -98,6 +109,9 @@ export function MenuItemsProvider({ children }: { readonly children: ReactNode }
           .reverse()
           .find(({ item }) => item === id)
           ?.run.current?.();
+        if (id in CHECK_OF) {
+          desktopApi.enableMenuItems(told.current).catch(() => undefined);
+        }
       }),
     [],
   );
@@ -108,9 +122,14 @@ export function MenuItemsProvider({ children }: { readonly children: ReactNode }
 /**
  * Says that the screen does an item of the menu bar while it is mounted, and what: chosen in the
  * menu or by its keys, the item runs `run`, the latest given. With `run` undefined the item does
- * not apply here, and one that waits for a screen is greyed.
+ * not apply here, and one that waits for a screen is greyed. `isChecked` says the screen shows
+ * what the item opens, which checks an item that takes a check.
  */
-export function useMenuItem(item: MenuItem, run: (() => void) | undefined): void {
+export function useMenuItem(
+  item: MenuItem,
+  run: (() => void) | undefined,
+  { isChecked = false }: { readonly isChecked?: boolean } = {},
+): void {
   const items = useContext(MenuItemsOfTheScreens);
   const latest = useRef(run);
   useEffect(() => {
@@ -121,8 +140,8 @@ export function useMenuItem(item: MenuItem, run: (() => void) | undefined): void
     if (items === undefined || !isDone) {
       return;
     }
-    const doing: Doing = { item, run: latest };
+    const doing: Doing = { item, run: latest, isChecked };
     items.add(doing);
     return () => items.remove(doing);
-  }, [items, item, isDone]);
+  }, [items, item, isDone, isChecked]);
 }

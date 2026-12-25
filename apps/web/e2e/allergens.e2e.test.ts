@@ -127,3 +127,49 @@ test("CPT-26.7 AC1, AC2: the tartelette's sheet says « 3 sur 14 », « Gluten (
     .getByRole("list", { name: "Peut contenir, 1" });
   await expect(traces.getByRole("listitem").locator("b")).toHaveText(["Fruits à coque"]);
 });
+
+// The tab Étiquette of a recipe (CPT-26.9), on the example data: the tartelette, its citron vert
+// not typed. Every word and figure the journey reads is the core's.
+
+const labelOf = (id: string) => `/recettes/${id}/etiquette`;
+const labelPartOf = (page: Page, title: string) =>
+  page
+    .locator(".recipe-label > .ui-section")
+    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+
+test("CPT-26.9 AC1: the tartelette's tab says « 3 sur 14, tirés des composants » with what brings « Gluten (blé) », « Œufs » and « Lait », the seven values for 100 g and a piece, and in its inspector the label, « Incomplet » « Citron vert » with « Saisir » and « Ne contient pas » « 11, sous réserve de Citron vert »", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address(sheetOf(TART_ID)));
+  await page.getByRole("radio", { name: "Étiquette" }).click();
+  await expect(page).toHaveURL(new RegExp(`${labelOf(TART_ID)}$`, "u"));
+
+  const allergens = labelPartOf(page, "Allergènes");
+  await expect(allergens.locator(".ui-section-meta")).toHaveText("3 sur 14, tirés des composants");
+  await expect(allergens.getByRole("listitem")).toHaveText([
+    "Gluten (blé)Crème citron, pâte sucrée, par farine T55",
+    "ŒufsCrème citron, pâte sucrée, meringue italienne, par oeufs entiers liquides",
+    "LaitCrème citron, pâte sucrée, beurre doux 82 % pour les moules, par beurre doux 82 %",
+  ]);
+  const values = page.getByRole("table", { name: "Valeurs nutritionnelles" });
+  await expect(values.locator("thead th")).toHaveText(["Pour 100 g", "Une pièce"]);
+  await expect(values.locator("tbody tr")).toHaveCount(7);
+  await expect(values.locator("tbody tr").first()).toHaveText("Énergie494 kcal494 kcal");
+
+  const inspector = page.getByRole("region", { name: "Inspecteur de l'étiquette" });
+  await expect(inspector.getByRole("heading")).toHaveText([
+    "Étiquette produit",
+    "Incomplet",
+    "Ne contient pas",
+  ]);
+  await expect(inspector.locator(".ui-section-meta")).toHaveText([
+    "70 × 42,3 mm",
+    "11, sous réserve de Citron vert",
+  ]);
+  await expect(inspector.locator(".recipe-label-paper b").first()).toHaveText("Ingrédients : ");
+  await expect(inspector.locator(".ui-line")).toHaveText([
+    /^Citron vertallergènes et valeurs pas saisis\s*Saisir$/u,
+  ]);
+  await checkAndKeepScreen(page, { screen: "recipe", state: "label-journey" });
+});

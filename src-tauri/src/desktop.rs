@@ -532,10 +532,11 @@ pub(crate) fn context_menu(handle: &AppHandle, entries: &[Entry]) -> tauri::Resu
     Ok(menu)
 }
 
-/// Greys or enables each item of the bar by its id, as `menu::menu_items_enabled` answers.
+/// Greys or enables each item of the bar by its id, and checks or unchecks each a screen checks,
+/// as `commands::enable_menu_items_inner` answers.
 pub(crate) fn enable_menu_items(
     handle: &AppHandle,
-    enabled: &[(String, bool)],
+    shown: &crate::commands::MenuItemsShown,
 ) -> tauri::Result<()> {
     let Some(bar) = handle.menu() else {
         return Ok(());
@@ -544,9 +545,16 @@ pub(crate) fn enable_menu_items(
         let Some(submenu) = kind.as_submenu() else {
             continue;
         };
-        for (id, is_enabled) in enabled {
-            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(id.as_str()) {
-                item.set_enabled(*is_enabled)?;
+        for (id, is_enabled) in &shown.enabled {
+            match submenu.get(id.as_str()) {
+                Some(MenuItemKind::MenuItem(item)) => item.set_enabled(*is_enabled)?,
+                Some(MenuItemKind::Check(item)) => item.set_enabled(*is_enabled)?,
+                _ => {}
+            }
+        }
+        for (id, is_checked) in &shown.checked {
+            if let Some(MenuItemKind::Check(item)) = submenu.get(id.as_str()) {
+                item.set_checked(*is_checked)?;
             }
         }
     }
@@ -623,7 +631,7 @@ fn native_entry(handle: &AppHandle, entry: &Entry) -> tauri::Result<Box<dyn IsMe
                 handle,
                 item.id.as_str(),
                 &item.title,
-                true,
+                item.applies_on.is_none(),
                 item.behaviour == Behaviour::Checked,
                 item.shortcut,
             )?),

@@ -305,7 +305,7 @@ test("CPT-07.7 AC1, CPT-25.19 AC1: the sheet is drawn as its mockup: in the tool
   await expect(toolbar.getByRole("button", { name: "Précédent" })).toBeVisible();
   // The mode switch, a separator, then "Imprimer", in the mockup's order.
   await expect(toolbar.locator(".ui-toolbar-actions > *")).toHaveText([
-    "Fiche techniqueÉdition",
+    "Fiche techniqueÉditionÉtiquette",
     "",
     "Imprimer",
   ]);
@@ -387,7 +387,11 @@ test("CPT-07.7 AC2, CPT-26.7: nothing on the sheet changes the recipe and no cos
   await expect
     .poll(() => buttonsOf(page))
     .toEqual(["Précédent", "Suivant", "Imprimer", "Détail", "Saisir", "Détail"]);
-  await expect(modeSwitch(page).getByRole("radio")).toHaveText(["Fiche technique", "Édition"]);
+  await expect(modeSwitch(page).getByRole("radio")).toHaveText([
+    "Fiche technique",
+    "Édition",
+    "Étiquette",
+  ]);
   await expect(modeSwitch(page).getByRole("radio", { name: "Fiche technique" })).toBeChecked();
   await expect(page.getByRole("main")).not.toContainText("€");
   await expect(page.getByRole("main")).not.toContainText("Coût");
@@ -538,7 +542,11 @@ test("CPT-07.7: on a system whose window cannot print, as the core says, the she
   await expect
     .poll(() => buttonsOf(page))
     .toEqual(["Précédent", "Suivant", "Détail", "Saisir", "Détail"]);
-  await expect(modeSwitch(page).getByRole("radio")).toHaveText(["Fiche technique", "Édition"]);
+  await expect(modeSwitch(page).getByRole("radio")).toHaveText([
+    "Fiche technique",
+    "Édition",
+    "Étiquette",
+  ]);
 });
 
 test("CPT-07.7: the mode switch opens the editing of the recipe and back its sheet, the focus kept on the mode chosen", async ({

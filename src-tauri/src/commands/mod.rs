@@ -194,7 +194,9 @@ pub use kwh_price::{
     correct_kwh_price_inner, read_kwh_price_inner, read_kwh_price_with_exact_inner,
     remove_kwh_price_inner, set_kwh_price_inner,
 };
-pub use menus::{enable_menu_items_inner, open_component_menu_inner, open_recipe_card_menu_inner};
+pub use menus::{
+    MenuItemsShown, enable_menu_items_inner, open_component_menu_inner, open_recipe_card_menu_inner,
+};
 pub use moves::{
     ArticleMergeAsked, OfferMoveAsked, merge_articles_inner, move_offer_inner,
     preview_article_merge_inner, preview_offer_move_inner,

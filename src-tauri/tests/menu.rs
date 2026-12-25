@@ -21,7 +21,7 @@ use comptoir_lib::export::EXPORT_MENU_ITEM;
 use comptoir_lib::import::IMPORT_MENU_ITEM;
 use comptoir_lib::menu::{
     APPLICATION_SUBMENU, Behaviour, CHECK_FOR_UPDATES_MENU_ITEM, Entry, FILES_SUBMENU,
-    MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, NativeItem,
+    LABEL_MENU_ITEM, MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, NativeItem,
     PROFITABILITY_MENU_ITEM, Presentation, RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM,
     Submenu, VIEW_SUBMENU, about_shown, is_sent_to_the_window, keys_of, keys_shown, menu_bar,
     menu_bar_showing,
@@ -125,6 +125,7 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
                     "Rentabilité",
                     "Activité",
                     "Fiche technique ou édition",
+                    "Étiquette",
                     "Plein écran",
                 ]),
             ),
@@ -173,6 +174,7 @@ fn cpt_25_27_ac1_the_items_of_the_application_have_their_shortcuts_in_their_menu
                     "Rentabilité ⌘3",
                     "Activité ⌘4",
                     "Fiche technique ou édition ⌘E",
+                    "Étiquette ⌥⌘E",
                 ]),
             ),
             ("Fenêtre".to_string(), Vec::new()),
@@ -439,15 +441,16 @@ fn cpt_25_27_ac2_every_item_of_the_application_but_the_export_the_import_and_reg
     assert!(!is_sent_to_the_window(NativeItem::Quit.id()));
     assert!(!is_sent_to_the_window("an-example-of-an-unknown-item"));
     assert!(is_sent_to_the_window("recipe-card:duplicate"));
+    assert!(is_sent_to_the_window(LABEL_MENU_ITEM));
 }
 
 #[test]
 fn cpt_25_27_ac2_the_items_a_screen_waits_for_are_greyed_but_those_it_says_apply() {
-    let enabled = enable_menu_items_inner(vec![ScreenAction::AddStep, ScreenAction::Search])
+    let shown = enable_menu_items_inner(vec![ScreenAction::AddStep, ScreenAction::Search])
         .expect("the items");
 
     assert_eq!(
-        enabled,
+        shown.enabled,
         vec![
             ("print-sheet".to_string(), false),
             ("add-component".to_string(), false),
@@ -457,10 +460,49 @@ fn cpt_25_27_ac2_the_items_a_screen_waits_for_are_greyed_but_those_it_says_apply
             ("delete".to_string(), false),
             ("search".to_string(), true),
             ("sheet-or-editing".to_string(), false),
+            ("label".to_string(), false),
         ]
     );
+    assert_eq!(shown.checked, vec![("label".to_string(), false)]);
     let none = enable_menu_items_inner(Vec::new()).expect("the items");
-    assert!(none.iter().all(|(_, is_enabled)| !is_enabled), "{none:?}");
+    assert!(
+        none.enabled.iter().all(|(_, is_enabled)| !is_enabled),
+        "{none:?}"
+    );
+}
+
+#[test]
+fn cpt_26_9_ac5_etiquette_applies_on_a_recipe_and_is_checked_while_its_tab_shows() {
+    let view = menu_bar()
+        .into_iter()
+        .find(|submenu| submenu.id == VIEW_SUBMENU)
+        .expect("Présentation");
+    let label = view
+        .items()
+        .find(|item| item.id == LABEL_MENU_ITEM)
+        .expect("Étiquette")
+        .clone();
+    assert_eq!(label.behaviour, Behaviour::Unchecked);
+    assert_eq!(keys_of(LABEL_MENU_ITEM).as_deref(), Some("⌥⌘E"));
+
+    let on_the_sheet = enable_menu_items_inner(vec![
+        ScreenAction::PrintSheet,
+        ScreenAction::SheetOrEditing,
+        ScreenAction::Label,
+    ])
+    .expect("the items");
+    assert!(on_the_sheet.enabled.contains(&("label".to_string(), true)));
+    assert_eq!(on_the_sheet.checked, vec![("label".to_string(), false)]);
+
+    let on_the_tab = enable_menu_items_inner(vec![
+        ScreenAction::PrintSheet,
+        ScreenAction::SheetOrEditing,
+        ScreenAction::Label,
+        ScreenAction::LabelShown,
+    ])
+    .expect("the items");
+    assert!(on_the_tab.enabled.contains(&("label".to_string(), true)));
+    assert_eq!(on_the_tab.checked, vec![("label".to_string(), true)]);
 }
 
 #[test]
@@ -621,6 +663,7 @@ async fn cpt_14_8_ac4_presentation_has_the_channels_the_core_lists_the_one_chose
         presentation_titles(&at_first.presentation),
         owned(&[
             "Fiche technique ou édition ⌘E",
+            "Étiquette ⌥⌘E",
             "Marge sur le canal ›",
             "  Salon de thé",
             "  Commande",
@@ -661,6 +704,7 @@ async fn cpt_14_8_ac4_presentation_has_the_channels_the_core_lists_the_one_chose
         presentation_titles(&chosen.presentation),
         owned(&[
             "Fiche technique ou édition ⌘E",
+            "Étiquette ⌥⌘E",
             "Marge sur le canal ›",
             "  Salon de thé",
             "  Commande",
@@ -695,6 +739,7 @@ fn cpt_14_8_ac4_without_a_channel_marge_sur_le_canal_is_empty() {
         presentation_titles(&Presentation::at_first()),
         owned(&[
             "Fiche technique ou édition ⌘E",
+            "Étiquette ⌥⌘E",
             "Marge sur le canal ›",
             "—",
             "Plein écran",

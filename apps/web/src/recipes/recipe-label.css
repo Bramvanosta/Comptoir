@@ -1,0 +1,50 @@
+/* The tab Étiquette of a recipe (CPT-26.9, `AL-etiquette`): its parts apart as Prune A's sections
+   are in the content; in the inspector, each part 24 points under a hairline after the one
+   before, and the product label on its paper. */
+.recipe-label {
+  min-width: 0;
+}
+
+/* What a recipe marked without values means, in the callout. */
+.recipe-label-without-values {
+  margin: 0;
+}
+
+.recipe-label-inspector > .ui-section + .ui-section {
+  margin-top: var(--space-24);
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--line);
+}
+
+/* The product label as it prints, 236 points wide on its paper, which stays light: its name, its
+   list, its traces, its declaration and its foot, 7 points apart. */
+.recipe-label-paper {
+  box-sizing: border-box;
+  width: 236px;
+  max-width: 100%;
+  padding: 14px;
+  border-radius: var(--radius-4);
+  background: var(--print-paper);
+  box-shadow: var(--shadow-label);
+  color: var(--print-fg);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.recipe-label-paper > p {
+  margin: 0;
+}
+
+.recipe-label-paper > p + p {
+  margin-top: 7px;
+}
+
+.recipe-label-name {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.recipe-label-foot {
+  color: var(--print-sub);
+}

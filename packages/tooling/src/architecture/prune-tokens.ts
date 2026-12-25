@@ -69,6 +69,9 @@ const APPLICATION = `/* What the application keeps of its own. */
      and the sheet laid on the page */
   --print-fg: #111111; --print-sub: #6a5a66; --print-muted: #555555; --print-line: #999999;
   --shadow-print: 0 10px 30px -12px rgba(0,0,0,.3);
+  /* a label laid on the screen as it prints (CPT-26.9): its paper, and its edge and shadow */
+  --print-paper: #ffffff;
+  --shadow-label: 0 0 0 1px var(--line), 0 2px 8px rgba(0,0,0,.08);
   /* the focus ring of every control, its gap, and the ring of a control on the side colour */
   --focus-ring: 2px solid var(--focus); --focus-ring-offset: 2px;
   --focus-ring-on-side: 2px solid var(--side-fg);

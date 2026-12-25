@@ -27,6 +27,7 @@ export const MenuItem = {
   Profitability: "profitability",
   Activity: "activity",
   SheetOrEditing: "sheet-or-editing",
+  Label: "label",
 } as const;
 export type MenuItem = (typeof MenuItem)[keyof typeof MenuItem];
 
@@ -49,4 +50,13 @@ export const ACTION_OF: Partial<Record<MenuItem, ScreenAction>> = {
   [MenuItem.Delete]: "delete",
   [MenuItem.Search]: "search",
   [MenuItem.SheetOrEditing]: "sheet_or_editing",
+  [MenuItem.Label]: "label",
+};
+
+/**
+ * The action of a screen that checks an item, the core's word for it: the shell checks such an
+ * item while a screen says it shows what the item opens, and unchecks it otherwise.
+ */
+export const CHECK_OF: Partial<Record<MenuItem, ScreenAction>> = {
+  [MenuItem.Label]: "label_shown",
 };

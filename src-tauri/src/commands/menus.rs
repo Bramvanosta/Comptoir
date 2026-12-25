@@ -3,14 +3,27 @@
 //! item comes back to the window as the event `menu::MENU_ITEM_EVENT`.
 
 use crate::contract::{ComponentMenu, ErrorDto, RecipeCardMenu, ScreenAction};
-use crate::menu::{Entry, component_menu, menu_items_enabled, recipe_card_menu};
+use crate::menu::{
+    Entry, component_menu, menu_items_checked, menu_items_enabled, recipe_card_menu,
+};
 
-/// Each item of the bar that waits for a screen, by its id, enabled when it is among the actions
-/// the screen shown says apply, greyed otherwise.
-pub fn enable_menu_items_inner(
-    applying: Vec<ScreenAction>,
-) -> Result<Vec<(String, bool)>, ErrorDto> {
-    Ok(menu_items_enabled(&applying))
+/// The items of the bar the screen shown changes, by their ids.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MenuItemsShown {
+    /// Each item that waits for a screen, enabled when it is among the actions the screen shown
+    /// says apply, greyed otherwise.
+    pub enabled: Vec<(String, bool)>,
+    /// Each item a screen checks, checked when the screen shown says it, unchecked otherwise.
+    pub checked: Vec<(String, bool)>,
+}
+
+/// The items of the bar the screen shown greys, enables, checks or unchecks, from the actions it
+/// says apply.
+pub fn enable_menu_items_inner(applying: Vec<ScreenAction>) -> Result<MenuItemsShown, ErrorDto> {
+    Ok(MenuItemsShown {
+        enabled: menu_items_enabled(&applying),
+        checked: menu_items_checked(&applying),
+    })
 }
 
 /// The menu of a right click on a recipe card, with the categories it offers.
@@ -30,16 +43,17 @@ pub mod tauri_commands {
 
     use crate::contract::{ComponentMenu, ErrorDto, RecipeCardMenu, ScreenAction};
 
-    /// Greys the items of the bar that do not apply to the screen shown and enables those that do.
-    /// A menu Tauri could not change is only logged: the screen has nothing to say of it.
+    /// Greys the items of the bar that do not apply to the screen shown and enables those that do,
+    /// and checks those the screen says are checked. A menu Tauri could not change is only logged:
+    /// the screen has nothing to say of it.
     #[tauri::command]
     #[specta::specta]
     pub async fn enable_menu_items(
         app: AppHandle,
         applying: Vec<ScreenAction>,
     ) -> Result<(), ErrorDto> {
-        let enabled = super::enable_menu_items_inner(applying)?;
-        if let Err(error) = crate::desktop::enable_menu_items(&app, &enabled) {
+        let shown = super::enable_menu_items_inner(applying)?;
+        if let Err(error) = crate::desktop::enable_menu_items(&app, &shown) {
             eprintln!("comptoir: the items of the menu bar were not changed: {error}");
         }
         Ok(())

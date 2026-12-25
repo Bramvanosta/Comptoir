@@ -4,8 +4,9 @@
 use serde::Deserialize;
 use specta::Type;
 
-/// An item of the menu bar that applies on some screens only, greyed on the others: the screen
-/// shown says which apply (`enable_menu_items`).
+/// An item of the menu bar that applies on some screens only, greyed on the others, or that is
+/// checked on some screens only: the screen shown says which apply and which are checked
+/// (`enable_menu_items`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum ScreenAction {
@@ -25,6 +26,10 @@ pub enum ScreenAction {
     Search,
     /// Fiche technique ou édition, on the page of a recipe.
     SheetOrEditing,
+    /// Étiquette, on the page of a recipe.
+    Label,
+    /// The tab Étiquette of a recipe shown, which checks "Étiquette".
+    LabelShown,
 }
 
 /// A category a recipe card's menu offers under "Changer de catégorie", by its identifier and its

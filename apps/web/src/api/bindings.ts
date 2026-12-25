@@ -151,8 +151,9 @@ export const commands = {
 	/**  The results of "Aller à" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
 	/**
-	 *  Greys the items of the bar that do not apply to the screen shown and enables those that do.
-	 *  A menu Tauri could not change is only logged: the screen has nothing to say of it.
+	 *  Greys the items of the bar that do not apply to the screen shown and enables those that do,
+	 *  and checks those the screen says are checked. A menu Tauri could not change is only logged:
+	 *  the screen has nothing to say of it.
 	 */
 	enableMenuItems: (applying: ScreenAction[], options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("enable_menu_items", { applying }, options)),
 	/**
@@ -5126,8 +5127,9 @@ export type ScenarioValueChoice = {
 export type ScenarioValueTyped = "percentage" | "number" | "months" | "amount";
 
 /**
- *  An item of the menu bar that applies on some screens only, greyed on the others: the screen
- *  shown says which apply (`enable_menu_items`).
+ *  An item of the menu bar that applies on some screens only, greyed on the others, or that is
+ *  checked on some screens only: the screen shown says which apply and which are checked
+ *  (`enable_menu_items`).
  */
 export type ScreenAction = 
 /**  Imprimer la fiche technique, on the page of a recipe. */
@@ -5145,7 +5147,11 @@ export type ScreenAction =
 /**  Rechercher, on a list that has a search field. */
 "search" | 
 /**  Fiche technique ou édition, on the page of a recipe. */
-"sheet_or_editing";
+"sheet_or_editing" | 
+/**  Étiquette, on the page of a recipe. */
+"label" | 
+/**  The tab Étiquette of a recipe shown, which checks "Étiquette". */
+"label_shown";
 
 /**
  *  A result: what it opens or runs, the key of its icon, its name, and its detail written

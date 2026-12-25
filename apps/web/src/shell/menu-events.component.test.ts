@@ -132,6 +132,7 @@ test("CPT-25.27 AC2: a recipe in editing tells the shell that the items of a rec
     "duplicate",
     "delete",
     "sheet_or_editing",
+    "label",
   ]);
   await openTheTart(page, "menu-items");
   await expect.poll(() => told.length).toBeGreaterThan(0);
@@ -148,7 +149,7 @@ test("CPT-25.27 AC2: a recipe in editing tells the shell that the items of a rec
   await page.keyboard.press("Escape");
 
   // Fiche technique ou édition (⌘E): the other mode, whose items apply in their turn.
-  const onTheSheet = answerTheItemsApplying(page, ["print_sheet", "sheet_or_editing"]);
+  const onTheSheet = answerTheItemsApplying(page, ["print_sheet", "sheet_or_editing", "label"]);
   answerTheSheet(page);
   await chooseInTheMenu(page, MenuItem.SheetOrEditing);
   await expect(page).toHaveURL(new RegExp(`${SHEET_OF_THE_TART}$`, "u"));

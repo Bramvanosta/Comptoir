@@ -52,6 +52,7 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   // One screen at the path of each mode of a recipe: the same element, so that the switch keeps it.
   { path: Path.Recipe, area: Area.Recipes, isSplit: true, element: <RecipePageScreen /> },
   { path: Path.RecipeSheet, area: Area.Recipes, isSplit: true, element: <RecipePageScreen /> },
+  { path: Path.RecipeLabel, area: Area.Recipes, isSplit: true, element: <RecipePageScreen /> },
   // One screen at the path of Articles and at that of an article, whose row it selects: the same
   // element, so that choosing a row keeps it.
   { path: Path.Purchasing, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },

@@ -14,7 +14,7 @@ import {
   TextTone,
   ToolbarSeparator,
 } from "@comptoir/ui";
-import { type ReactElement, useEffect } from "react";
+import { type ReactElement, type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link, useLocation, useNavigate } from "react-router";
 import { badgeOfArticle, TYPE_SHOWN } from "../purchasing/article-types.ts";
@@ -217,14 +217,21 @@ function usePrint(isAvailable: boolean): void {
 }
 
 /**
- * The toolbar of the sheet: back and forward, the recipe's own icon in the hue of its category,
- * its name, its category and its batch; the mode switch, then "Imprimer" where the core says the
- * window prints.
+ * The toolbar of a recipe read, its technical sheet or its tab Étiquette: back and forward, the
+ * recipe's own icon in the hue of its category, its name, its category and its batch; the mode
+ * switch, then what the mode adds.
  */
-function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
+export function RecipeReadingToolbar({
+  shown,
+  mode,
+  children,
+}: {
+  readonly shown: SheetShown;
+  readonly mode: RecipeMode;
+  readonly children?: ReactNode;
+}): ReactElement {
   const { t } = useTranslation();
   const { sheet, categories } = shown;
-  usePrint(sheet.printAvailable);
   const category = categoryOf(categories, sheet.categoryId);
   const subtitle =
     category === undefined
@@ -234,7 +241,19 @@ function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
   useHeadKept(sheet.id, { name: sheet.name, subtitle, badge });
   return (
     <ScreenToolbar title={sheet.name} subtitle={subtitle} isReachedFromAList badge={badge}>
-      <RecipeModeSwitch recipeId={sheet.id} mode={RecipeMode.Sheet} />
+      <RecipeModeSwitch recipeId={sheet.id} mode={mode} />
+      {children}
+    </ScreenToolbar>
+  );
+}
+
+/** The toolbar of the sheet, "Imprimer" after the mode switch where the core says the window prints. */
+function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
+  const { t } = useTranslation();
+  const { sheet } = shown;
+  usePrint(sheet.printAvailable);
+  return (
+    <RecipeReadingToolbar shown={shown} mode={RecipeMode.Sheet}>
       {sheet.printAvailable ? (
         <>
           <ToolbarSeparator />
@@ -244,7 +263,7 @@ function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
           </Button>
         </>
       ) : null}
-    </ScreenToolbar>
+    </RecipeReadingToolbar>
   );
 }
 
