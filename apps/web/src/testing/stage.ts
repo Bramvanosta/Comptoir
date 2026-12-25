@@ -85,6 +85,9 @@ export const Screen = {
   RecipeChannels: { name: "recipe-channels", path: Path.Recipe },
   // The technical sheet of one recipe (CPT-07.7), at the path the test gives.
   RecipeSheet: { name: "recipe-sheet", path: Path.RecipeSheet },
+  // The tab Étiquette of one recipe (CPT-26.9), at the path the test gives: `recipe-<state>`, as
+  // the evidence names them.
+  RecipeLabel: { name: "recipe", path: Path.RecipeLabel },
   // The entries of Rentabilité (CPT-12.6), each until its screen.
   ProfitabilityChannels: { name: "profitability-channels", path: Path.Channels },
   ProfitabilityVenue: { name: "profitability-venue", path: Path.Venue },

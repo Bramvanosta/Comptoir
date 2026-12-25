@@ -15,6 +15,8 @@ import { RecipeHeader } from "./recipe-header.tsx";
 import { useFullCost } from "./full-cost.ts";
 import { headOf } from "./recipe-heads.ts";
 import { RecipeInspector } from "./recipe-inspector.tsx";
+import { type LabelRead, useRecipeLabel } from "./recipe-label.ts";
+import { RecipeLabel } from "./recipe-label.tsx";
 import { type Component, PageStatus, type RecipeShown, useRecipePage } from "./recipe-page.ts";
 import { type SheetRead, useRecipeSheet } from "./recipe-sheet.ts";
 import { RecipeSheet } from "./recipe-sheet.tsx";
@@ -175,6 +177,21 @@ function RecipeSheetOf({
   return <NotShown id={id} status={page.status} onRetry={onRetry} />;
 }
 
+/** The tab Étiquette of the recipe of the identifier given: nothing while it loads, then it. */
+function RecipeLabelOf({
+  id,
+  onRetry,
+}: {
+  readonly id: string;
+  readonly onRetry: () => void;
+}): ReactElement {
+  const { page, readAgain }: LabelRead = useRecipeLabel(id);
+  if (page.status === PageStatus.Shown) {
+    return <RecipeLabel shown={page.shown} onChanged={readAgain} />;
+  }
+  return <NotShown id={id} status={page.status} onRetry={onRetry} />;
+}
+
 /** The page of the recipe of the identifier given: nothing while it loads, then the recipe. */
 function RecipePageOf({
   id,
@@ -242,15 +259,17 @@ function CreatedFromAPhoto({ said }: { readonly said: string }): ReactElement | 
 }
 
 /**
- * The page of a recipe in its two modes, each at its path: in editing (CPT-07.6, CPT-25.17), its
+ * The page of a recipe in its three modes, each at its path: in editing (CPT-07.6, CPT-25.17), its
  * name and its yield changed in its toolbar, its components changed on their rows, its steps
  * under them, and its full cost in the inspector, read again after each change; as its technical sheet (CPT-07.7), read and printed, without
- * a cost. The mode switch of each opens the other; in editing the menu of the recipe sits beside it
+ * a cost; as its tab Étiquette (CPT-26.9), its allergens, its values and its product label. The
+ * mode switch of each opens the others; in editing the menu of the recipe sits beside it
  * (CPT-07.12).
  */
 export function RecipePageScreen(): ReactElement {
   const { id = "" } = useParams();
   const isSheet = useMatch(Path.RecipeSheet) !== null;
+  const isLabel = useMatch(Path.RecipeLabel) !== null;
   // Each try mounts the page again, which asks the core again; another recipe or another mode is
   // another page.
   const [tries, setTries] = useState(0);
@@ -258,6 +277,9 @@ export function RecipePageScreen(): ReactElement {
   const created = createdFromAPhotoIn(useLocation().state);
   if (isSheet) {
     return <RecipeSheetOf key={`sheet-${id}-${tries}`} id={id} onRetry={retry} />;
+  }
+  if (isLabel) {
+    return <RecipeLabelOf key={`label-${id}-${tries}`} id={id} onRetry={retry} />;
   }
   return (
     <RecipePageOf

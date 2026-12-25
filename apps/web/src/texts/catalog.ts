@@ -318,9 +318,10 @@ export const catalog = {
     // The two modes of the page of a recipe (CPT-07.7): its technical sheet, to read and to print,
     // and its editing.
     mode: {
-      label: "Mode de la recette",
+      name: "Mode de la recette",
       sheet: "Fiche technique",
       editing: "Édition",
+      label: "Étiquette",
     },
     // The technical sheet of a recipe and its printed page (CPT-07.7), every count, quantity,
     // time and day written by the core.
@@ -354,6 +355,20 @@ export const catalog = {
         // saisies`.
         quantityAndWhy: "{{quantity}}, {{why}}",
       },
+    },
+    // The tab Étiquette of a recipe (CPT-26.9): every count, figure and sentence written by the
+    // core, the headings here.
+    label: {
+      allergens: "Allergènes",
+      mayContain: "Peut contenir",
+      values: "Valeurs",
+      valuesTitle: "Valeurs nutritionnelles",
+      // Opens the yield's form in Édition, where a recipe is marked without nutrition values.
+      modify: "Modifier",
+      inspector: "Inspecteur de l'étiquette",
+      productLabel: "Étiquette produit",
+      incomplete: "Incomplet",
+      notContained: "Ne contient pas",
     },
     // The chip of the category of a recipe and its popover: the choice of a category.
     category: {

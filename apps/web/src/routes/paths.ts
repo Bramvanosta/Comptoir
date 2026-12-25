@@ -11,6 +11,8 @@ export const Path = {
   Recipe: "/recettes/:id",
   /** The technical sheet of one recipe (CPT-07.7), the other mode of its page. */
   RecipeSheet: "/recettes/:id/fiche",
+  /** The tab Étiquette of one recipe (CPT-26.9), its third mode: its allergens, values and label. */
+  RecipeLabel: "/recettes/:id/etiquette",
   /** Articles (CPT-06.5, CPT-25.20), the first sub-entry of Achats: the entry Achats leads there. */
   Purchasing: "/achats",
   /** Fournisseurs (CPT-06.6), the second sub-entry of Achats. */

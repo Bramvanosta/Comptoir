@@ -75,7 +75,7 @@ type TypeIn = (opens: ToTypeIn, from?: Detail) => void;
 const ShieldCheckIcon = iconOfKey("shield-check", TriangleAlertIcon);
 
 /** An allergen in a tag, with its icon: contained, or a trace outlined. */
-function AllergenTagShown({
+export function AllergenTagShown({
   tag,
   tone = TagTone.Quiet,
 }: {
@@ -90,7 +90,7 @@ function AllergenTagShown({
 }
 
 /** Tags one after the other, wrapping, 6 points apart. */
-function Tags({ children }: { readonly children: ReactNode }): ReactElement {
+export function Tags({ children }: { readonly children: ReactNode }): ReactElement {
   return <div className="recipe-facts-tags">{children}</div>;
 }
 
@@ -105,12 +105,12 @@ function TypeInButton({ onPress }: { readonly onPress: () => void }): ReactEleme
 }
 
 /** Each thing to type, a line in the warn tone, what it misses under it, with "Saisir". */
-function ToTypeLines({
+export function ToTypeLines({
   toType,
   onTypeIn,
 }: {
   readonly toType: readonly ToType[];
-  readonly onTypeIn: TypeIn;
+  readonly onTypeIn: (opens: ToTypeIn) => void;
 }): ReactElement | null {
   if (toType.length === 0) {
     return null;
@@ -248,7 +248,7 @@ function badgeOfAComponent(shown: SheetShown, id: string): RowBadge {
 }
 
 /** An allergen and what brings it, in the hue of what it contains or, a trace, in grey. */
-function BroughtRow({
+export function BroughtRow({
   brought,
   colour,
 }: {
@@ -405,7 +405,7 @@ const TONE_OF: Readonly<Record<FactsTone, RowTone>> = {
 };
 
 /** The values table, its seven rows, the columns the core gives (`Pour 100 g`, `Une pièce`). */
-function ValuesTableShown({ table }: { readonly table: ValuesTable }): ReactElement {
+export function ValuesTableShown({ table }: { readonly table: ValuesTable }): ReactElement {
   const { t } = useTranslation();
   return (
     <Table
@@ -539,16 +539,78 @@ function useDetail(id: string): {
   return { open, show, close };
 }
 
-/** The article whose sheet "Modifier" is open over the recipe, and the detail it was opened from. */
-type Editing = { readonly article: ArticleOnItsPage; readonly from: Detail | undefined };
+/** The article whose sheet "Modifier" is open over the recipe, and where it was opened from. */
+type Editing<From> = { readonly article: ArticleOnItsPage; readonly from: From | undefined };
+
+/**
+ * What "Saisir" opens, for a screen of a recipe: the sheet "Modifier" of an article over the
+ * recipe, once the core has read it; a base on its tab Étiquette (AL, choice 21); the yield's
+ * form in Édition for the weight after baking (choice 13). `leave` runs before an article's sheet
+ * opens, `comeBack` once it closes with where it was opened from, `onSaved` once it is saved.
+ */
+export function useTypeIn<From>({
+  recipeId,
+  onSaved,
+  leave,
+  comeBack,
+}: {
+  readonly recipeId: string;
+  readonly onSaved: () => void;
+  readonly leave?: () => void;
+  readonly comeBack?: (from: From) => void;
+}): {
+  readonly typeIn: (opens: ToTypeIn, from?: From) => void;
+  readonly articleSheet: ReactElement | null;
+} {
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState<Editing<From> | undefined>(undefined);
+  const typeIn = (opens: ToTypeIn, from?: From): void => {
+    switch (opens.kind) {
+      case "article":
+        leave?.();
+        void sent(() => answerOrError(desktopApi.readArticle(opens.articleId))).then((read) => {
+          if ("data" in read && read.data.facts !== null) {
+            setEditing({ article: read.data, from });
+          } else if (from !== undefined) {
+            comeBack?.(from);
+          }
+        });
+        return;
+      case "base":
+        void navigate(generatePath(Path.RecipeLabel, { id: opens.recipeId }));
+        return;
+      case "yield":
+        void navigate(generatePath(Path.Recipe, { id: recipeId }), { state: YIELD_ASKED });
+        return;
+    }
+  };
+  const closeTheArticle = (): void => {
+    const from = editing?.from;
+    setEditing(undefined);
+    if (from !== undefined) {
+      comeBack?.(from);
+    }
+  };
+  const articleSheet =
+    editing === undefined || editing.article.facts === null ? null : (
+      <ArticleAllergensSheet
+        article={editing.article}
+        facts={editing.article.facts}
+        isOpen
+        onOpenChange={(isOpen) => (isOpen ? undefined : closeTheArticle())}
+        onSaved={onSaved}
+      />
+    );
+  return { typeIn, articleSheet };
+}
 
 /**
  * The allergens and the values of a recipe in the narrow column of its technical sheet, under "À
  * peser" (CPT-26.7, `AL-fiche`, M1, M4 and M5 of `SCREENS_AL`), each with "Détail", which opens its
  * sheet over the technical sheet, closed by "Fermer". "Saisir" opens the sheet "Modifier" of an
  * article over the recipe, a detail it was pressed in giving way to it and coming back once it
- * closes; a base opens its own technical sheet, the tab Étiquette waiting for CPT-26.9 (G-26.7-3);
- * the weight after baking opens the yield's form in Édition (AL, choices 13 and 21). Once an
+ * closes; a base opens on its tab Étiquette; the weight after baking opens the yield's form in
+ * Édition (AL, choices 13 and 21). Once an
  * article is saved, the column and the detail are read again. Every word, figure and tone is the
  * core's.
  */
@@ -561,41 +623,16 @@ export function RecipeFacts({
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { sheet } = shown;
   const allergensOpener = useRef<HTMLButtonElement | null>(null);
   const valuesOpener = useRef<HTMLButtonElement | null>(null);
   const { open, show, close } = useDetail(sheet.id);
-  const [editing, setEditing] = useState<Editing | undefined>(undefined);
-
-  const typeIn: TypeIn = (opens, from) => {
-    switch (opens.kind) {
-      case "article":
-        close();
-        void sent(() => answerOrError(desktopApi.readArticle(opens.articleId))).then((read) => {
-          if ("data" in read && read.data.facts !== null) {
-            setEditing({ article: read.data, from });
-          } else if (from !== undefined) {
-            show(from);
-          }
-        });
-        return;
-      case "base":
-        void navigate(generatePath(Path.RecipeSheet, { id: opens.recipeId }));
-        return;
-      case "yield":
-        void navigate(generatePath(Path.Recipe, { id: sheet.id }), { state: YIELD_ASKED });
-        return;
-    }
-  };
-
-  const closeTheArticle = (): void => {
-    const from = editing?.from;
-    setEditing(undefined);
-    if (from !== undefined) {
-      show(from);
-    }
-  };
+  const { typeIn, articleSheet } = useTypeIn<Detail>({
+    recipeId: sheet.id,
+    onSaved: onChanged,
+    leave: close,
+    comeBack: show,
+  });
 
   const actions = (
     <SheetActions>
@@ -647,15 +684,7 @@ export function RecipeFacts({
         ) : null}
         {actions}
       </Sheet>
-      {editing === undefined || editing.article.facts === null ? null : (
-        <ArticleAllergensSheet
-          article={editing.article}
-          facts={editing.article.facts}
-          isOpen
-          onOpenChange={(isOpen) => (isOpen ? undefined : closeTheArticle())}
-          onSaved={onChanged}
-        />
-      )}
+      {articleSheet}
     </>
   );
 }
