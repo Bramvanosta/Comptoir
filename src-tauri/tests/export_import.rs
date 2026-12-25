@@ -2,7 +2,8 @@
 //! through the operations of the application: a component on demand (CPT-14.13), and the invoices
 //! of the example data with their lines, their files and the labels confirmed (CPT-29.10), and the
 //! forecast of the example data with its sales, its charges, its scenarios and its entries
-//! (CPT-27.35). Examples of a fictional tea room and of a fictional pastry shop.
+//! (CPT-27.35), and the facts of its articles for the label and the weights of its recipes after
+//! baking (CPT-26.14). Examples of a fictional tea room and of a fictional pastry shop.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod forecast_support;
@@ -637,6 +638,87 @@ async fn cpt_27_35_ac4_a_scenario_of_five_changes_compares_with_the_base_as_it_d
             .any(|row| row["cells"][2]["text"] != json!("aucun")),
         "the scenario changes the figures: {scenario_read}"
     );
+}
+
+/// The tables of the facts of an article for its label (CPT-26.16): its allergens and its traces,
+/// the cereals and the nuts of its allergens, and its values per 100 g.
+const TABLES_OF_THE_FACTS: [&str; 3] = [
+    "article_allergen",
+    "article_allergen_kind",
+    "article_values",
+];
+
+/// The tab Étiquette of the recipe, read as the application reads it, as JSON.
+async fn label_of(station: &ForecastStation, recipe: Uuid) -> Value {
+    use comptoir_labelling::LabellingPorts;
+    use comptoir_lib::commands::read_recipe_label_inner;
+    use comptoir_lib::labelling::LabellingOnSqlite;
+    let purchasing = station.purchasing.ports().await;
+    let on = LabellingOnSqlite::on(purchasing.unit, &station.database, purchasing.station_time);
+    let (compositions, articles) = (on.compositions(), on.facts());
+    let ports = LabellingPorts {
+        compositions: &compositions,
+        articles: &articles,
+    };
+    json_of(
+        read_recipe_label_inner(ports, purchasing.unit, purchasing.station_time, recipe)
+            .await
+            .expect("the label read"),
+    )
+}
+
+/// How many rows of a table hold a value in the column.
+async fn holding(database: &Database, table: &str, column: &str) -> i64 {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT count(*) FROM \"{table}\" WHERE \"{column}\" IS NOT NULL"
+    )))
+    .fetch_one(database.pool())
+    .await
+    .expect("the rows counted")
+}
+
+/// CPT-26.14 AC4: the example data exported then imported into an empty station holds the
+/// allergens of its articles with their cereals and nuts, their traces, their values, their names
+/// on the label and the weights of its recipes after baking, under their identifiers, byte for
+/// byte as exported; and the tartelette's label reads as it did.
+#[tokio::test]
+async fn cpt_26_14_ac4_the_allergens_the_values_and_the_weights_are_exported_and_imported_under_their_identifiers()
+ {
+    use comptoir_example_data::recipe_id;
+    let exported = ForecastStation::loaded(LoadOptions::default()).await;
+    let before = label_of(&exported, recipe_id::TARTELETTE).await;
+
+    let imported = exported_and_imported(&exported).await;
+
+    for table in TABLES_OF_THE_FACTS.iter().chain(&["article", "recipe"]) {
+        let rows = rows_of(&imported.database, table).await;
+        assert!(!rows.is_empty(), "{table} holds the set's");
+        assert_eq!(rows, rows_of(&exported.database, table).await, "{table}");
+    }
+    let kinds: Vec<String> =
+        sqlx::query_scalar("SELECT kind FROM article_allergen_kind ORDER BY kind")
+            .fetch_all(imported.database.pool())
+            .await
+            .expect("the kinds");
+    assert!(kinds.contains(&"wheat".to_string()), "{kinds:?}");
+    let traces: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM article_allergen WHERE presence = 'trace'")
+            .fetch_one(imported.database.pool())
+            .await
+            .expect("the traces");
+    assert!(traces > 0, "the set holds traces");
+    for (table, column) in [
+        ("article", "label_name"),
+        ("recipe", "piece_weight_after_baking_numerator"),
+    ] {
+        assert!(
+            holding(&imported.database, table, column).await > 0,
+            "{table}.{column}"
+        );
+    }
+    let after = label_of(&imported, recipe_id::TARTELETTE).await;
+    assert_eq!(after, before);
+    assert_eq!(after["allergens"][0]["tag"]["shown"], "Gluten (blé)");
 }
 
 /// The day of the imports of these tests, at the station.

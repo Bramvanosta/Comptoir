@@ -10,7 +10,9 @@
 //! (CPT-11.5 AC5). Brought to the last migration before the invoices, imported, it holds no
 //! invoice, and an invoice dropped then is read (CPT-29.10 AC5). Brought to the last migration
 //! before the forecast, imported, it holds its data and no forecast, and Prévisionnel says what the
-//! forecast needs before it starts (CPT-27.35 AC3).
+//! forecast needs before it starts (CPT-27.35 AC3). Brought to the last migration before the
+//! allergens and the values of an article, imported, every article of it is not typed (CPT-26.14
+//! AC4).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod forecast_support;
@@ -1353,6 +1355,109 @@ async fn cpt_27_35_ac3_an_export_before_the_forecast_imports_its_data_without_a_
         ],
         "{forecast}"
     );
+}
+
+/// The last migration before the allergens and the values of an article (CPT-26.16,
+/// `0046_add_allergens_and_values_to_article.sql`).
+const BEFORE_THE_ALLERGENS: i64 = 45;
+
+/// The export of the fixture brought to the last migration before the allergens and the values
+/// of an article, as a version before CPT-26.16 would have written it.
+async fn an_export_before_the_allergens(folder: &Path) -> PathBuf {
+    let file = the_older_export(folder).await;
+    let before = sqlx::migrate::Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|migration| migration.version <= BEFORE_THE_ALLERGENS)
+            .cloned()
+            .collect(),
+    );
+    let options = SqliteConnectOptions::new()
+        .filename(&file)
+        .foreign_keys(true)
+        .journal_mode(SqliteJournalMode::Delete);
+    let mut connection = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the export opens");
+    before
+        .run(&mut connection)
+        .await
+        .expect("the export before the allergens");
+    let tables: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name LIKE 'article_allergen%'",
+    )
+    .fetch_one(&mut connection)
+    .await
+    .expect("its tables");
+    assert_eq!(tables, 0, "the export holds no table of the allergens");
+    connection.close().await.expect("the export closes");
+    file
+}
+
+/// CPT-26.14 AC4: an export made before the migration of the allergens and the values of an
+/// article, imported into an empty station, gives the station its articles every one not typed:
+/// no allergen, no value, no name on the label, each ingredient "Pas saisis" on its page, its
+/// allergens and its values.
+#[tokio::test]
+async fn cpt_26_14_ac4_an_export_before_the_allergens_imports_with_every_article_not_typed() {
+    use comptoir_lib::commands::read_article_on_its_page_inner;
+    let folder = TempDir::new().expect("a folder");
+    let file = an_export_before_the_allergens(folder.path()).await;
+    let station = an_empty_station().await;
+
+    station
+        .database
+        .import_into_empty(&file, import_day())
+        .await
+        .unwrap_or_else(|e| panic!("the import: {e}"));
+
+    let ports = station.purchasing.ports().await;
+    let articles = json_of(list_articles_inner(&ports).await.expect("the articles"));
+    let articles = articles["articles"].as_array().expect("the articles");
+    assert!(!articles.is_empty(), "the export holds articles");
+    let mut ingredients = 0;
+    for article in articles {
+        let id = id_of(article["id"].as_str().expect("an identifier"));
+        let page = json_of(
+            read_article_on_its_page_inner(&ports, id)
+                .await
+                .expect("the article read"),
+        );
+        if article["type"] == "packaging" {
+            assert_eq!(page["facts"], Value::Null, "{}", article["name"]);
+            continue;
+        }
+        ingredients += 1;
+        assert_eq!(
+            (
+                &page["facts"]["allergens"]["shown"],
+                &page["facts"]["values"]["shown"],
+                &page["facts"]["form"]["labelName"],
+            ),
+            (&json!("Pas saisis"), &json!("Pas saisis"), &json!("")),
+            "{}",
+            article["name"]
+        );
+    }
+    assert!(ingredients > 0, "the export holds ingredients");
+    let (typed, named): (i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE allergens_typed = 1), count(label_name) FROM article",
+    )
+    .fetch_one(station.database.pool())
+    .await
+    .expect("the articles counted");
+    assert_eq!((typed, named), (0, 0));
+    for table in [
+        "article_allergen",
+        "article_allergen_kind",
+        "article_values",
+    ] {
+        let rows: i64 = sqlx::query_scalar(AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+            .fetch_one(station.database.pool())
+            .await
+            .expect("its rows");
+        assert_eq!(rows, 0, "{table} empty");
+    }
 }
 
 /// The day of the imports of these tests, at the station.
