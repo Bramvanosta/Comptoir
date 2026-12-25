@@ -3,8 +3,8 @@
 use comptoir_kernel::{Dimension, Quantity, QuantityOutcome, Ratio, Refusal, Unit};
 use comptoir_purchasing::testing::an_article;
 use comptoir_purchasing::{
-    Article, ArticleChange, ArticleChanging, ArticleDefinitionOutcome, ArticleDescription,
-    ArticleField, ArticleId, ArticleType, WeightField,
+    Article, ArticleChange, ArticleChangeOutcome, ArticleChanging, ArticleDefinitionOutcome,
+    ArticleDescription, ArticleField, ArticleId, ArticleType, WeightField,
 };
 use uuid::Uuid;
 
@@ -286,6 +286,7 @@ fn is_the_same_article_when_every_field_given_has_the_value_it_had() {
         piece_weight: Some(Some(Quantity::of(Ratio::of(120, 2), Unit::Gram))),
         litre_weight: Some(None),
         icon: Some("farine".to_string()),
+        ..ArticleChange::default()
     });
 
     assert_eq!(changing, Ok(defined(article, &[])));
@@ -337,6 +338,10 @@ fn refuses_a_change_as_it_refuses_a_definition_and_stays_as_it_was() {
             WeightField::LitreWeight,
             "the weight of a litre is a mass, in grams or kilograms, such as 60 g: it was given in piece",
         ))
+        .map_err(|refusal| Refusal {
+            outcome: ArticleChangeOutcome::Definition(refusal.outcome),
+            message: refusal.message,
+        })
     );
     assert_eq!(article, an_article().build());
 }

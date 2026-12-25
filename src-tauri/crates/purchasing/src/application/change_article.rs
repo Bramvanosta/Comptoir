@@ -5,12 +5,13 @@ use super::article_ports::{
     ArticleReading, ArticleReplacement, ArticleRepository, ArticleUse, ArticleUses,
 };
 use super::article_writes::{
-    JOURNALED_ARTICLE, name_already_used, refused, said_uses, unknown_article_message,
+    JOURNALED_ARTICLE, name_already_used, said_uses, unknown_article_message,
 };
 use super::sale_ports::ArticleSales;
+use crate::domain::allergen::{Allergen, AllergensOutcome};
 use crate::domain::article::{
-    Article, ArticleChange, ArticleChanging, ArticleDefinitionOutcome, ArticleField, ArticleId,
-    ArticleType, WeightField,
+    Article, ArticleChange, ArticleChangeOutcome, ArticleChanging, ArticleDefinitionOutcome,
+    ArticleField, ArticleId, ArticleType, WeightField,
 };
 use crate::domain::channel::{NamedChannel, channels_in_the_order_of_their_names, said_channels};
 
@@ -42,6 +43,18 @@ pub enum ChangeArticleOutcome {
     /// change of its dose gives, as it says and writes what follows in its offers, its recipes and
     /// its packaging (CPT-6).
     UnitChangesThroughItsDose,
+    /// `invalid_allergen`: the key is none of the fourteen allergens, or of the cereals or the nuts
+    /// of Annex II.
+    InvalidAllergen { key: String },
+    /// `invalid_traces`: these allergens are given both as contained and as traces.
+    InvalidTraces { allergens: Vec<Allergen> },
+    /// `kinds_missing`: gluten contained without a cereal, or fruits à coque without a nut, named.
+    KindsMissing { allergens: Vec<Allergen> },
+    /// `kinds_without_allergen`: a cereal given without gluten contained, or a nut without fruits
+    /// à coque, the allergen named.
+    KindsWithoutAllergen { allergens: Vec<Allergen> },
+    /// `not_a_food`: allergens given to a packaging, which holds none (AL, choice 1).
+    NotAFood,
     /// `unknown_article`: no article has the identifier.
     UnknownArticle,
 }
@@ -59,6 +72,11 @@ impl ChangeArticleOutcome {
             | Self::ArticleUsedAsPackaging { .. }
             | Self::UnknownArticle => None,
             Self::UnitChangesThroughItsDose => Some(ArticleField::Unit),
+            Self::InvalidTraces { .. } => Some(ArticleField::Traces),
+            Self::InvalidAllergen { .. }
+            | Self::KindsMissing { .. }
+            | Self::KindsWithoutAllergen { .. }
+            | Self::NotAFood => Some(ArticleField::Allergens),
         }
     }
 }
@@ -69,6 +87,29 @@ impl From<ArticleDefinitionOutcome> for ChangeArticleOutcome {
             ArticleDefinitionOutcome::InvalidName => Self::InvalidName,
             ArticleDefinitionOutcome::InvalidWeight { field } => Self::InvalidWeight { field },
             ArticleDefinitionOutcome::InvalidIcon => Self::InvalidIcon,
+        }
+    }
+}
+
+impl From<AllergensOutcome> for ChangeArticleOutcome {
+    fn from(outcome: AllergensOutcome) -> Self {
+        match outcome {
+            AllergensOutcome::InvalidAllergen { key } => Self::InvalidAllergen { key },
+            AllergensOutcome::InvalidTraces { allergens } => Self::InvalidTraces { allergens },
+            AllergensOutcome::KindsMissing { allergens } => Self::KindsMissing { allergens },
+            AllergensOutcome::KindsWithoutAllergen { allergens } => {
+                Self::KindsWithoutAllergen { allergens }
+            }
+            AllergensOutcome::NotAFood => Self::NotAFood,
+        }
+    }
+}
+
+impl From<ArticleChangeOutcome> for ChangeArticleOutcome {
+    fn from(outcome: ArticleChangeOutcome) -> Self {
+        match outcome {
+            ArticleChangeOutcome::Definition(outcome) => outcome.into(),
+            ArticleChangeOutcome::Allergens(outcome) => outcome.into(),
         }
     }
 }
@@ -88,7 +129,9 @@ pub struct ChangeArticlePorts<'a, R, U, A, C> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChangeArticleRequest {
     pub id: ArticleId,
-    /// Only the fields given change; a weight given as `Some(None)` is removed.
+    /// Only the fields given change; a weight given as `Some(None)` is removed. Its allergens, the
+    /// cereals of its gluten, the nuts of its fruits à coque and its traces, journaled on the fields
+    /// `allergens` and `traces`, type its allergens from then on.
     pub change: ArticleChange,
     pub actor: Actor,
 }
@@ -100,6 +143,13 @@ pub struct ChangeArticleRequest {
 pub(super) enum UnitChange {
     Refused,
     Undone,
+}
+
+/// What a change asks of the article: the fields a person changes, or every field back as it was
+/// before a write, which the undo of that write asks, its allergens included, typed or not.
+pub(super) enum Asked {
+    Change(ArticleChange),
+    Back(Article),
 }
 
 /// What the unit gives back: the article as it is now, a refusal, or the name another article has
@@ -134,7 +184,8 @@ where
     let (uses, sales) = (ports.uses, ports.sales);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         let units = UnitChange::Refused;
-        change_with_its_entry(stores, entries, (uses, sales), (id, units), change).await
+        let asked = Asked::Change(change);
+        change_with_its_entry(stores, entries, (uses, sales), (id, units), asked).await
     };
     let changing = ports.writes.run(&actor, work).await?;
     match changing {
@@ -154,7 +205,7 @@ pub(super) async fn change_with_its_entry<S, A, C>(
     entries: &mut Entries,
     (uses, sales): (&A, &C),
     (id, units): (ArticleId, UnitChange),
-    change: ArticleChange,
+    asked: Asked,
 ) -> Result<Outcome<Changing>, S::Error>
 where
     S: ArticleRepository,
@@ -164,9 +215,17 @@ where
     let Some(before) = stores.find_article_for_change(id).await? else {
         return Ok(undone(unknown_article(id)));
     };
-    let changing = match before.changed_by(change) {
-        Ok(changing) => changing,
-        Err(refusal) => return Ok(undone(refused(refusal))),
+    let changing = match asked {
+        Asked::Change(change) => match before.changed_by(change) {
+            Ok(changing) => changing,
+            Err(refusal) => {
+                return Ok(undone(Refusal {
+                    outcome: refusal.outcome.into(),
+                    message: refusal.message,
+                }));
+            }
+        },
+        Asked::Back(was) => before.changed_to(was),
     };
     let after = &changing.article;
     if units == UnitChange::Refused && after.unit() != before.unit() {

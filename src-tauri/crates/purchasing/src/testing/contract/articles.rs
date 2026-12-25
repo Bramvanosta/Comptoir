@@ -19,11 +19,12 @@ use super::{
 };
 use crate::testing::{InMemoryArticleSales, an_article};
 use crate::{
-    Article, ArticleAddition, ArticleChange, ArticleId, ArticleReading, ArticleReplacement,
-    ArticleRepository, ArticleType, ArticlesByIdentifier, ArticlesKeptFromDeletion,
-    ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest, CreateArticleOutcome,
-    CreateArticlePorts, CreateArticleRequest, DeleteArticleOutcome, DeleteArticlePorts,
-    DeleteArticleRequest, change_article, create_article, delete_article,
+    Allergen, Allergens, Article, ArticleAddition, ArticleChange, ArticleField, ArticleId,
+    ArticleReading, ArticleReplacement, ArticleRepository, ArticleType, ArticlesByIdentifier,
+    ArticlesKeptFromDeletion, Cereal, ChangeArticleOutcome, ChangeArticlePorts,
+    ChangeArticleRequest, CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest,
+    DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, Nut, change_article,
+    create_article, delete_article,
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_kernel::BigInt;
@@ -999,6 +1000,217 @@ pub async fn applies_a_change_and_a_deletion_of_one_article_made_at_the_same_tim
     );
 }
 
+// The allergens of an article (CPT-26.1).
+
+/// The allergens of an article containing gluten of blé and épeautre, fruits à coque of noisettes,
+/// and lait, with traces of soja and sésame, as an example.
+fn allergens_of_an_example() -> Allergens {
+    Allergens::typed(
+        [Allergen::Nuts, Allergen::Milk, Allergen::Gluten],
+        [Cereal::Spelt, Cereal::Wheat],
+        [Nut::Hazelnuts],
+        [Allergen::Sesame, Allergen::Soybeans],
+    )
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// CPT-26.1 AC6: keeps the allergens of an article, their cereals and nuts, and its traces, read
+/// back as written by every read, in the order of Annex II; an article typed with none reads so,
+/// and one not typed reads not typed.
+pub async fn keeps_the_allergens_their_cereals_and_nuts_and_the_traces_of_an_article_read_back_by_every_read<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let praline = an_article()
+        .with_id(id(0x261))
+        .named("Praliné exemple")
+        .with_allergens(allergens_of_an_example())
+        .build();
+    let sugar = an_article()
+        .with_id(id(0x262))
+        .named("Sucre exemple")
+        .with_allergens(Allergens::none())
+        .build();
+    let lime = an_article()
+        .with_id(id(0x263))
+        .named("Citron vert exemple")
+        .build();
+    for article in [&praline, &sugar, &lime] {
+        add(&harness, article).await;
+    }
+
+    let allergens = |article: Option<Article>| article.map(|a| a.allergens().clone());
+    let example = Some(allergens_of_an_example());
+    assert_eq!(allergens(find(&harness, praline.id()).await), example);
+    assert_eq!(
+        allergens(find_named(&harness, "PRALINÉ exemple").await),
+        example
+    );
+    let typed = find(&harness, praline.id()).await.expect("the article");
+    let typed = typed.allergens().as_typed().expect("typed").clone();
+    assert_eq!(
+        (
+            typed.contained(),
+            typed.cereals(),
+            typed.nuts(),
+            typed.traces()
+        ),
+        (
+            vec![Allergen::Gluten, Allergen::Milk, Allergen::Nuts],
+            vec![Cereal::Wheat, Cereal::Spelt],
+            vec![Nut::Hazelnuts],
+            vec![Allergen::Soybeans, Allergen::Sesame],
+        )
+    );
+    let listed = read(harness.unit().list_articles().await, "the list");
+    let listed: Vec<(ArticleId, Allergens)> = listed
+        .into_iter()
+        .map(|a| (a.id(), a.allergens().clone()))
+        .collect();
+    for article in [&praline, &sugar, &lime] {
+        assert!(
+            listed.contains(&(article.id(), article.allergens().clone())),
+            "{} listed with its allergens: {listed:?}",
+            article.name().value()
+        );
+    }
+    let by_id = read(
+        harness
+            .unit()
+            .find_articles_by_ids(&[praline.id(), sugar.id(), lime.id()])
+            .await,
+        "the articles by identifier",
+    );
+    let mut by_id: Vec<Article> = by_id;
+    by_id.sort_by_key(|a| a.id().to_string());
+    assert_eq!(by_id, [praline.clone(), sugar.clone(), lime.clone()]);
+    let for_change = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        Ok((
+            stores.find_article_for_change(praline.id()).await?,
+            stores.find_article_kept_from_deletion(sugar.id()).await?,
+        ))
+    })
+    .await;
+    assert_eq!(
+        (
+            allergens(for_change.0),
+            for_change.1.map(|a| a.allergens().clone())
+        ),
+        (example, Some(Allergens::none()))
+    );
+}
+
+/// CPT-26.1 AC6: replaces the allergens of an article by others, then by none typed, each read back
+/// as written, its other fields as they were.
+pub async fn replaces_the_allergens_of_an_article_and_reads_back_those_it_was_given<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let flour = an_article()
+        .with_id(id(0x264))
+        .named("Farine exemple")
+        .with_piece_weight(sixty_grams())
+        .with_allergens(allergens_of_an_example())
+        .build();
+    add(&harness, &flour).await;
+    let rye = Allergens::typed([Allergen::Gluten], [Cereal::Rye], [], [Allergen::Nuts])
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let of_rye = flour
+        .clone()
+        .with_allergens(rye.clone())
+        .expect("an ingredient");
+    let of_none = flour
+        .clone()
+        .with_allergens(Allergens::none())
+        .expect("an ingredient");
+
+    let replaced = replace(&harness, &of_rye).await;
+    let read_of_rye = find(&harness, flour.id()).await;
+    replace(&harness, &of_none).await;
+
+    assert_eq!(replaced, ArticleReplacement::Replaced);
+    assert_eq!(read_of_rye, Some(of_rye));
+    let read_of_none = find(&harness, flour.id()).await.expect("the article");
+    assert_eq!(read_of_none, of_none);
+    assert_eq!(read_of_none.piece_weight(), Some(&sixty_grams()));
+}
+
+/// CPT-26.1 AC6: keeps the change of the allergens of an article and its entry together, on the
+/// fields `allergens` and `traces`; its deletion journals them with the fields of its definition.
+pub async fn keeps_the_change_of_the_allergens_and_its_entry_together_then_journals_them_with_its_deletion<
+    H: PurchasingHarness,
+>() {
+    let harness = H::new(recorder(TheseIds::new((1..=3).map(entry_id)))).await;
+    let article_id = id(0x265);
+    let ids = TheseIds::new([article_id.into()]);
+    read(
+        create(&harness, &ids, "Noisette exemple").await,
+        "the creation",
+    )
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let ports = ChangeArticlePorts {
+        articles: harness.unit(),
+        writes: harness.unit(),
+        uses: harness.uses(),
+        sales: &InMemoryArticleSales::default(),
+    };
+    let keys = |keys: &[&str]| Some(keys.iter().map(|key| (*key).to_string()).collect());
+    let request = ChangeArticleRequest {
+        id: article_id,
+        change: ArticleChange {
+            allergens: keys(&["nuts"]),
+            nut_kinds: keys(&["hazelnuts"]),
+            traces: keys(&["peanuts"]),
+            ..ArticleChange::default()
+        },
+        actor: an_actor(),
+    };
+
+    let changed = read(change_article(ports, request).await, "the change");
+    let kept = find(&harness, article_id).await;
+    let deleted = delete(&harness, article_id).await;
+
+    let changed = changed.map(|changing| changing.changed_fields);
+    assert_eq!(
+        changed,
+        Ok(vec![ArticleField::Allergens, ArticleField::Traces])
+    );
+    let traces = kept.and_then(|a| a.allergens().as_typed().map(|t| t.traces()));
+    assert_eq!(traces, Some(vec![Allergen::Peanuts]));
+    assert_eq!(deleted, Ok(()));
+    let allergens = json!({ "contained": ["nuts"], "cereals": [], "nuts": ["hazelnuts"] });
+    assert_eq!(
+        journaled(
+            &harness,
+            article_id,
+            &[ChangeAction::Changed, ChangeAction::Deleted]
+        )
+        .await,
+        [
+            (
+                ChangeAction::Changed,
+                vec![
+                    FieldChange::changed("allergens", Value::Null, allergens.clone()),
+                    FieldChange::changed("traces", Value::Null, json!(["peanuts"])),
+                ]
+            ),
+            (
+                ChangeAction::Deleted,
+                vec![
+                    FieldChange::deleted("name", json!("Noisette exemple")),
+                    FieldChange::deleted("type", json!("ingredient")),
+                    FieldChange::deleted("unit", json!("gram")),
+                    FieldChange::deleted("pieceWeight", Value::Null),
+                    FieldChange::deleted("litreWeight", Value::Null),
+                    FieldChange::deleted("icon", json!("nut")),
+                    FieldChange::deleted("allergens", allergens),
+                    FieldChange::deleted("traces", json!(["peanuts"])),
+                ]
+            ),
+        ]
+    );
+}
+
 /// The tests of every case of this suite for a harness: `articles_contract!(Harness, #[test] with
 /// at_once)` or `articles_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1029,6 +1241,20 @@ macro_rules! articles_contract {
             refuses_the_name_of_an_article_in_another_letter_case_with_that_article_and_journals_nothing,
             applies_two_changes_of_one_article_made_at_the_same_time_one_after_the_other,
             applies_a_change_and_a_deletion_of_one_article_made_at_the_same_time_one_after_the_other,
+        );
+    };
+}
+
+/// The tests of the cases of the allergens of an article (CPT-26.1) for a harness whose stores keep
+/// them: `article_allergens_contract!(Harness, #[test] with at_once)`. A suite of its own until the
+/// stores of the database keep the allergens (CPT-26.16), which runs it on SQLite.
+#[macro_export]
+macro_rules! article_allergens_contract {
+    ($($form:tt)*) => {
+        $crate::__purchasing_contract_tests!(articles; [$($form)*];
+            keeps_the_allergens_their_cereals_and_nuts_and_the_traces_of_an_article_read_back_by_every_read,
+            replaces_the_allergens_of_an_article_and_reads_back_those_it_was_given,
+            keeps_the_change_of_the_allergens_and_its_entry_together_then_journals_them_with_its_deletion,
         );
     };
 }

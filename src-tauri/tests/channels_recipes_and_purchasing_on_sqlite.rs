@@ -364,6 +364,7 @@ impl Composed {
                 piece_weight: None,
                 litre_weight: None,
                 icon: None,
+                ..ArticleChange::default()
             },
             actor: Actor::Person,
         };

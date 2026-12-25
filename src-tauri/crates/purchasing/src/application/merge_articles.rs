@@ -11,7 +11,7 @@ use super::component_ports::{ArticleComponents, QuantityNotConverting};
 use super::offer_ports::OfferRepository;
 use super::offer_writes::{article_for_change_with_its_offers, write_with_their_entries};
 use super::sale_ports::ArticleSales;
-use crate::domain::article::{Article, ArticleField, ArticleId};
+use crate::domain::article::{Article, ArticleId};
 use crate::domain::channel::{NamedChannel, channels_in_the_order_of_their_names, said_channels};
 use crate::domain::offer::{
     ArticleMergeField, ArticleMergeOutcome, ArticleMerging, ArticleOffers, Offer, OfferId,
@@ -294,7 +294,8 @@ where
         }
         let merged = &merging.answer.merged;
         let id = merged_article_id.to_string();
-        entries.record_lead(JOURNALED_ARTICLE.deleted(id, &ArticleField::ALL, merged));
+        let fields = &merged.journaled_fields();
+        entries.record_lead(JOURNALED_ARTICLE.deleted(id, fields, merged));
         Ok(Outcome::Commit(Ok(merging.answer)))
     };
     ports.writes.run(&actor, work).await

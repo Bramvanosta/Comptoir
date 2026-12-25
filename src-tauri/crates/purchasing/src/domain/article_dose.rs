@@ -9,7 +9,8 @@
 use comptoir_kernel::{Conversion, Dimension, Quantity, Ratio, Refusal, Sign, Unit};
 
 use super::article::{
-    Article, ArticleChange, ArticleChanging, ArticleDefinitionOutcome, ArticleField, WeightField,
+    Article, ArticleChange, ArticleChangeOutcome, ArticleChanging, ArticleDefinitionOutcome,
+    ArticleField, WeightField,
 };
 use super::channel::{NamedChannel, PackagingId, channels_in_the_order_of_their_names};
 use super::offer::{Offer, OfferChange, OfferId};
@@ -241,12 +242,17 @@ pub fn dosed_again(
     } = article
         .changed_by(change)
         .map_err(|refusal| match refusal.outcome {
-            ArticleDefinitionOutcome::InvalidWeight { field } => {
+            ArticleChangeOutcome::Definition(ArticleDefinitionOutcome::InvalidWeight { field }) => {
                 refused(ArticleDoseOutcome::InvalidWeight { field }, refusal.message)
             }
-            // The name and the icon are the article's: never refused.
-            ArticleDefinitionOutcome::InvalidName | ArticleDefinitionOutcome::InvalidIcon => {
-                unreachable!("a change of dose keeps the name and the icon of the article")
+            // The name, the icon and the allergens are the article's: never refused.
+            ArticleChangeOutcome::Definition(
+                ArticleDefinitionOutcome::InvalidName | ArticleDefinitionOutcome::InvalidIcon,
+            )
+            | ArticleChangeOutcome::Allergens(_) => {
+                unreachable!(
+                    "a change of dose keeps the name, the icon and the allergens of the article"
+                )
             }
         })?;
     let leaves_pieces =

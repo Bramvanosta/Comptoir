@@ -168,6 +168,12 @@ impl<'a> ValuesBefore<'a> {
         self.value(field).is_some()
     }
 
+    /// The value of a field as the entry holds it, none when it is absent or `null`, for a value a
+    /// context reads itself, such as a list or an object.
+    pub fn optional_value(&self, field: &str) -> Option<&'a Value> {
+        self.value(field).filter(|value| !value.is_null())
+    }
+
     fn value(&self, field: &str) -> Option<&'a Value> {
         self.fields
             .iter()

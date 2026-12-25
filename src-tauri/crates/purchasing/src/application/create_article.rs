@@ -123,7 +123,7 @@ pub(super) async fn add_with_its_entry<S: ArticleRepository>(
     if addition != ArticleAddition::Added {
         return Ok(Outcome::Undo(addition));
     }
-    let fields = &ArticleField::ALL;
+    let fields = &article.journaled_fields();
     entries.record(JOURNALED_ARTICLE.created(article.id().to_string(), fields, article));
     Ok(Outcome::Commit(addition))
 }

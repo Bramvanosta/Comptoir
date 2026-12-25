@@ -24,28 +24,31 @@ use comptoir_kernel::{Amount, CalendarDay, Quantity, Ratio, Unit};
 use uuid::Uuid;
 
 use crate::{
-    Article, ArticleDescription, ArticleId, ArticleType, Invoice, InvoiceDescription, InvoiceFile,
-    InvoiceFileKind, InvoiceId, InvoiceLineDescription, InvoiceLineId, InvoiceLineLink,
-    InvoiceState, Offer, OfferDescription, OfferDetails, OfferId, OfferVariant, PurchasePrice,
-    PurchasePriceDescription, PurchasePriceId, ReadingByAi, Supplier, SupplierDescription,
-    SupplierId, Variant, VariantDescription, VariantId,
+    Allergens, Article, ArticleDescription, ArticleId, ArticleType, Invoice, InvoiceDescription,
+    InvoiceFile, InvoiceFileKind, InvoiceId, InvoiceLineDescription, InvoiceLineId,
+    InvoiceLineLink, InvoiceState, Offer, OfferDescription, OfferDetails, OfferId, OfferVariant,
+    PurchasePrice, PurchasePriceDescription, PurchasePriceId, ReadingByAi, Supplier,
+    SupplierDescription, SupplierId, Variant, VariantDescription, VariantId,
 };
 
 /// An example article, valid as it is: an ingredient dosed in grams, without any weight.
 /// `an_article().named("Oeuf exemple").dosed_in(Unit::Piece).build()`.
 pub fn an_article() -> ArticleBuilder {
-    ArticleBuilder(ArticleDescription {
-        id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00c1).into(),
-        name: "Farine exemple T55".to_string(),
-        article_type: ArticleType::Ingredient,
-        unit: Unit::Gram,
-        piece_weight: None,
-        litre_weight: None,
-        icon: None,
-    })
+    ArticleBuilder(
+        ArticleDescription {
+            id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00c1).into(),
+            name: "Farine exemple T55".to_string(),
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Gram,
+            piece_weight: None,
+            litre_weight: None,
+            icon: None,
+        },
+        Allergens::NotTyped,
+    )
 }
 
-pub struct ArticleBuilder(ArticleDescription);
+pub struct ArticleBuilder(ArticleDescription, Allergens);
 
 impl ArticleBuilder {
     pub fn with_id(mut self, id: ArticleId) -> Self {
@@ -83,9 +86,18 @@ impl ArticleBuilder {
         self
     }
 
+    /// Its allergens, typed or not: `Allergens::typed(...)`.
+    pub fn with_allergens(mut self, allergens: Allergens) -> Self {
+        self.1 = allergens;
+        self
+    }
+
     /// The article, or a panic: a builder builds no article the domain refuses.
     pub fn build(self) -> Article {
-        Article::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+        Article::define(self.0)
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+            .with_allergens(self.1)
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
     }
 }
 
