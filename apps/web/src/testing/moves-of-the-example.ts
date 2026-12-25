@@ -10,6 +10,7 @@ import type {
   ShownOfferMove,
   ShownOffers,
 } from "../api/bindings.ts";
+import { NOT_SAID, notTypedFactsOf } from "./article-facts-of-the-example.ts";
 import {
   ARTICLES_OF_THE_EXAMPLE,
   answerTheArticlesOfTheExample,
@@ -264,7 +265,10 @@ const BEURRE_DOUX_ON_ITS_PAGE: ArticleOnItsPage = {
   litreWeight: null,
   conversions: ["pieceWeight", "litreWeight"],
   variants: [],
-  facts: null,
+  facts: notTypedFactsOf(
+    "Beurre doux",
+    `${NOT_SAID} La recette «\u202fRecette exemple\u202f» reste incomplète tant qu'il ne l'est pas.`,
+  ),
 };
 
 /** The recipe made for the test, which holds "Beurre doux". */

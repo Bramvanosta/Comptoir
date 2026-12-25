@@ -49,7 +49,7 @@ const priceCellOf = (page: Page, name: string) =>
     .getByRole("row")
     .filter({ has: page.getByText(name, { exact: true }) })
     .getByRole("cell")
-    .last();
+    .nth(2);
 
 test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred offer of the butter, its day typed in French, shows on its curve and in the table of Articles, and changes the cost of a recipe that uses it, on its page and in the list, by the quantity bought times the difference, every screen accessible and kept", async ({
   page,

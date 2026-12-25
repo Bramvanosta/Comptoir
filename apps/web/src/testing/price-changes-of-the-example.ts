@@ -10,6 +10,7 @@ import type {
   ShownPriceChange,
   ShownPurchasePrices,
 } from "../api/bindings.ts";
+import { FACTS_OF_THE_CHOCOLATE, FACTS_OF_THE_FLOUR } from "./article-facts-of-the-example.ts";
 import { type ArgumentsOf, answerCommand } from "./command-answers.ts";
 import { BUTTER, CARTON, PLAQUE } from "./offer-comparison-of-the-example.ts";
 
@@ -177,7 +178,7 @@ const FLOUR_ON_ITS_PAGE: ArticleOnItsPage = {
   type: "ingredient",
   unit: "gram",
   variants: [],
-  facts: null,
+  facts: FACTS_OF_THE_FLOUR,
 };
 
 /** The offers of the flour. */
@@ -315,7 +316,7 @@ const DARK_CHOCOLATE_ON_ITS_PAGE: ArticleOnItsPage = {
   type: "ingredient",
   unit: "gram",
   variants: [],
-  facts: null,
+  facts: FACTS_OF_THE_CHOCOLATE,
 };
 
 /** The offers of the chocolate. */

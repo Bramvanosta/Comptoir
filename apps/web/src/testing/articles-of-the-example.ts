@@ -8,6 +8,7 @@ import type {
   ShownOffers,
   ShownPurchasePrices,
 } from "../api/bindings.ts";
+import { FACTS_OF_THE_BUTTER } from "./article-facts-of-the-example.ts";
 import { answerCommand } from "./command-answers.ts";
 import {
   BUTTER,
@@ -533,7 +534,7 @@ const BUTTER_ON_ITS_PAGE: ArticleOnItsPage = {
   litreWeight: null,
   conversions: ["pieceWeight", "litreWeight"],
   variants: [],
-  facts: null,
+  facts: FACTS_OF_THE_BUTTER,
 };
 
 /** The butter's two offers, the plaque preferred, as the inspector reads them. */

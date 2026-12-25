@@ -29,31 +29,39 @@ import { ArticleInspector } from "./article-inspector.tsx";
 import { ARTICLE_TYPES } from "./article-types.ts";
 import { ArticlesTable } from "./articles-table.tsx";
 import { createdIn } from "./invoice-recorded.ts";
-import { isOld, useOldPriceDays } from "./old-prices.ts";
 import { type ListedArticles, useListedArticles } from "./listed-articles.ts";
+import { isOld, useOldPriceDays } from "./old-prices.ts";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
 import "./article-page.css";
 import "./purchasing.css";
 import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 
 /**
- * How many articles there are, and how many have no price when some have none, as the core
- * counts and writes them, then how many prices grew old when some did; that there is none.
+ * How many articles there are, how many have no price when some have none, and how many are to
+ * complete when some are, as the core counts and writes them, then how many prices grew old when
+ * some did; that there is none.
  */
 function summaryOf(
-  { count, countShown, withoutPriceShown, daysOldOfEveryPrice }: ListedArticles,
+  { count, countShown, withoutPriceShown, toCompleteShown, daysOldOfEveryPrice }: ListedArticles,
   oldAfter: number,
   t: TFunction,
 ): string {
   if (count === 0) {
     return t("purchasing.articles.none");
   }
-  const summary =
+  const priced =
     withoutPriceShown === null
       ? countShown
       : t("purchasing.articles.summaryWithoutPrice", {
           summary: countShown,
           withoutPrice: withoutPriceShown,
+        });
+  const summary =
+    toCompleteShown === null
+      ? priced
+      : t("purchasing.articles.summaryToComplete", {
+          summary: priced,
+          toComplete: toCompleteShown,
         });
   const old = daysOldOfEveryPrice.filter((daysOld) => isOld(daysOld, oldAfter)).length;
   return old === 0 ? summary : t("purchasing.articles.summaryOld", { summary, count: old });

@@ -1233,6 +1233,9 @@ export const catalog = {
     },
     articles: {
       summaryWithoutPrice: "{{summary}}, {{withoutPrice}} sans prix",
+      // After the count, those whose allergens or values are not typed (CPT-26.3):
+      // `17 articles, 1 sans prix, 1 à compléter`.
+      summaryToComplete: "{{summary}}, {{toComplete}} à compléter",
       // After the count of the articles, those whose price grew old: `15 articles, 2 anciens`.
       summaryOld_one: "{{summary}}, {{count}} ancien",
       summaryOld_other: "{{summary}}, {{count}} anciens",
@@ -1240,6 +1243,8 @@ export const catalog = {
         article: "Article",
         preferredOffer: "Offre retenue",
         price: "Prix",
+        allergens: "Allergènes",
+        per100Grams: "Pour 100 g",
       },
       // A unit price grown old, under it in the table: `ancien, du 28 juil.`.
       sinceOld: "ancien, du {{day}}",
@@ -1698,6 +1703,13 @@ export const catalog = {
         // A price corrected after it was removed elsewhere, in another tab or by another person.
         gone: "Le prix du {{day}} n'existe plus\u202f: il a été supprimé entre-temps.",
         readAgainFailed: "Les prix n'ont pas pu être relus. Recharge la page.",
+      },
+      // The allergens and the values per 100 g of an ingredient or a product resold (CPT-26.3):
+      // every other word of them is the core's.
+      facts: {
+        allergens: "Allergènes",
+        values: "Valeurs pour 100 g",
+        source: "D'après",
       },
       // The recipes the article is a component of.
       uses: {

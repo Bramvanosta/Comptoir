@@ -6,6 +6,7 @@ import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { Path } from "../routes/paths.ts";
+import { ArticleFactsShown } from "./article-facts.tsx";
 import { ArticleHeader } from "./article-header.tsx";
 import { ArticleMenu } from "./article-menu.tsx";
 import { ArticleOffers } from "./article-offers.tsx";
@@ -18,12 +19,13 @@ import {
 } from "./article-page.ts";
 import { ArticlePriceChange, type PriceChangeRead } from "./article-price-change.tsx";
 import { ArticlePrices } from "./article-prices.tsx";
-import type { PriceAddition } from "./offer-price-change.tsx";
 import { ArticleUsesShown } from "./article-uses.tsx";
+import type { PriceAddition } from "./offer-price-change.tsx";
 
 /**
- * The article the core answered, in the inspector: its head with its menu, the prices of its
- * preferred offer and what their last change did, its offers, and the recipes it serves in.
+ * The article the core answered, in the inspector: its head with its menu, its allergens and its
+ * values per 100 g and where they come from, but for a packaging, the prices of its preferred
+ * offer and what their last change did, its offers, and the recipes it serves in.
  */
 function ShownArticle({
   id,
@@ -107,6 +109,7 @@ function ShownArticle({
           {notice}
         </p>
       )}
+      {page.article.facts === null ? null : <ArticleFactsShown facts={page.article.facts} />}
       {preferred === undefined ? null : (
         <ArticlePrices
           key={preferred.id}
@@ -180,7 +183,7 @@ function InspectedArticle({
 /**
  * The inspector of Articles (CPT-06.7, CPT-25.20), in place of the page an article had: the
  * article of the row selected, its name changed where it is shown, its type and its conversions
- * from their tags, the prices of its preferred offer with their chart, what the last change of that price did (CPT-15.2), its offers, which are added, chosen,
+ * from their tags, its allergens and its values per 100 g (CPT-26.3), the prices of its preferred offer with their chart, what the last change of that price did (CPT-15.2), its offers, which are added, chosen,
  * priced from their card and deleted there, the recipes it serves in, and its deletion from its menu "…". A change that the
  * row of the article shows reads the list again.
  */

@@ -55,6 +55,43 @@
   margin-left: var(--space-12);
 }
 
+/* Beside the inspector the five columns of the articles close up, as AL-article and AL-M11 draw
+   them (CPT-26.3): tighter cells, the names, the offers and the day under a price wrap rather than
+   the table growing wider than its column; a price and its unit never wrap. */
+.purchasing-articles .ui-table th,
+.purchasing-articles .ui-table td {
+  padding-right: var(--space-8);
+  padding-left: var(--space-8);
+}
+
+.purchasing-articles .ui-table th:first-child,
+.purchasing-articles .ui-table td:first-child {
+  padding-left: 14px;
+}
+
+/* In a window narrower than 1280 points, a name, which wraps rather than being cut, keeps room for
+   about ten characters beside its badge, not twenty: the five columns then fit the least window,
+   1180 points wide, beside the inspector. */
+@media (max-width: 1279px) {
+  .purchasing-articles .ui-table td[data-width="name"] > .ui-cell-name {
+    min-width: calc(32px + var(--space-12) + 10ch);
+  }
+}
+
+.purchasing-articles .ui-table td .ui-row-text > b,
+.purchasing-articles .ui-table td .ui-row-text > small {
+  white-space: normal;
+}
+
+.purchasing-articles .ui-table td .ui-cell-price {
+  display: block;
+  white-space: nowrap;
+}
+
+.purchasing-articles .ui-table td .ui-cell-price > small {
+  white-space: normal;
+}
+
 .purchasing-articles > .creation-form {
   margin-bottom: var(--space-16);
 }
