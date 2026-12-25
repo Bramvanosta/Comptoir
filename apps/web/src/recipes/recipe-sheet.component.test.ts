@@ -12,20 +12,17 @@ import {
 } from "../testing/command-answers.ts";
 import {
   COOKIE_ALLERGENS,
-  COOKIE_ALLERGENS_IN_THE_COLUMN,
-  COOKIE_COMPONENTS,
-  COOKIE_VALUES_IN_THE_COLUMN,
+  COOKIE_SHEET,
   COULIS_ALLERGENS_IN_THE_COLUMN,
   COULIS_VALUES_IN_THE_COLUMN,
   LIME_ID,
-  PARIS_BREST_ALLERGENS_IN_THE_COLUMN,
-  PARIS_BREST_VALUES_IN_THE_COLUMN,
+  PARIS_BREST_SHEET,
   TART_ALLERGENS,
-  TART_ALLERGENS_COMPLETE,
   TART_ALLERGENS_IN_THE_COLUMN,
   TART_ALLERGENS_TYPED,
+  TART_SHEET,
+  TART_SHEET_COMPLETE,
   TART_VALUES,
-  TART_VALUES_COMPLETE,
   TART_VALUES_IN_THE_COLUMN,
 } from "../testing/recipe-facts-of-the-example.ts";
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
@@ -54,6 +51,36 @@ const BASES = aCategory()
   .coloured("lavender")
   .withIcon("layers")
   .build();
+/**
+ * The categories of the example data the recipes of its sheets are in, as the core holds them,
+ * with the count of its recipes in each.
+ */
+const EXAMPLE_CATEGORIES = [
+  aCategory().withId("50000000-0000-4000-8000-000000000001").build(),
+  aCategory()
+    .withId("50000000-0000-4000-8000-000000000002")
+    .named("Biscuits")
+    .coloured("amber")
+    .withIcon("cookie")
+    .build(),
+  aCategory()
+    .withId("50000000-0000-4000-8000-000000000003")
+    .named("Choux")
+    .coloured("copper")
+    .withIcon("croissant")
+    .build(),
+  aCategory()
+    .withId("50000000-0000-4000-8000-000000000005")
+    .named("Bases")
+    .coloured("lavender")
+    .withIcon("layers")
+    .build(),
+];
+const EXAMPLE_RECIPES: ReadonlySet<string> = new Set([
+  TART_SHEET.id,
+  COOKIE_SHEET.id,
+  PARIS_BREST_SHEET.id,
+]);
 const TART_ID = "00000000-0000-4000-8000-0000000007a1";
 const DOUGH_ID = "00000000-0000-4000-8000-0000000007a3";
 const TOTALS = "40 min de travail, 25 min de Four ventilé, 2 h de repos";
@@ -63,7 +90,7 @@ const TART: ShownRecipeSheet = {
   name: "Tartelette citron meringuée",
   categoryId: TARTS.id,
   icon: "tartelette",
-  batchShown: "12 pièces",
+  batchShown: "12 pièces de 100 g",
   facts: [
     { kind: "batch", value: "12", said: "pièces" },
     { kind: "working", value: "40 min", said: "de travail" },
@@ -207,11 +234,13 @@ const sheetPath = (id: string) => generatePath(Path.RecipeSheet, { id });
  * theirs, no recipe to complete.
  */
 function answerTheSheet(page: Page, sheet: ShownRecipeSheet): void {
+  const ofTheExample = EXAMPLE_RECIPES.has(sheet.id);
+  const categories = ofTheExample ? EXAMPLE_CATEGORIES : [TARTS, BASES];
   answerCommand(page, { command: "readRecipeSheet", arguments: [sheet.id], answer: sheet });
   answerCommand(page, {
     command: "listCategories",
     arguments: [],
-    answer: { categories: [TARTS, BASES] },
+    answer: { categories },
   });
   answerCommand(page, {
     command: "readSidebar",
@@ -220,10 +249,15 @@ function answerTheSheet(page: Page, sheet: ShownRecipeSheet): void {
       venueName: null,
       recipes: {
         toLookAtShown: "0",
-        categories: [
-          { category: TARTS, countShown: "1" },
-          { category: BASES, countShown: "3" },
-        ],
+        categories: ofTheExample
+          ? EXAMPLE_CATEGORIES.map((category, at) => ({
+              category,
+              countShown: ["2", "2", "1", "4"][at] ?? "0",
+            }))
+          : [
+              { category: TARTS, countShown: "1" },
+              { category: BASES, countShown: "3" },
+            ],
       },
       purchasing: { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" },
       profitability: { channelsShown: "0", appliancesShown: "0" },
@@ -264,7 +298,7 @@ test("CPT-07.7 AC1, CPT-25.19 AC1: the sheet is drawn as its mockup: in the tool
   const toolbar = page.locator(".ui-toolbar");
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
   await expect(toolbar.locator(".ui-toolbar-title p")).toHaveText(
-    "Tartes et flans, 12 pièces par fournée",
+    "Tartes et flans, 12 pièces de 100 g par fournée",
   );
   // The recipe's own icon, in the hue of its category.
   await expect(toolbar.locator("> .ui-badge")).toHaveAttribute("data-colour", "gold");
@@ -639,8 +673,6 @@ test("Recette rc.5, entry 23: going from the sheet to the editing and back, the 
 // `AL-fiche`, `AL-detail-allergenes`, `AL-detail-valeurs`, and M1, M4 and M5 of `SCREENS_AL`), on
 // the recipes of the example data, as the core writes them (recipe-facts-of-the-example.ts).
 
-const COOKIE_ID = "00000000-0000-4000-8000-0000000007a7";
-const PARIS_BREST_ID = "00000000-0000-4000-8000-0000000007a9";
 const COULIS_ID = "00000000-0000-4000-8000-0000000007b1";
 
 const anIngredient = (id: string, icon: string, nameShown: string, quantityShown: string) => ({
@@ -653,56 +685,9 @@ const anIngredient = (id: string, icon: string, nameShown: string, quantityShown
   offerTags: [],
 });
 
-const COOKIE: ShownRecipeSheet = {
-  ...TART,
-  id: COOKIE_ID,
-  name: "Cookie chocolat",
-  icon: "cookie",
-  batchShown: "24 pièces de 55 g",
-  bases: [],
-  basesShown: "0 recette",
-  ingredients: [
-    anIngredient(COOKIE_COMPONENTS.butter, "beurre", "Beurre doux 82 %", "330 g"),
-    anIngredient(COOKIE_COMPONENTS.sugar, "sucre", "Sucre semoule", "200 g"),
-    anIngredient(COOKIE_COMPONENTS.flour, "farine", "Farine T55", "400 g"),
-    anIngredient(COOKIE_COMPONENTS.eggs, "egg", "Oeufs entiers liquides", "200 g"),
-    anIngredient(COOKIE_COMPONENTS.chocolate, "chocolat", "Chocolat noir 64 %", "350 g"),
-  ],
-  ingredientsShown: "5 ingrédients",
-  steps: [],
-  stepTotals: null,
-  allergens: COOKIE_ALLERGENS_IN_THE_COLUMN,
-  values: COOKIE_VALUES_IN_THE_COLUMN,
-};
-
-const PARIS_BREST: ShownRecipeSheet = {
-  ...TART,
-  id: PARIS_BREST_ID,
-  name: "Paris-brest individuel",
-  icon: "paris-brest",
-  batchShown: "10 pièces",
-  bases: [
-    {
-      id: "00000000-0000-4000-8000-0000000008e1",
-      recipeId: "00000000-0000-4000-8000-0000000007b2",
-      categoryId: BASES.id,
-      icon: "vanille",
-      nameShown: "Crème pâtissière vanille",
-      quantityShown: "360 g",
-    },
-  ],
-  basesShown: "1 recette",
-  ingredients: [
-    anIngredient("00000000-0000-4000-8000-0000000008e2", "egg", "Oeufs entiers liquides", "850 g"),
-    anIngredient("00000000-0000-4000-8000-0000000008e3", "beurre", "Beurre doux 82 %", "450 g"),
-    anIngredient("00000000-0000-4000-8000-0000000008e4", "farine", "Farine T55", "200 g"),
-  ],
-  ingredientsShown: "3 ingrédients",
-  steps: [],
-  stepTotals: null,
-  allergens: PARIS_BREST_ALLERGENS_IN_THE_COLUMN,
-  values: PARIS_BREST_VALUES_IN_THE_COLUMN,
-};
+const EXAMPLE_TART = TART_SHEET;
+const COOKIE = COOKIE_SHEET;
+const PARIS_BREST = PARIS_BREST_SHEET;
 
 const COULIS: ShownRecipeSheet = {
   ...DOUGH,
@@ -737,7 +722,7 @@ const rowNamed = (list: Locator, name: string) =>
   list.getByRole("listitem").filter({ has: list.page().getByText(name, { exact: true }) });
 
 /** Opens the detail of the allergens of a sheet, the core answering it as given. */
-async function openTheAllergens(page: Page, detail: RecipeAllergensShown, id = TART_ID) {
+async function openTheAllergens(page: Page, detail: RecipeAllergensShown, id = EXAMPLE_TART.id) {
   answerCommand(page, { command: "readRecipeAllergens", arguments: [id], answer: detail });
   await allergensPart(page).getByRole("button", { name: "Détail" }).click();
   await expect(allergensDetail(page)).toBeVisible();
@@ -746,7 +731,7 @@ async function openTheAllergens(page: Page, detail: RecipeAllergensShown, id = T
 test("CPT-26.7 AC1, AC5: under « À peser » come « Allergènes » « 3 sur 14 » with « Gluten (blé) », « Œufs » and « Lait », the citron vert to type with « Saisir », and « Valeurs » « une pièce de 100 g » with its four lines, each part with « Détail », as AL-fiche and AL-M5-incomplete lay them out", async ({
   page,
 }) => {
-  await openTheSheet(page, "allergens");
+  await openTheSheet(page, "allergens", EXAMPLE_TART);
 
   await expect(allergensPart(page).getByRole("heading")).toHaveText("Allergènes");
   await expect(allergensPart(page).locator(".ui-section-meta")).toHaveText("3 sur 14");
@@ -780,7 +765,7 @@ test("CPT-26.7 AC1, AC5: under « À peser » come « Allergènes » « 3 sur 14
 test("CPT-26.7 AC2, AC5: « Détail » of the allergens opens their sheet: « Contient, 3 » « Gluten (blé) » first with what brings each, « Ne contient pas, 11 » « sous réserve de Citron vert », « Par composant, 1 à compléter » with « Saisir » on the citron vert and « Gluten (blé) » on the crème citron and the pâte sucrée; « Fermer » closes it", async ({
   page,
 }) => {
-  await openTheSheet(page, "allergens-detail");
+  await openTheSheet(page, "allergens-detail", EXAMPLE_TART);
   await openTheAllergens(page, TART_ALLERGENS);
 
   const detail = allergensDetail(page);
@@ -832,7 +817,7 @@ test("CPT-26.7 AC2, AC5: the cookie says « Peut contenir » and « Fruits à co
   await expect(valuesPart(page).locator(".ui-section-meta")).toHaveText("une pièce de 55 g");
   await keepScreen(page);
 
-  await openTheAllergens(page, COOKIE_ALLERGENS, COOKIE_ID);
+  await openTheAllergens(page, COOKIE_ALLERGENS, COOKIE.id);
   nameTheScreen(page, { screen: Screen.RecipeSheet, state: "allergens-detail-traces" });
 
   const detail = allergensDetail(page);
@@ -864,7 +849,7 @@ test("CPT-26.7 AC2, AC5: the cookie says « Peut contenir » and « Fruits à co
 test("CPT-26.7 AC3: « Saisir » on the citron vert opens its sheet « Modifier » over the recipe; saved with none and its values, the detail comes back read again, all typed, and the column reads again, the recipe complete", async ({
   page,
 }) => {
-  await openTheSheet(page, "allergens-typed");
+  await openTheSheet(page, "allergens-typed", EXAMPLE_TART);
   await openTheAllergens(page, TART_ALLERGENS);
   answerCommand(page, { command: "readArticle", arguments: [LIME_ID], answer: LIME_HELD.article });
   answerEveryCallUnlessAnswered(page, "preview_label_name", {
@@ -920,12 +905,12 @@ test("CPT-26.7 AC3: « Saisir » on the citron vert opens its sheet « Modifier 
   });
   answerCommand(page, {
     command: "readRecipeSheet",
-    arguments: [TART_ID],
-    answer: { ...TART, allergens: TART_ALLERGENS_COMPLETE, values: TART_VALUES_COMPLETE },
+    arguments: [EXAMPLE_TART.id],
+    answer: TART_SHEET_COMPLETE,
   });
   answerCommand(page, {
     command: "readRecipeAllergens",
-    arguments: [TART_ID],
+    arguments: [EXAMPLE_TART.id],
     answer: TART_ALLERGENS_TYPED,
   });
 
@@ -953,17 +938,17 @@ test("CPT-26.7 AC3: « Saisir » on the citron vert opens its sheet « Modifier 
 test("CPT-26.7: a detail open reads again when what the database holds changed, an assistant's write", async ({
   page,
 }) => {
-  await openTheSheet(page, "detail-read-again");
+  await openTheSheet(page, "detail-read-again", EXAMPLE_TART);
   await openTheAllergens(page, TART_ALLERGENS);
   answerCommand(page, {
     command: "readRecipeAllergens",
-    arguments: [TART_ID],
+    arguments: [EXAMPLE_TART.id],
     answer: TART_ALLERGENS_TYPED,
   });
   answerCommand(page, {
     command: "readRecipeSheet",
-    arguments: [TART_ID],
-    answer: { ...TART, allergens: TART_ALLERGENS_COMPLETE, values: TART_VALUES_COMPLETE },
+    arguments: [EXAMPLE_TART.id],
+    answer: TART_SHEET_COMPLETE,
   });
 
   await page.evaluate(() => window.dispatchEvent(new Event("comptoir:data-changed")));
@@ -977,8 +962,12 @@ test("CPT-26.7: a detail open reads again when what the database holds changed, 
 test("CPT-26.7 AC4, AC5: « Détail » of the values opens their sheet: the seven rows « Pour 100 g » and « Une pièce », the « dont » muted, and what each component brings to a batch, the citron vert flagged with « Saisir », as AL-detail-valeurs lays it out", async ({
   page,
 }) => {
-  await openTheSheet(page, "values-detail");
-  answerCommand(page, { command: "readRecipeValues", arguments: [TART_ID], answer: TART_VALUES });
+  await openTheSheet(page, "values-detail", EXAMPLE_TART);
+  answerCommand(page, {
+    command: "readRecipeValues",
+    arguments: [EXAMPLE_TART.id],
+    answer: TART_VALUES,
+  });
 
   await valuesPart(page).getByRole("button", { name: "Détail" }).click();
 
@@ -1027,7 +1016,7 @@ test("CPT-26.7 AC4, AC5: the Paris-brest before its weight after baking gives a 
     /^Pour 100 gpoids d'une pièce après cuisson à saisir\s*Saisir$/u,
   ]);
   await keepScreen(page);
-  const editing = aRecipe().withId(PARIS_BREST_ID).named("Paris-brest individuel").build();
+  const editing = aRecipe().withId(PARIS_BREST.id).named("Paris-brest individuel").build();
   answerTheRecipePage(page, {
     recipe: editing,
     cost: aRecipeCost().of(editing).build(),
@@ -1037,7 +1026,7 @@ test("CPT-26.7 AC4, AC5: the Paris-brest before its weight after baking gives a 
   await valuesPart(page).getByRole("button", { name: "Saisir" }).click();
 
   await expect(page).toHaveURL(
-    new RegExp(`${generatePath(Path.Recipe, { id: PARIS_BREST_ID })}$`, "u"),
+    new RegExp(`${generatePath(Path.Recipe, { id: PARIS_BREST.id })}$`, "u"),
   );
   await expect(
     page.getByRole("textbox", { name: "Poids d'une pièce après cuisson", exact: true }),
