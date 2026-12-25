@@ -15,8 +15,8 @@ use comptoir_labelling::testing::{
     at_once,
 };
 use comptoir_labelling::{
-    Allergen, ArticleAllergens, ArticleFacts, ArticleFactsToLabel, Cereal, LabellingPorts, Nut,
-    NutritionValues, TypedAllergens,
+    Allergen, ArticleAllergens, ArticleFacts, ArticleFactsToLabel, Cereal, LabelName, LabelPart,
+    LabellingPorts, Nut, NutritionValues, TypedAllergens,
 };
 use uuid::Uuid;
 
@@ -126,6 +126,20 @@ fn conversions_of(article: &ExampleArticle) -> Vec<Conversion> {
         .collect()
 }
 
+/// A name on the label as Purchasing parses it, the words between single asterisks marked
+/// (CPT-26.2): `farine de *blé*`.
+pub fn label_name(typed: &str) -> LabelName {
+    LabelName {
+        parts: (typed.split('*').enumerate())
+            .filter(|(_, text)| !text.is_empty())
+            .map(|(at, text)| LabelPart {
+                text: text.to_string(),
+                marked: at % 2 == 1,
+            })
+            .collect(),
+    }
+}
+
 /// The facts of the articles of the example data in memory: a packaging holds none, an article
 /// typed was typed on the day of the set.
 fn article_facts(data: &ExampleData) -> InMemoryArticleFacts {
@@ -149,6 +163,7 @@ fn article_facts(data: &ExampleData) -> InMemoryArticleFacts {
                 allergens_changed_on,
                 values: values_of(article),
                 conversions: conversions_of(article),
+                label_name: article.label_name.map(label_name),
             })
         })
 }

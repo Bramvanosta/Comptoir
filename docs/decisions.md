@@ -3312,6 +3312,17 @@ Claude's calls of 2026-12-25, made while building CPT-26.17 where the ticket and
 - **Activité says each field on its line** (G-26.17-1): "Allergènes", "Traces", "Valeurs pour 100 g", "D'après" with the day, and "Nom sur l'étiquette", as every other field of an article is said; the traces first typed with none, or given up with the allergens, say nothing beside the allergens.
 - **The assistant later.** The tools of the assistant give no facts yet; CPT-26.14 gives them.
 
+### A recipe's list of ingredients in the core
+
+Claude's calls of 2026-12-25, made while building CPT-26.8 where choices 5, 9, 23 and 24 of "The choices of the tickets of AL", "The reading of the Code de la consommation and of Annex V" and the mockup `AL-M2-nom-sans-marque` leave a detail open; Bram can reverse each.
+
+- **Gluten and nuts added by their kinds.** An article whose name on the label marks no word is followed by its allergens in brackets, each bold, in the order of Annex II: gluten by its cereals and fruits à coque by their nuts, as a list names the specific cereal and nut ("farine T55 (**blé**)", an example), every other by its name lowered ("chocolat noir 64 % (**soja**, **lait**)").
+- **Marking no word, not every allergen.** The allergens are added only when the name marks no word, as choice 5 says; a name that marks some words is taken as naming its allergens.
+- **What the list leaves to complete.** The list names as to complete the articles it adds allergens to, each once in the order of the list. An article whose allergens are not typed, the citron vert, is named by its name with nothing added: it is to complete through its allergens (CPT-26.5), not through the list.
+- **The first letter across the runs.** A name on the label is lowered as the article's name is (choice 23), its first two letters read across its parts ("*Œ*ufs" written "**œ**ufs", an example); a base is named by its recipe's name, lowered.
+- **The parts without a weight.** Every part whose weight is unknown is named, at any depth and in the order of the list, a base included: the café crème of the formule brunch, then its lait entier.
+- **One weighing.** The list orders its parts by the weight the values weigh them with (CPT-26.6), shared in the core rather than computed twice.
+
 ### The reading of the Code de la consommation and of Annex V
 
 Decided by Bram on 2026-12-24 ("Oui, tes recos"), on the three questions of the reading of R412-11 to R412-14 of the Code de la consommation and of Regulation (EU) 1169/2011 made that day, which answers choice 26 of "The choices of the tickets of AL". It is a reading of the texts against the tickets, not legal advice.

@@ -17,8 +17,8 @@ pub trait CompositionsToLabel {
 }
 
 /// The facts of articles, read from Purchasing (the app crate fulfils it, CPT-26.19): an article's
-/// allergens and its traces, the day of their latest change, its values per 100 g and the
-/// conversions its cost converts with. CPT-26.8 extends them with its name on the label.
+/// allergens and its traces, the day of their latest change, its values per 100 g, the
+/// conversions its cost converts with and its name on the label (CPT-26.8).
 pub trait ArticleFactsToLabel {
     type Error;
 

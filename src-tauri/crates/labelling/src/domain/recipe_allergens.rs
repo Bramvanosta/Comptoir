@@ -331,7 +331,7 @@ fn written_line(before: Vec<String>, after: Vec<String>) -> String {
 
 /// A name with its first letter lowered, unless its second is a capital too (choice 23): `farine
 /// T55`, `UHT entier`.
-fn lowered(name: &str) -> String {
+pub(super) fn lowered(name: &str) -> String {
     let mut letters = name.chars();
     match (letters.next(), letters.next()) {
         (Some(_), Some(second)) if second.is_uppercase() => name.to_string(),
