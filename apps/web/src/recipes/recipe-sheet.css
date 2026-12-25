@@ -285,3 +285,8 @@
   margin-top: var(--space-6);
   margin-bottom: calc(-1 * var(--space-4));
 }
+
+/* A recipe without a component says so, its allergens and its values 32 points under it. */
+.recipe-sheet-no-component + .ui-section {
+  margin-top: var(--space-32);
+}

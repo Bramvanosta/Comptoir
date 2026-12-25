@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { useDataChanged } from "../data/data-changed.ts";
@@ -52,8 +52,18 @@ export function badgeOfCategory(category: Category | undefined): BadgeShown | un
     : { colour: CATEGORY_COLOUR[category.colour], icon: categoryIcon(category.icon) };
 }
 
-/** The technical sheet of the recipe of the identifier given, once the core has answered. */
-export function useRecipeSheet(id: string): SheetPage {
+/** The sheet of a recipe as it is read, and what reads it again once something it shows was changed. */
+export type SheetRead = {
+  readonly page: SheetPage;
+  readonly readAgain: () => void;
+};
+
+/**
+ * The technical sheet of the recipe of the identifier given, once the core has answered, read
+ * again when what the database holds changed and when the sheet itself changed something it shows
+ * (the facts of an article typed from its column, CPT-26.7).
+ */
+export function useRecipeSheet(id: string): SheetRead {
   const [page, setPage] = useState<SheetPage>({ status: PageStatus.Loading });
   useEffect(() => {
     let isCurrent = true;
@@ -65,15 +75,17 @@ export function useRecipeSheet(id: string): SheetPage {
       isCurrent = false;
     };
   }, [id]);
-  // What the database holds changed, an assistant's write: the sheet shown is read again.
-  useDataChanged(() => {
-    if (page.status !== PageStatus.Shown) {
-      return;
-    }
+  const readAgain = useCallback(() => {
     askForTheSheet(id).then(
       (asked) => asked.status === PageStatus.Shown && setPage(asked),
       () => undefined,
     );
+  }, [id]);
+  // What the database holds changed, an assistant's write: the sheet shown is read again.
+  useDataChanged(() => {
+    if (page.status === PageStatus.Shown) {
+      readAgain();
+    }
   });
-  return page;
+  return { page, readAgain };
 }

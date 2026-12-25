@@ -338,6 +338,22 @@ export const catalog = {
       // The foot of the printed page, the day written by the core: `Fiche du 30 nov. 2026`.
       printedOn: "Fiche du {{day}}",
       printedOnAt: "{{venue}}, fiche du {{day}}",
+      // The allergens and the values in the narrow column, and their two details (CPT-26.7,
+      // `AL-fiche`, `AL-detail-allergenes`, `AL-detail-valeurs`): every count, tag, figure and
+      // sentence is the core's.
+      facts: {
+        allergens: "Allergènes",
+        values: "Valeurs",
+        detail: "Détail",
+        mayContain: "Peut contenir",
+        toType: "Saisir",
+        close: "Fermer",
+        allergensTitle: "Allergènes",
+        valuesTitle: "Valeurs nutritionnelles",
+        // The quantity of a component that counts for nothing, then why: `1 pièce, valeurs pas
+        // saisies`.
+        quantityAndWhy: "{{quantity}}, {{why}}",
+      },
     },
     // The chip of the category of a recipe and its popover: the choice of a category.
     category: {

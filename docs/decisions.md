@@ -3402,3 +3402,12 @@ Claude's calls of 2026-12-25, made while building CPT-26.19 where choices 11 to 
 - **The product label.** Its list is given as runs, "Ingrédients : " bold before it and its full stop after; its traces "Peut contenir : fruits à coque."; its values "Pour 100 g : " and the declaration of Annex XV, left out while per 100 g waits for the weight after baking (choice 14) or for a recipe without values; its foot "Pâtisserie exemple, fait le 30 nov. 2026", made today at the venue, "Fait le 30 nov. 2026" for a venue without a name.
 - **"Incomplet"** lists each article to type with what it misses ("allergènes et valeurs pas saisis", "allergènes pas saisis", "valeurs pas saisies"), then each article whose name on the label marks none of its allergens, "allergènes à marquer dans son nom sur l'étiquette" (choice 5), then "Poids après cuisson à saisir" "les valeurs pour 100 g l'attendent, l'étiquette les imprime sans" (choice 13), each with what its "Saisir" opens; none when the recipe is complete. "Ne contient pas" says its count and, while incomplete, "11, sous réserve de Citron vert".
 - **A component on demand on the label** (G-26.19-3): the label writes no line for what a component on demand brings, which the tea's label draws "Servi avec du **lait** sur demande.".
+
+### The allergens and the values on the technical sheet
+
+Claude's calls of 2026-12-25, made while building CPT-26.7 where choices 10, 11, 13 and 21 of "The choices of the tickets of AL" and the mockups `AL-fiche`, `AL-detail-allergenes`, `AL-detail-valeurs`, M1, M4 and M5 leave a detail open; Bram can reverse each.
+
+- **"Saisir" in a detail.** A sheet does not open over a sheet: "Saisir" pressed in the detail of the allergens or of the values closes it, and the article's sheet "Modifier" opens over the recipe; once it closes, saved or not, the detail comes back, read again. Saved, the column is read again too.
+- **"Saisir" on a base** opens the base's technical sheet until the tab Étiquette exists (CPT-26.9, G-26.7-3); "Saisir" under "Valeurs" for the weight after baking opens Édition with the yield's form open (choice 13).
+- **A detail is read when it opens**, the sheet opening once the core has answered, and read again on `comptoir:data-changed` while open.
+- **The empty head of the values table.** The first column of the table, the labels of the rows, has an empty cell for its head rather than a header without words (`TableColumn.isHeadEmpty` in `packages/ui`), which assistive technology would find empty.
