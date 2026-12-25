@@ -217,6 +217,12 @@ pub fn shown_number_to_the_unit(value: &Ratio) -> String {
     shown_decimal(value, 0)
 }
 
+/// A number rounded half away from zero to the decimals given, its zeros kept, as a nutrition
+/// value is written by the rounding of its declaration: `6,3`, `0,30`, `2 065`.
+pub fn shown_number_to_decimals(value: &Ratio, decimals: u32) -> String {
+    shown_decimal(value, decimals)
+}
+
 /// An amount in euros rounded to the cent without its symbol, as a field holds it for a person to
 /// change: `9,40`.
 pub fn shown_amount_value(amount: &Amount) -> String {

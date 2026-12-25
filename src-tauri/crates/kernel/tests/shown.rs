@@ -13,10 +13,10 @@ use comptoir_kernel::{
     shown_amount_per_reference_unit, shown_amount_to_the_euro, shown_amount_value,
     shown_by_reference_unit, shown_count, shown_day, shown_day_beside, shown_day_of_the_year,
     shown_duration, shown_minutes, shown_month, shown_month_of_the_year, shown_number,
-    shown_number_to_the_unit, shown_per_reference_unit, shown_percent, shown_percentage,
-    shown_percentage_to_the_unit, shown_quantity, shown_quantity_value, shown_range_to_the_euro,
-    shown_reference_unit, shown_share, shown_unit, shown_unit_price, shown_unit_price_amount,
-    shown_weight, shown_with_its_noun,
+    shown_number_to_decimals, shown_number_to_the_unit, shown_per_reference_unit, shown_percent,
+    shown_percentage, shown_percentage_to_the_unit, shown_quantity, shown_quantity_value,
+    shown_range_to_the_euro, shown_reference_unit, shown_share, shown_unit, shown_unit_price,
+    shown_unit_price_amount, shown_weight, shown_with_its_noun,
 };
 
 // What French writes between the groups of three digits, and before the symbol of the euro.
@@ -793,5 +793,16 @@ fn hours_of_the_forecast_are_written_to_the_unit() {
     assert_eq!(
         shown_number_to_the_unit(&exact(2_761, 2)),
         format!("1{GROUPS}381")
+    );
+}
+
+#[test]
+fn a_number_is_written_to_the_decimals_given_half_away_from_zero_its_zeros_kept() {
+    assert_eq!(shown_number_to_decimals(&exact(63_467, 10_000), 1), "6,3");
+    assert_eq!(shown_number_to_decimals(&exact(3, 10), 2), "0,30");
+    assert_eq!(shown_number_to_decimals(&exact(9, 4), 1), "2,3");
+    assert_eq!(
+        shown_number_to_decimals(&exact(41_301_671, 20_000), 0),
+        format!("2{GROUPS}065")
     );
 }

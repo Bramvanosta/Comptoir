@@ -5,154 +5,23 @@
 //! are given as changed here. Every recipe, article and figure is an example of a fictional
 //! pastry shop.
 
+mod the_set;
+
 use std::convert::Infallible;
 
-use comptoir_example_data::{
-    ExampleAllergen, ExampleArticleType, ExampleCereal, ExampleComponent, ExampleData, ExampleNut,
-    article_id, example_data, label_cases, recipe_id,
-};
-use comptoir_kernel::CalendarDay;
-use comptoir_labelling::testing::{
-    ComponentInMemory, HeldInMemory, InMemoryArticleFacts, InMemoryCompositions, RecipeInMemory,
-    at_once,
-};
+use comptoir_example_data::{article_id, example_data, label_cases, recipe_id};
+use comptoir_labelling::testing::at_once;
 use comptoir_labelling::{
-    Allergen, ArticleAllergens, ArticleFacts, Cereal, LabellingPorts, Nut, RecipeAllergens,
-    TypedAllergens, read_recipe_allergens,
+    Allergen, ArticleAllergens, ArticleFacts, Cereal, RecipeAllergens, TypedAllergens,
+    read_recipe_allergens,
 };
+use the_set::{TheSet, day, recipe_in_memory, the_day_of_the_set};
 use uuid::Uuid;
 
-fn day(text: &str) -> CalendarDay {
-    CalendarDay::parse(text).unwrap_or_else(|_| panic!("{text} is a day"))
-}
-
-/// The day the example data types its allergens and changes its components.
-fn the_day_of_the_set() -> CalendarDay {
-    day("2026-11-30")
-}
-
-fn allergen(example: ExampleAllergen) -> Allergen {
-    Allergen::of_key(example.key()).unwrap_or_else(|| panic!("{} is an allergen", example.key()))
-}
-
-fn cereal(example: ExampleCereal) -> Cereal {
-    Cereal::of_key(example.key()).unwrap_or_else(|| panic!("{} is a cereal", example.key()))
-}
-
-fn nut(example: ExampleNut) -> Nut {
-    Nut::of_key(example.key()).unwrap_or_else(|| panic!("{} is a nut", example.key()))
-}
-
-/// The components of a recipe of the example data in memory, each named as the recipe holds it.
-fn components_of(data: &ExampleData, recipe: Uuid) -> Vec<ComponentInMemory> {
-    let name_of = |article: Uuid| {
-        (data.articles.iter())
-            .find(|known| known.id == article)
-            .unwrap_or_else(|| panic!("an article of the set"))
-            .name
-            .to_string()
-    };
-    let recipe = (data.recipes.iter())
-        .find(|known| known.id == recipe)
-        .unwrap_or_else(|| panic!("a recipe of the set"));
-    (recipe.components.iter())
-        .map(|component| match component {
-            ExampleComponent::Ingredient(ingredient) => ComponentInMemory {
-                id: ingredient.id.into(),
-                held: HeldInMemory::Article {
-                    article: ingredient.article_id.into(),
-                    name: name_of(ingredient.article_id),
-                },
-                note: ingredient.note.map(str::to_string),
-                quantity: ingredient.quantity.clone(),
-                on_demand: ingredient.on_demand,
-            },
-            ExampleComponent::Recipe(nested) => ComponentInMemory {
-                id: nested.id.into(),
-                held: HeldInMemory::Recipe(nested.nested_recipe_id.into()),
-                note: None,
-                quantity: nested.quantity.clone(),
-                on_demand: false,
-            },
-        })
-        .collect()
-}
-
-/// A recipe of the example data in memory, its components changed on that day.
-fn recipe_in_memory(data: &ExampleData, recipe: Uuid, changed_on: CalendarDay) -> RecipeInMemory {
-    let name = (data.recipes.iter())
-        .find(|known| known.id == recipe)
-        .unwrap_or_else(|| panic!("a recipe of the set"))
-        .name;
-    RecipeInMemory {
-        id: recipe.into(),
-        name: name.to_string(),
-        components: components_of(data, recipe),
-        changed_on: Some(changed_on),
-    }
-}
-
-/// The recipes of the example data in memory.
-fn compositions(data: &ExampleData) -> InMemoryCompositions {
-    (data.recipes.iter()).fold(InMemoryCompositions::default(), |held, recipe| {
-        held.holding(recipe_in_memory(data, recipe.id, the_day_of_the_set()))
-    })
-}
-
-/// The facts of the articles of the example data in memory: a packaging holds none, an article
-/// typed was typed on the day of the set.
-fn article_facts(data: &ExampleData) -> InMemoryArticleFacts {
-    data.articles
-        .iter()
-        .fold(InMemoryArticleFacts::default(), |held, article| {
-            let allergens = match (&article.allergens, article.r#type) {
-                (_, ExampleArticleType::Packaging) => ArticleAllergens::none(),
-                (None, _) => ArticleAllergens::NotTyped,
-                (Some(typed), _) => ArticleAllergens::Typed(TypedAllergens {
-                    contained: typed.contained.iter().map(|&a| allergen(a)).collect(),
-                    cereals: typed.cereals.iter().map(|&c| cereal(c)).collect(),
-                    nuts: typed.nuts.iter().map(|&n| nut(n)).collect(),
-                    traces: typed.traces.iter().map(|&a| allergen(a)).collect(),
-                }),
-            };
-            let allergens_changed_on = allergens.as_typed().map(|_| the_day_of_the_set());
-            held.holding(ArticleFacts {
-                article: article.id.into(),
-                allergens,
-                allergens_changed_on,
-            })
-        })
-}
-
-/// The example data in memory.
-struct TheSet {
-    compositions: InMemoryCompositions,
-    articles: InMemoryArticleFacts,
-}
-
 impl TheSet {
-    fn new() -> Self {
-        let data = example_data();
-        Self {
-            compositions: compositions(&data),
-            articles: article_facts(&data),
-        }
-    }
-
-    /// The set with these facts of an article in the place of its own.
-    fn with(self, facts: ArticleFacts) -> Self {
-        Self {
-            articles: self.articles.holding(facts),
-            ..self
-        }
-    }
-
     fn read(&self, recipe: Uuid) -> Option<RecipeAllergens> {
-        let ports = LabellingPorts {
-            compositions: &self.compositions,
-            articles: &self.articles,
-        };
-        let read: Result<_, Infallible> = at_once(read_recipe_allergens(ports, recipe.into()));
+        let read: Result<_, Infallible> =
+            at_once(read_recipe_allergens(self.ports(), recipe.into()));
         read.unwrap_or_else(|never| match never {})
     }
 
@@ -367,7 +236,8 @@ fn cpt_26_5_ac3_a_trace_the_recipe_contains_through_another_article_stays_contai
  {
     // The chocolat noir 64 % given lait as a trace in the place of contained (an example):
     // the butter still brings it.
-    let set = TheSet::new().with(ArticleFacts {
+    let set = TheSet::new();
+    let facts = ArticleFacts {
         article: article_id::CHOCOLAT.into(),
         allergens: ArticleAllergens::Typed(TypedAllergens {
             contained: [Allergen::Soybeans].into(),
@@ -375,7 +245,9 @@ fn cpt_26_5_ac3_a_trace_the_recipe_contains_through_another_article_stays_contai
             ..TypedAllergens::default()
         }),
         allergens_changed_on: Some(the_day_of_the_set()),
-    });
+        ..set.facts_of(article_id::CHOCOLAT)
+    };
+    let set = set.with(facts);
     let cookie = set.allergens_of(recipe_id::COOKIE);
 
     assert_eq!(
@@ -410,11 +282,14 @@ fn cpt_26_5_ac4_the_lait_entier_on_demand_of_the_thé_vert_sencha_brings_its_lai
 fn cpt_26_5_ac5_the_citron_vert_typed_with_none_on_2_december_2026_completes_the_tartelette_up_to_that_day()
  {
     let before = TheSet::new().allergens_of(recipe_id::TARTELETTE);
-    let set = TheSet::new().with(ArticleFacts {
+    let set = TheSet::new();
+    let facts = ArticleFacts {
         article: article_id::CITRON_VERT.into(),
         allergens: ArticleAllergens::none(),
         allergens_changed_on: Some(day("2026-12-02")),
-    });
+        ..set.facts_of(article_id::CITRON_VERT)
+    };
+    let set = set.with(facts);
     let tartelette = set.allergens_of(recipe_id::TARTELETTE);
 
     assert_eq!(
@@ -436,9 +311,8 @@ fn cpt_26_5_ac5_the_citron_vert_typed_with_none_on_2_december_2026_completes_the
 fn cpt_26_5_the_day_is_the_latest_change_of_the_components_of_the_recipe_and_of_its_bases_at_any_depth()
  {
     let data = example_data();
-    let mut set = TheSet::new();
     // The crème pâtissière vanille, two levels below the tartelette, changed on 1 December 2026.
-    set.compositions = compositions(&data).holding(recipe_in_memory(
+    let set = TheSet::new().with_recipe(recipe_in_memory(
         &data,
         recipe_id::CREME_PATISSIERE,
         day("2026-12-01"),
@@ -459,11 +333,14 @@ fn cpt_26_5_the_day_is_the_latest_change_of_the_components_of_the_recipe_and_of_
 
 #[test]
 fn cpt_26_5_the_reservation_elides_de_before_a_vowel_and_joins_several_articles_to_complete() {
-    let set = TheSet::new().with(ArticleFacts {
+    let set = TheSet::new();
+    let facts = ArticleFacts {
         article: article_id::OEUFS.into(),
         allergens: ArticleAllergens::NotTyped,
         allergens_changed_on: None,
-    });
+        ..set.facts_of(article_id::OEUFS)
+    };
+    let set = set.with(facts);
     let tartelette = set.allergens_of(recipe_id::TARTELETTE);
 
     assert_eq!(
@@ -481,9 +358,8 @@ fn cpt_26_5_a_recipe_the_station_does_not_have_has_no_allergens() {
 fn cpt_26_5_ac1_to_ac4_each_recipe_of_the_set_draws_the_allergens_the_traces_and_what_is_to_complete_of_its_case()
  {
     let set = TheSet::new();
-    let data = example_data();
     for case in label_cases() {
-        let recipe = (data.recipes.iter())
+        let recipe = (set.data.recipes.iter())
             .find(|recipe| recipe.name == case.recipe)
             .unwrap_or_else(|| panic!("{} is a recipe of the set", case.recipe));
         let allergens = set.allergens_of(recipe.id);

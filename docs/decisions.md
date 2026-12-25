@@ -3289,6 +3289,17 @@ Claude's calls of 2026-12-25, made while building CPT-26.16 where the ticket and
 - **One suite.** The cases of the allergens and of the values join `articles_contract!`, run on SQLite and in memory; `article_allergens_contract!` and `article_values_contract!` are gone.
 - **The example data types the facts after the offers.** `load-example-data` gives each article its facts once its offers and its preferred offer are written, so that its values take the set's today and its preferred offer, as the set lists them.
 
+### A recipe's nutrition values in the core
+
+Claude's calls of 2026-12-25, made while building CPT-26.6 where choices 3, 9, 14, 15, 16 and 17 of "The choices of the tickets of AL", the mockup `AL-detail-valeurs` and table 4 of the guidance of the Commission leave a detail open; Bram can reverse each.
+
+- **A value rounded up to its bound is written from it.** A value whose rounding to its finer decimals reaches the bound of the coarser ones is written as from that bound: 9,96 g of carbohydrate is "10 g", not "10,0 g", as the ticket writes it; 0,995 g of salt is "1,0 g".
+- **Why a component counts for nothing, said.** "valeurs pas saisies" for an article without values, as the mockups say "allergènes et valeurs pas saisis"; "sans poids" for a quantity that weighs nothing known, as the ticket writes it; "sans valeurs nutritionnelles" for a base marked without them, as the yield's form words the mark. An article without values is said so before its missing weight. A base taken in a unit of no dimension of its yield, whose share of its batch is unknown, is said "sans poids" too; a base in pieces counts its share of its batch even when its weight is unknown.
+- **A yield in a volume** has neither values per 100 g nor per piece, said `NotAMass`; no recipe of the set has one.
+- **What each component brings is written to the kcal**, "2 623 kcal", as `AL-detail-valeurs` writes "1 860 kcal"; the figure stays exact in the core.
+- **The ports carry what the values need.** `CompositionsToLabel` gives each recipe's yield, the weight of a piece after baking and its mark; `ArticleFactsToLabel` an article's six values per 100 g, its typed energy left out (choice 3), and the conversions its cost converts with, so that Labelling weighs a component as the total weight of the ingredients does without reading Profitability.
+- **The kernel writes the decimals.** The rounding of a value to its decimals, half away from zero, its zeros kept ("0,30 g", "4,0 g"), is the kernel's `shown_number_to_decimals`; the thresholds of table 4 are Labelling's.
+
 ### The reading of the Code de la consommation and of Annex V
 
 Decided by Bram on 2026-12-24 ("Oui, tes recos"), on the three questions of the reading of R412-11 to R412-14 of the Code de la consommation and of Regulation (EU) 1169/2011 made that day, which answers choice 26 of "The choices of the tickets of AL". It is a reading of the texts against the tickets, not legal advice.

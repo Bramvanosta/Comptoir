@@ -1,6 +1,7 @@
-use comptoir_kernel::{CalendarDay, Quantity, Sign};
+use comptoir_kernel::{CalendarDay, Conversion, Quantity, Sign};
 
 use super::allergen::ArticleAllergens;
+use super::values::NutritionValues;
 
 identifier!(
     /// The identifier of a recipe of Recipes, as Labelling names it.
@@ -17,13 +18,21 @@ identifier!(
     ArticleId
 );
 
-/// A recipe as Labelling reads it from Recipes: its components in the order of the recipe, each
-/// base with its own composition, at any depth. Recipes refuses a cycle (CPT-07.2), so none
-/// reaches it.
+/// A recipe as Labelling reads it from Recipes: its yield, the weight of a piece after baking and
+/// its mark without nutrition values, and its components in the order of the recipe, each base
+/// with its own composition, at any depth. Recipes refuses a cycle (CPT-07.2), so none reaches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Composition {
     pub recipe: RecipeId,
     pub name: String,
+    /// The quantity of its reference batch, above zero: a mass, a volume or pieces.
+    pub r#yield: Quantity,
+    /// For a yield in pieces, what one piece weighs after baking, a mass; none until it is weighed
+    /// (CPT-26.18).
+    pub weight_after_baking: Option<Quantity>,
+    /// Marked "sans valeurs nutritionnelles", an infusion: it gives its allergens alone (AL,
+    /// choice 16).
+    pub without_nutrition_values: bool,
     /// In the order of the recipe.
     pub components: Vec<ComponentToLabel>,
     /// The day of the latest change of its components, at the venue; none when the journal holds
@@ -53,7 +62,8 @@ pub enum ComponentContent {
 }
 
 /// What Labelling reads of an article from Purchasing: its allergens and its traces, and the day
-/// of their latest change. CPT-26.6 and CPT-26.8 add its values and its name on the label.
+/// of their latest change; its values per 100 g and the conversions its cost converts with.
+/// CPT-26.8 adds its name on the label.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleFacts {
     pub article: ArticleId,
@@ -61,6 +71,13 @@ pub struct ArticleFacts {
     /// The day, at the venue, of the latest change of its allergens or its traces; none while
     /// they are not typed.
     pub allergens_changed_on: Option<CalendarDay>,
+    /// What 100 g of it hold, its energy typed left out: a recipe calculates its own by Annex XIV
+    /// (AL, choice 3). None while they are not typed, and for a packaging.
+    pub values: Option<NutritionValues>,
+    /// The conversions its cost converts a quantity with, those of the variant of its preferred
+    /// offer first, then its own: the weight of a piece, of a litre. What a component in pieces
+    /// or in litres weighs into the bowl ("The total weight of the ingredients of a recipe").
+    pub conversions: Vec<Conversion>,
 }
 
 impl Composition {

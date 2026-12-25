@@ -5,7 +5,9 @@
 //! 1169/2011, gluten with its cereals and fruits à coque with their nuts, each with the components
 //! that bring it and the articles that carry it; its traces, less what it contains; what it does
 //! not contain, said under what is to complete; each component's allergens; the articles to
-//! complete; and its day.
+//! complete; and its day. A recipe's nutrition values (CPT-26.6): its batch, what each component
+//! brings, its values per 100 g and per piece, its energy by Annex XIV, each exact and written by
+//! the rounding of table 4 of the guidance of the Commission of December 2012.
 
 mod application;
 mod domain;
@@ -14,6 +16,7 @@ pub mod testing;
 
 pub use application::ports::{ArticleFactsToLabel, CompositionsToLabel};
 pub use application::recipe_allergens::{LabellingPorts, read_recipe_allergens};
+pub use application::recipe_values::read_recipe_values;
 pub use domain::allergen::{
     Allergen, ArticleAllergens, Cereal, NamedAllergen, Nut, TypedAllergens,
 };
@@ -22,4 +25,10 @@ pub use domain::composition::{
 };
 pub use domain::recipe_allergens::{
     ArticleNamed, BroughtBy, ComponentAllergens, ContainedAllergen, RecipeAllergens, RecipeTrace,
+};
+pub use domain::recipe_values::{
+    ComponentValues, Counted, CountedForNothing, DrawnValues, PerHundredGrams, RecipeValues,
+};
+pub use domain::values::{
+    Nutrient, NutritionValues, WrittenValues, written_grams, written_kcal, written_kj,
 };

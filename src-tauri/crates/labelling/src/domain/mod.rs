@@ -28,3 +28,5 @@ macro_rules! identifier {
 pub mod allergen;
 pub mod composition;
 pub mod recipe_allergens;
+pub mod recipe_values;
+pub mod values;
