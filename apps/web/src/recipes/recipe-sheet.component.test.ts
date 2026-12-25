@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type { RecipeAllergensShown, ShownRecipeSheet } from "../api/bindings.ts";
+import type { PrinterShown, RecipeAllergensShown, ShownRecipeSheet } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
 import { LIME_HELD } from "../testing/article-facts-of-the-example.ts";
@@ -25,6 +25,10 @@ import {
   TART_VALUES,
   TART_VALUES_IN_THE_COLUMN,
 } from "../testing/recipe-facts-of-the-example.ts";
+import {
+  TART_PRINTED_SHEET_IN_BLACK_AND_WHITE,
+  TART_PRINTED_SHEET_IN_COLOUR,
+} from "../testing/printed-sheets-answered-by-the-core.ts";
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
@@ -517,36 +521,132 @@ test("CPT-07.7 AC3: following the link of a base opens the sheet of that recipe"
   await expect(page.getByText("Aucune étape pour l'instant.", { exact: true })).toBeVisible();
 });
 
-test("CPT-07.7: the print button prints the page through the window, once", async ({ page }) => {
-  // The print of the page counted instead of opened: a test never opens a dialog of printing.
-  await page.addInitScript(() => {
-    let printed = 0;
-    window.print = () => {
-      printed += 1;
-      document.body.dataset.printed = String(printed);
-    };
+/** Two printers, the default one first, as the core lists them. */
+const PRINTERS: PrinterShown[] = [
+  { name: "Imprimante du bureau", isDefault: true },
+  { name: "Imprimante de la cuisine", isDefault: false },
+];
+
+const printSheetOf = (page: Page) => page.getByRole("dialog", { name: "Imprimer" });
+const printPreviewOf = (page: Page) => printSheetOf(page).locator(".print-sheet-paper img");
+
+/** The printers and the tartelette's sheet on paper in black and white answered. */
+function answerThePrintedSheet(page: Page) {
+  answerCommand(page, { command: "listPrinters", arguments: [], answer: PRINTERS });
+  return answerCommand(page, {
+    command: "writePrintedSheet",
+    arguments: [EXAMPLE_TART.id, "black_and_white"],
+    answer: TART_PRINTED_SHEET_IN_BLACK_AND_WHITE,
   });
-  await openTheSheet(page, "printed");
+}
 
-  await page.getByRole("button", { name: "Imprimer" }).click();
+/** Opens the tartelette's sheet and presses "Imprimer" in its toolbar, then waits for the page. */
+async function openThePrintSheet(page: Page, state: string): Promise<void> {
+  await openTheSheet(page, state, EXAMPLE_TART);
+  await page.locator(".ui-toolbar").getByRole("button", { name: "Imprimer", exact: true }).click();
+  await expect(printSheetOf(page)).toBeVisible();
+  await expect(printPreviewOf(page)).toBeVisible();
+  await expect(printSheetOf(page).getByRole("combobox", { name: "Imprimante" })).toHaveText(
+    "Imprimante du bureau",
+  );
+}
 
-  await expect(page.locator("body")).toHaveAttribute("data-printed", "1");
-});
-
-test("CPT-07.7: on a system whose window cannot print, as the core says, the sheet offers no print", async ({
+test("CPT-26.13 AC3: « Imprimer » on the technical sheet opens the sheet « Imprimer » on « Fiche technique », its preview the first page the core wrote, « A4, une page », the default printer, 1 copy and « Noir et blanc », and says the citron vert is not typed, as AL-R-fiche lays it out", async ({
   page,
 }) => {
-  await openTheSheet(page, "no-print", { ...TART, printAvailable: false });
+  const written = answerThePrintedSheet(page);
+  await openThePrintSheet(page, "print-sheet");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
+  const sheet = printSheetOf(page);
+  await expect(sheet).toHaveAccessibleDescription("Tartelette citron meringuée");
+  await expect(sheet.getByRole("radiogroup", { name: "Format" }).getByRole("radio")).toHaveText([
+    "Fiche technique",
+  ]);
+  await expect(sheet.getByRole("radio", { name: "Fiche technique" })).toBeChecked();
+  await expect(printPreviewOf(page)).toHaveAccessibleName(
+    "Aperçu de la fiche technique de Tartelette citron meringuée",
+  );
+  await expect(sheet.locator(".print-sheet-caption")).toHaveText("A4, une page");
+  await expect(sheet.getByRole("group", { name: "Copies" })).toContainText("1");
+  await expect(sheet.getByRole("radio", { name: "Noir et blanc" })).toBeChecked();
+  await expect(sheet.locator(".ui-callout")).toHaveText(
+    "Citron vert, allergènes pas saisis\u00a0: la fiche imprime les trois allergènes connus.",
+  );
+  await expect(sheet.locator(".ui-sheet-actions").getByRole("button")).toHaveText([
+    "Annuler",
+    "Enregistrer en PDF",
+    "Imprimer",
+  ]);
+  expect(written).toHaveLength(1);
+  await keepScreen(page);
+});
+
+test("CPT-26.13 AC3: « Couleur » writes the sheet again in colour, its page shown in place of the one in black and white", async ({
+  page,
+}) => {
+  answerThePrintedSheet(page);
+  const inColour = answerCommand(page, {
+    command: "writePrintedSheet",
+    arguments: [EXAMPLE_TART.id, "colour"],
+    answer: TART_PRINTED_SHEET_IN_COLOUR,
+  });
+  await openThePrintSheet(page, "print-sheet-colour");
+  const before = await printPreviewOf(page).getAttribute("src");
+
+  await printSheetOf(page).getByRole("radio", { name: "Couleur", exact: true }).click();
+
+  await expect.poll(() => inColour.length).toBe(1);
+  await expect(printPreviewOf(page)).toBeVisible();
+  await expect(printPreviewOf(page)).not.toHaveAttribute("src", before ?? "");
+  await keepScreen(page);
+});
+
+test("CPT-26.13 AC3: « Imprimer » with 2 copies sends the sheet held and 2 copies to the printer chosen, and the sheet closes", async ({
+  page,
+}) => {
+  answerThePrintedSheet(page);
+  const printed = answerCommand(page, {
+    command: "printDocument",
+    arguments: [TART_PRINTED_SHEET_IN_BLACK_AND_WHITE.document, "Imprimante du bureau", 2],
+    answer: null,
+  });
+  await openThePrintSheet(page, "print-sheet-copies");
+
+  await printSheetOf(page).getByRole("button", { name: "Une copie de plus" }).click();
+  await printSheetOf(page).getByRole("button", { name: "Imprimer", exact: true }).click();
+
+  await expect.poll(() => printed.length).toBe(1);
+  await expect(printSheetOf(page)).toBeHidden();
+});
+
+test("CPT-26.13 AC4: « Enregistrer en PDF » asks the core to save the sheet held, under the name the core proposes, and the sheet closes once written", async ({
+  page,
+}) => {
+  answerThePrintedSheet(page);
+  const saved = answerCommand(page, {
+    command: "saveDocument",
+    arguments: [TART_PRINTED_SHEET_IN_BLACK_AND_WHITE.document],
+    answer: {
+      outcome: "written",
+      file: "/Exemple/Tartelette citron meringuée, fiche technique.pdf",
+    },
+  });
+  await openThePrintSheet(page, "print-sheet-save");
+
+  await printSheetOf(page).getByRole("button", { name: "Enregistrer en PDF" }).click();
+
+  await expect.poll(() => saved.length).toBe(1);
+  await expect(printSheetOf(page)).toBeHidden();
+});
+
+test("CPT-26.13: « Imprimer » shows on every Mac, the core writing the PDF, even where the window could not print", async ({
+  page,
+}) => {
+  await openTheSheet(page, "no-webview-print", { ...TART, printAvailable: false });
+
   await expect
     .poll(() => buttonsOf(page))
-    .toEqual(["Précédent", "Suivant", "Détail", "Saisir", "Détail"]);
-  await expect(modeSwitch(page).getByRole("radio")).toHaveText([
-    "Fiche technique",
-    "Édition",
-    "Étiquette",
-  ]);
+    .toEqual(["Précédent", "Suivant", "Imprimer", "Détail", "Saisir", "Détail"]);
 });
 
 test("CPT-07.7: the mode switch opens the editing of the recipe and back its sheet, the focus kept on the mode chosen", async ({

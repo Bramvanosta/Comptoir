@@ -9,6 +9,7 @@ import { aCategory } from "../testing/category-builder.ts";
 import { answerTheChannelsScreen, MARCHE } from "../testing/channels-of-the-mockup.ts";
 import { answerCommand } from "../testing/command-answers.ts";
 import { chooseInTheMenu } from "../testing/menu-chosen.ts";
+import { TART_PRINTED_SHEET_IN_BLACK_AND_WHITE } from "../testing/printed-sheets-answered-by-the-core.ts";
 import { thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
@@ -86,17 +87,6 @@ const SHEET: ShownRecipeSheet = {
 const answerTheItemsApplying = (page: Page, applying: readonly ScreenAction[]) =>
   answerCommand(page, { command: "enableMenuItems", arguments: [[...applying]], answer: null });
 
-/** Counts the prints of the page instead of opening them: a test never opens a dialog of printing. */
-async function countThePrints(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    let printed = 0;
-    window.print = () => {
-      printed += 1;
-      document.body.dataset.printed = String(printed);
-    };
-  });
-}
-
 /** Answers the sheet of the tart, from now on. */
 function answerTheSheet(page: Page): void {
   answerCommand(page, { command: "readRecipeSheet", arguments: [TART_ID], answer: SHEET });
@@ -158,25 +148,40 @@ test("CPT-25.27 AC2: a recipe in editing tells the shell that the items of a rec
   await checkScreen(page);
 });
 
-test("CPT-25.27 AC2: Imprimer la fiche technique prints the sheet, from the sheet as from the editing, once", async ({
+test("CPT-25.27 AC2, CPT-26.13: Imprimer la fiche technique opens the sheet « Imprimer » on « Fiche technique », from the sheet as from the editing, once", async ({
   page,
 }) => {
-  await countThePrints(page);
   await openTheTart(page, "menu-print");
   answerTheSheet(page);
+  answerCommand(page, {
+    command: "listPrinters",
+    arguments: [],
+    answer: [{ name: "Imprimante du bureau", isDefault: true }],
+  });
+  const written = answerCommand(page, {
+    command: "writePrintedSheet",
+    arguments: [TART_ID, "black_and_white"],
+    answer: TART_PRINTED_SHEET_IN_BLACK_AND_WHITE,
+  });
+  const printSheet = page.getByRole("dialog", { name: "Imprimer" });
 
   await chooseInTheMenu(page, MenuItem.PrintSheet);
 
   await expect(page).toHaveURL(new RegExp(`${SHEET_OF_THE_TART}$`, "u"));
-  await expect(page.locator("body")).toHaveAttribute("data-printed", "1");
+  await expect(printSheet.getByRole("radio", { name: "Fiche technique" })).toBeChecked();
+  await expect(printSheet.locator(".print-sheet-paper img")).toBeVisible();
+  await printSheet.getByRole("button", { name: "Annuler" }).click();
+  await expect(printSheet).toBeHidden();
   await chooseInTheMenu(page, MenuItem.PrintSheet);
-  await expect(page.locator("body")).toHaveAttribute("data-printed", "2");
-  // Back to the editing and forward again, the sheet does not print a third time.
+  await expect(printSheet.locator(".print-sheet-paper img")).toBeVisible();
+  await printSheet.getByRole("button", { name: "Annuler" }).click();
+  // Back to the editing and forward again, the sheet does not open a third time.
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`${PATH_OF_THE_TART}$`, "u"));
   await page.goForward();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette citron meringuée");
-  await expect(page.locator("body")).toHaveAttribute("data-printed", "2");
+  await expect(printSheet).toBeHidden();
+  expect(written).toHaveLength(2);
 });
 
 test("CPT-25.27 AC2: Supprimer (⌘⌫) does what « Supprimer la recette » of the menu « … » does", async ({

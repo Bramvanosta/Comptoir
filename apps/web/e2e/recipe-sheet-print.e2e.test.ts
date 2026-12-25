@@ -101,27 +101,6 @@ test("CPT-07.7 AC4: the first printed page holds the title, the times, the quant
   }
 });
 
-test("CPT-25.19 AC2: « Imprimer » in the toolbar prints the page of CPT-07.7, unchanged", async ({
-  page,
-  exampleStation,
-}) => {
-  // The print of the page counted instead of opened: a journey never opens a dialog of printing.
-  await page.addInitScript(() => {
-    window.print = () => {
-      document.body.dataset.printed = String(Number(document.body.dataset.printed ?? "0") + 1);
-    };
-  });
-  await page.goto(exampleStation.address(sheetOf(TART_ID)));
-  await laidOut(page);
-
-  await page.locator(".ui-toolbar").getByRole("button", { name: "Imprimer" }).click();
-
-  await expect(page.locator("body")).toHaveAttribute("data-printed", "1");
-  const pages = await printedPages(page, { screen: "recipe-printed", state: "from-the-toolbar" });
-
-  expect(pages).toEqual([PRINTED_TART]);
-});
-
 test("CPT-07.7 AC5: a recipe too long for one page prints on two, the second starting with its title", async ({
   page,
   exampleStation,

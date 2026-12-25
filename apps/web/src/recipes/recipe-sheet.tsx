@@ -1,12 +1,10 @@
 import {
   BadgeColour,
-  Button,
   ChefHatIcon,
   Content,
   iconOfKey,
   List,
   ListRow,
-  PrinterIcon,
   Section,
   SectionHeader,
   StepRow,
@@ -14,7 +12,7 @@ import {
   TextTone,
   ToolbarSeparator,
 } from "@comptoir/ui";
-import { type ReactElement, type ReactNode, useEffect } from "react";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link, useLocation, useNavigate } from "react-router";
 import { badgeOfArticle, TYPE_SHOWN } from "../purchasing/article-types.ts";
@@ -27,6 +25,7 @@ import { CATEGORY_COLOUR } from "./category-shown.ts";
 import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
 import { asksThePrint } from "./print-asked.ts";
+import { TechnicalSheetPrint } from "./print-sheet.tsx";
 import { useHeadKept } from "./recipe-heads.ts";
 import { RecipeFacts } from "./recipe-facts.tsx";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
@@ -190,30 +189,26 @@ function Method({ sheet }: { readonly sheet: Sheet }): ReactElement {
   );
 }
 
-/** Prints the page through the window, as the button "Imprimer" does. */
-function print(): void {
-  window.print();
-}
-
 /**
- * Where the window prints: "Imprimer la fiche technique" (⌘P) in the menu Fichier prints the page,
- * and a sheet opened to be printed, from the editing or the right click on a card, prints it once
- * it shows, the location then forgetting it so that going back does not print again.
+ * Whether the sheet "Imprimer" of the technical sheet is open (CPT-26.13), and what opens it:
+ * "Imprimer la fiche technique" (⌘P) in the menu Fichier, and a technical sheet opened to be
+ * printed, from the editing, the tab Étiquette or the right click on a card, once it shows, the
+ * location then forgetting it so that going back does not open it again.
  */
-function usePrint(isAvailable: boolean): void {
+function usePrintAsked(): readonly [boolean, (open: boolean) => void] {
   const navigate = useNavigate();
   const { pathname, state } = useLocation();
   const isAsked = asksThePrint(state);
-  useMenuItem(MenuItem.PrintSheet, isAvailable ? print : undefined);
+  const [isOpen, setIsOpen] = useState(false);
+  useMenuItem(MenuItem.PrintSheet, () => setIsOpen(true));
   useEffect(() => {
     if (!isAsked) {
       return;
     }
     void navigate(pathname, { replace: true, state: null });
-    if (isAvailable) {
-      print();
-    }
-  }, [isAsked, isAvailable, navigate, pathname]);
+    setIsOpen(true);
+  }, [isAsked, navigate, pathname]);
+  return [isOpen, setIsOpen];
 }
 
 /**
@@ -247,22 +242,22 @@ export function RecipeReadingToolbar({
   );
 }
 
-/** The toolbar of the sheet, "Imprimer" after the mode switch where the core says the window prints. */
+/**
+ * The toolbar of the sheet, "Imprimer" after the mode switch, which opens the sheet "Imprimer" on
+ * "Fiche technique": the core writes the PDF, on every Mac (CPT-26.13).
+ */
 function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
-  const { t } = useTranslation();
   const { sheet } = shown;
-  usePrint(sheet.printAvailable);
+  const [isPrintOpen, setIsPrintOpen] = usePrintAsked();
   return (
     <RecipeReadingToolbar shown={shown} mode={RecipeMode.Sheet}>
-      {sheet.printAvailable ? (
-        <>
-          <ToolbarSeparator />
-          <Button onClick={print}>
-            <PrinterIcon aria-hidden />
-            {t("recipes.sheet.print")}
-          </Button>
-        </>
-      ) : null}
+      <ToolbarSeparator />
+      <TechnicalSheetPrint
+        recipeId={sheet.id}
+        name={sheet.name}
+        open={isPrintOpen}
+        onOpenChange={setIsPrintOpen}
+      />
     </RecipeReadingToolbar>
   );
 }
