@@ -7,6 +7,13 @@ path_sets:
   interface: ["apps/web/**", "packages/ui/**", "packages/icons/**", "packages/browser-testing/**"]
   core: ["src-tauri/**", "apps/web/src/api/**"]
   migrations: ["src-tauri/crates/sqlite/migrations/**"]
+  sensitive:
+    - ".github/**"
+    - "scripts/**"
+    - "src-tauri/crates/sqlite/migrations/**"
+    - "src-tauri/capabilities/**"
+    - "src-tauri/permissions/**"
+    - "src-tauri/tauri*.conf.json"
 protected_paths:
   - ".paddock/**"
   - ".github/workflows/**"

@@ -1,0 +1,73 @@
+# A ticket of Comptoir from its workspace to its merge, from the workflow Paddock ships. It names
+# Comptoir's own checks; those marked `on: ci` in project.yaml are left to the pull request's CI.
+# No screenshot is taken by Paddock: the component tests of the CI compare each view with its
+# reference, so the evidence, the visual review, and the UI and UX reviews are left out.
+schema_version: 1
+stages:
+  - id: workspace
+    blocks: [workspace]
+  - id: ticket-check
+    blocks: [ticket-check]
+  - id: routing
+    blocks:
+      - route:
+        tier: fast
+  - id: development
+    blocks: [develop]
+    on_fail: { back_to: development, max: 3, then: human }
+  - id: checks
+    parallel: true
+    blocks:
+      - check: format
+      - check: lint
+      - check: types
+      - check: architecture
+      - check: tokens
+      - check: icons
+      - check: stylesheets
+      - check: scripts
+      - check: release
+      - check: bundle
+      - check: migrations
+      - check: test
+      - check: rust
+        heavy: true
+      - check: e2e
+        heavy: true
+      - check: component
+        heavy: true
+      - check: desktop
+        heavy: true
+      - protected-paths
+    on_fail: { back_to: development, max: 3, then: human }
+  - id: review
+    parallel: true
+    blocks:
+      - review: rules
+      - review: regressions
+      - review: security
+    on_findings: { back_to: development, max: 3, converge: true, then: human }
+  - id: pull-request
+    blocks: [pull-request]
+    on_fail: { back_to: development, max: 3, then: human }
+  - id: ci
+    blocks: [ci]
+    on_fail: { back_to: development, max: 3, then: human }
+  - id: validation
+    blocks: [gate: human-validation]
+    on_fail: { back_to: development, max: 3, then: human }
+  - id: merge-brief
+    blocks:
+      - merge-brief:
+        tier: strong
+  - id: merge-gate
+    blocks: [gate: human-merge]
+    on_fail: { back_to: development, max: 3, then: human }
+  - id: merge
+    blocks: [merge]
+    on_fail: { back_to: development, max: 3, then: human }
+routing:
+  levels: { low: standard, standard: strong, high: strong }
+  surfaces:
+    security: [security]
+  raise: [changed(set:sensitive), diff_lines > 300]
