@@ -11,7 +11,7 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | M3 | Suppliers and control of the assistant | The supplier report, the Activity page with undo and the requests to validate; the assistant reads the report and the journal. The first usable version is complete | 37, written in full for the Rust core and Prune A on 2026-12-07; mockups validated by Bram on 2026-12-04, those of the move, the merge and the deletion of a channel or an appliance on 2026-12-07 |
 | S | Synchronisation | A synchronisation server set in the application, the same core in a server mode, deployed by whoever runs it; a second station shares the data. The last write wins. The server also serves a remote MCP endpoint, for an assistant on the web such as ChatGPT (docs/decisions.md, "The assistant from ChatGPT on the web") | framing study written on 2026-12-23 ([`22-synchronisation/README.md`](22-synchronisation/README.md)), its ten choices decided by Bram the same day; 21 mockups validated, 31 tickets written, the fifteen questions of a second round decided the same day |
 | M4 | Forecast | The forecast of a venue over three years, built on the costs of M1 to M3: each sale the way it is sold, the calendar, the charges and staff, the investments and their financing, the result, the cash plan and the financing plan, scenarios, an Excel workbook and a PDF dossier for the bank. Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-m4.mjs`) | 30, written in full for the Rust core and Prune A on 2026-12-21; CPT-27.18 titled for IA |
-| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | 23: 17 written in full for the Rust core and Prune A on 2026-12-18, mockups validated by Bram on 2026-12-04; 6 written on 2027-01-02 from his remarks and what they showed, CPT-29.18 to CPT-29.23 |
+| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | 28: 17 written in full for the Rust core and Prune A on 2026-12-18, mockups validated by Bram on 2026-12-04; 11 written on 2027-01-02 from his remarks, CPT-29.18 to CPT-29.28, mockups validated by Bram the same day |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8, done |
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
@@ -119,7 +119,7 @@ M5 runs in this order, written on 2026-12-18 for the Rust core and on the Prune 
 5. The screens: CPT-29.6, CPT-29.7, CPT-29.8, CPT-29.9.
 6. The tools of the local MCP server and the export of the data: CPT-29.10.
 7. The journey: CPT-29.16.
-8. The remarks of Bram of 2027-01-02 on an invoice under review: CPT-29.21, CPT-29.23, CPT-29.22, CPT-29.18 and CPT-29.19, then CPT-29.20.
+8. The remarks of Bram of 2027-01-02 on an invoice under review: CPT-29.18 and CPT-29.19, then CPT-29.20 to CPT-29.27 in this order, and CPT-29.28 once CPT-29.26 is done.
 
 The tickets of M5 were read by an independent agent on 2026-12-18 and rewritten on its findings; the points that were a choice were decided by Bram the same day ([`../decisions.md`](../decisions.md), "The choices of the tickets of M5").
 
