@@ -28,13 +28,20 @@ const material = (page: Page) =>
 const componentLineOf = (page: Page, name: string) =>
   page.getByRole("list", { name: "Composants" }).locator("li.ui-row").filter({ hasText: name });
 const prices = (page: Page) => page.getByRole("region", { name: "Prix de l'offre retenue" });
+/** The section of what the butter's last price change did, in the inspector of Articles. */
+const whatTheChangeDid = (page: Page) =>
+  page
+    .getByRole("region", { name: "Inspecteur de l'article" })
+    .getByRole("region", { name: /^Ce que la (hausse|baisse) a changé/u });
 /**
  * Opens the form of a new price of the plaque of the dairy, the preferred offer of the butter, from
- * "Changer le prix" of its menu "…", once its prices are read; gives the form, in a popover beside
- * its card.
+ * "Changer le prix" of its menu "…", once its prices and what their last change did are read: both
+ * show above the offers, and one that came with the menu open would push it out of the window,
+ * where Playwright cannot scroll to it. Gives the form, in a popover beside its card.
  */
 async function openThePriceForm(page: Page) {
   await expect(prices(page).locator(".article-prices-since").first()).toBeVisible();
+  await expect(whatTheChangeDid(page)).toBeVisible();
   await page
     .getByRole("button", { name: "Autres actions, l'offre Laiterie exemple, plaque de 1 kg" })
     .click();
@@ -124,12 +131,6 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
     }
   }
 });
-
-/** The section of what the butter's last price change did, in the inspector of Articles. */
-const whatTheChangeDid = (page: Page) =>
-  page
-    .getByRole("region", { name: "Inspecteur de l'article" })
-    .getByRole("region", { name: /^Ce que la (hausse|baisse) a changé/u });
 
 /** A sub-entry of the sidebar, by its name. */
 const subEntry = (page: Page, name: string) =>
