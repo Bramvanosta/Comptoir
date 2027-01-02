@@ -11,7 +11,8 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | M3 | Suppliers and control of the assistant | The supplier report, the Activity page with undo and the requests to validate; the assistant reads the report and the journal. The first usable version is complete | 37, written in full for the Rust core and Prune A on 2026-12-07; mockups validated by Bram on 2026-12-04, those of the move, the merge and the deletion of a channel or an appliance on 2026-12-07 |
 | S | Synchronisation | A synchronisation server set in the application, the same core in a server mode, deployed by whoever runs it; a second station shares the data. The last write wins. The server also serves a remote MCP endpoint, for an assistant on the web such as ChatGPT (docs/decisions.md, "The assistant from ChatGPT on the web") | framing study written on 2026-12-23 ([`22-synchronisation/README.md`](22-synchronisation/README.md)), its ten choices decided by Bram the same day; 21 mockups validated, 31 tickets written, the fifteen questions of a second round decided the same day |
 | M4 | Forecast | The forecast of a venue over three years, built on the costs of M1 to M3: each sale the way it is sold, the calendar, the charges and staff, the investments and their financing, the result, the cash plan and the financing plan, scenarios, an Excel workbook and a PDF dossier for the bank. Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-m4.mjs`) | 30, written in full for the Rust core and Prune A on 2026-12-21; CPT-27.18 titled for IA |
-| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | 28: 17 written in full for the Rust core and Prune A on 2026-12-18, mockups validated by Bram on 2026-12-04; 11 written on 2027-01-02 from his remarks, CPT-29.18 to CPT-29.28, mockups validated by Bram the same day |
+| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | 17, written in full for the Rust core and Prune A on 2026-12-18; mockups validated by Bram on 2026-12-04 |
+| REVIEW | What Bram finds in use | Every remark Bram makes while using the application, whatever the screen, kept together. It never closes: a new series of remarks adds its epics here, each delivered as a stack | 32, written on 2027-01-02 from the remarks CPT-48 to CPT-57 of Retouche (epics 30 to 33), mockups validated by Bram the same day |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8, done |
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
@@ -58,6 +59,10 @@ The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisi
 | [27](27-forecast/README.md) | Forecast | M4 |
 | [28](28-ai-in-the-application/README.md) | AI in the application | IA |
 | [29](29-invoice-reading/README.md) | Invoice reading | M5 |
+| [30](30-the-review-of-an-invoice/README.md) | The review of an invoice | REVIEW |
+| [31](31-articles-and-their-variants/README.md) | Articles and their variants | REVIEW |
+| [32](32-packaging-in-a-recipe/README.md) | Packaging in a recipe | REVIEW |
+| [33](33-a-recipe-sold-by-the-part/README.md) | A recipe sold by the part | REVIEW |
 
 Epic numbers are never reused. Epic 25 is written on its own branch (UI). Invoice reading got its epic, 29, on 2026-12-04.
 
@@ -119,9 +124,10 @@ M5 runs in this order, written on 2026-12-18 for the Rust core and on the Prune 
 5. The screens: CPT-29.6, CPT-29.7, CPT-29.8, CPT-29.9.
 6. The tools of the local MCP server and the export of the data: CPT-29.10.
 7. The journey: CPT-29.16.
-8. The remarks of Bram of 2027-01-02 on an invoice under review: CPT-29.18 and CPT-29.19, then CPT-29.20 to CPT-29.27 in this order, and CPT-29.28 once CPT-29.26 is done.
 
 The tickets of M5 were read by an independent agent on 2026-12-18 and rewritten on its findings; the points that were a choice were decided by Bram the same day ([`../decisions.md`](../decisions.md), "The choices of the tickets of M5").
+
+REVIEW runs epic by epic, each one a stack merged together ([`../decisions.md`](../decisions.md), "The tickets of a review, in one milestone"): 30, then 31, then 32 and 33 in either order or side by side. Its place beside the other milestones is Bram's, series by series.
 
 M4 runs in this order, written on 2026-12-21 for the Rust core and on the Prune A mockups of M4 (`docs/design/prune-a/build/screens-m4.mjs`), after M5 (the order inside the epic is in its README):
 
