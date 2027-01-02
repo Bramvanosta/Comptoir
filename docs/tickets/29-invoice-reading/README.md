@@ -21,7 +21,7 @@ The order inside the epic:
 5. The screens: the invoices and their reading, CPT-29.6; an invoice read, CPT-29.7; the prices recorded on Articles, CPT-29.8; the spending on Fournisseurs, CPT-29.9.
 6. The tools of the assistant and the export of the data, CPT-29.10.
 7. The journey, CPT-29.16.
-8. The remarks of Bram of 2027-01-02 on an invoice under review: a price printed by the kilogram, CPT-29.18; the articles an invoice creates found by its other lines, CPT-29.19; then the offer of a line changed before and after "Relier", CPT-29.20; and a line decided put back to link, CPT-29.21, which waits for none of them and comes first. CPT-29.22, a defect of the card seen the same day, waits for none of them either.
+8. The remarks of Bram of 2027-01-02 on an invoice under review: a price printed by the kilogram, CPT-29.18; the articles an invoice creates found by its other lines, CPT-29.19; then the offer of a line changed before and after "Relier", CPT-29.20; and a line decided put back to link, CPT-29.21, which waits for none of them and comes first. CPT-29.22, a defect of the card seen the same day, waits for none of them either; CPT-29.23, "Laisser la ligne" always in sight, follows CPT-29.21.
 
 The titled list of 2026-12-04 was split by layer, as M2 and M3 were: CPT-29.1 to CPT-29.5 kept the core on in-memory adapters, and gave SQLite to CPT-29.12 and the commands to CPT-29.13, CPT-29.14, CPT-29.17 and CPT-29.15; CPT-29.6 to CPT-29.9 kept their screens; CPT-29.10 kept the tools and the export. CPT-29.11 is new for the example data, as CPT-15.5 was in M3, CPT-29.16 for the journey, and CPT-29.17, split from CPT-29.14 after an independent read of the tickets on 2026-12-18, for the recording on the commands. No ticket was canceled.
 
