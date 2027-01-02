@@ -32,7 +32,7 @@ The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisi
 | [01](01-repository-toolchain-ci/README.md) | Repository, toolchain and CI | M0 |
 | [02](02-server-database-deployment/README.md) | Server, database and deployment | M0; replaced by epics 18 and 19 on 2026-12-02, the deployment by the synchronisation |
 | [03](03-web-foundations/README.md) | Web foundations | M0 |
-| [04](04-identity-sign-in/README.md) | Identity and sign-in | M1; dropped on 2026-12-02 (no sign-in on the station): CPT-04.5 canceled, the merged code removed with the Node server (CPT-05.9) |
+| [04](04-identity-sign-in/README.md) | Identity and sign-in | M1; dropped on 2026-12-02 (no sign-in on the station): CPT-04.4 and CPT-04.5 canceled, the merged code removed with the Node server (CPT-05.9) |
 | [05](05-application-shell/README.md) | Application shell and example data | M1 |
 | [06](06-purchasing/README.md) | Purchasing | M1 |
 | [07](07-recipes/README.md) | Recipes | M1 |

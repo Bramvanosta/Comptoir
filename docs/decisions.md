@@ -3472,3 +3472,11 @@ Decided by Bram on 2027-01-02, on the remarks CPT-48 to CPT-53 of Retouche and t
 - **What goes with the old inspector.** "Relier à un article", the card of the proposal, "Ou le créer" with "Créer et relier" and its banner "Annuler" ("Créer et relier, undone"), and the mark of the reading on each field: a line is opened again instead of undone.
 
 Claude's calls of the same day, written in the tickets, Bram can reverse each: two lines of one product at two prices, one giving the price and both counted in the spending (CPT-29.22); two lines at one price asked nothing (CPT-29.22); the lines the person did not decide following the station until the recording (CPT-29.23); the sentences that never depend on the gender of a name, "C'est « Noix de pécan » ?" (CPT-29.24); "La facture", its fields and its file, in the inspector while no line is selected, which Bram has not seen drawn (CPT-29.25); when what is typed in a panel is kept (CPT-29.26).
+
+### The tickets delivered, marked done
+
+Decided by Bram on 2027-01-02. Paddock reads a ticket as merged when the subject of a commit of `main` starts with its id, which the tickets merged before the repository started from one commit, and those of epic 25, merged as one, do not have: they carry `status: done`.
+
+- **Marked on proof.** 123 tickets whose every criterion was found in the code and the tests of `main`.
+- **Marked on Bram's word.** 31 tickets with a criterion the repository does not prove: those whose subject was removed on purpose (CPT-02.1 to CPT-02.3, CPT-04.1 to CPT-04.3, CPT-04.6, CPT-17.1); those with a criterion withdrawn since (CPT-01.3, CPT-05.1, CPT-07.6, CPT-07.7, CPT-09.1, CPT-18.1); those checked in the journeys shell and not in the window (CPT-06.18, CPT-06.19, CPT-07.24 to CPT-07.26, CPT-09.6); and those whose check by hand has no recorded output (CPT-18.3, CPT-18.10, CPT-20.2, CPT-21.1, CPT-21.2, CPT-23.18, CPT-25.6, CPT-25.14, CPT-25.26 to CPT-25.28), which Bram says are done.
+- **Canceled.** CPT-04.4, the recovery of a password by e-mail: its live sending was never done, and the station has no sign-in.
