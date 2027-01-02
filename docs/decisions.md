@@ -3459,3 +3459,10 @@ Claude's calls of 2026-12-25, made while building CPT-26.13 where choices 2, 33 
 6. **The pages are said in words** under the preview, "A4, une page", "A4, deux pages".
 7. **The file's name** is "<recette>, fiche technique.pdf", a "/", ":" or "\\" of the name written "-".
 8. **The foot is dated as the poster's**, "fiche à jour du 30 nov. 2026", from the day the recipe's allergens are up to date, its components and its bases at any depth (CPT-26.5); a recipe with no component, whose allergens have no day, says "fiche technique" in its place.
+
+### The offer of a line, changed in its card
+
+Decided by Bram on 2027-01-02, on the remark CPT-50 of Retouche and the ticket CPT-29.20 as written: "Oui, sans maquette".
+
+- **"Modifier" in the card.** The name of a new variant, the format and the details of the offer a line of an invoice gives are changed in the card of "Relier à un article" itself, before and after "Relier", as CPT-29.20 says.
+- **No mockup of its own.** The ticket is built from the card of `Lecture-offre-en-plus` and the fields of `Lecture-formulaire`, both validated before; its gap goes in `tickets/29-invoice-reading/gaps.md`.
