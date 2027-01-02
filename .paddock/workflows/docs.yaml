@@ -1,0 +1,31 @@
+# The docs workflow Paddock ships to projects (PDK-18.5): a ticket of documentation from its
+# workspace to its merge, with no agent block. The block `ticket-file` (PDK-18.8) makes the
+# ticket's file, when the task carries it from its own branch, the first commit of the branch. A
+# person writes and commits the text in the task's workspace; until a commit is there, the pull
+# request fails with "nothing to publish" and, the stage having no loop-back, a person decides
+# whether to try again. A failed CI, a refused validation or a merge that fails loops back to the
+# pull request, three runs in a row, so the person's next commit reaches it. It goes without the
+# independent review, which says why.
+schema_version: 1
+exceptions:
+  - without: independent-review
+    reason: No agent writes in it, and the person who validates it reads the text whole
+stages:
+  - id: workspace
+    blocks: [workspace, ticket-file]
+  - id: ticket-check
+    blocks: [ticket-check]
+  - id: pull-request
+    blocks: [pull-request]
+  - id: ci
+    blocks: [ci]
+    on_fail: { back_to: pull-request, max: 3, then: human }
+  - id: validation
+    blocks: [gate: human-validation]
+    on_fail: { back_to: pull-request, max: 3, then: human }
+  - id: merge-gate
+    blocks: [gate: human-merge]
+    on_fail: { back_to: pull-request, max: 3, then: human }
+  - id: merge
+    blocks: [merge]
+    on_fail: { back_to: pull-request, max: 3, then: human }

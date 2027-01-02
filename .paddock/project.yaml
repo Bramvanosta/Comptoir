@@ -1,0 +1,85 @@
+schema_version: 1
+name: Comptoir
+task_source: { kind: ticket-folder, folder: docs/tickets, prefix: CPT }
+disclosure: metrics-titles-questions
+default_branch: main
+path_sets:
+  interface: ["apps/web/**", "packages/ui/**", "packages/icons/**", "packages/browser-testing/**"]
+  core: ["src-tauri/**", "apps/web/src/api/**"]
+  migrations: ["src-tauri/crates/sqlite/migrations/**"]
+  sensitive:
+    - ".github/**"
+    - "scripts/**"
+    - "src-tauri/crates/sqlite/migrations/**"
+    - "src-tauri/capabilities/**"
+    - "src-tauri/permissions/**"
+    - "src-tauri/tauri*.conf.json"
+protected_paths:
+  - ".paddock/**"
+  - ".github/workflows/**"
+  - "scripts/**"
+  - "packages/tooling/**"
+  - "packages/browser-testing/**"
+  - "biome.json"
+  - "vitest.config.ts"
+  - "tsconfig.json"
+  - "apps/web/playwright.config.ts"
+  - "apps/web/playwright.component.config.ts"
+  - "rust-toolchain.toml"
+  - ".node-version"
+  - "mise.toml"
+  - "src-tauri/.config/nextest.toml"
+permissions:
+  allow:
+    - read
+    - edit
+    - paddock-tools
+    - { command: "pnpm check" }
+    - { command: "pnpm check:*" }
+    - { command: "pnpm exec vitest *" }
+    - { command: "pnpm e2e:browser" }
+    - { command: "pnpm install --frozen-lockfile" }
+    - { command: "rustup toolchain install --no-self-update" }
+    - { network: registry.npmjs.org }
+    - { network: static.rust-lang.org }
+    - { network: index.crates.io }
+    - { network: static.crates.io }
+    - { network: cdn.playwright.dev }
+    - { network: playwright.download.prss.microsoft.com }
+  sandbox: true
+workspace:
+  mode: worktree
+  setup:
+    - { run: pnpm install --frozen-lockfile, timeout: 900 }
+    - { run: rustup toolchain install --no-self-update, timeout: 900 }
+    - { run: pnpm e2e:browser, timeout: 900 }
+  tools:
+    rustup: { check: rustup --version }
+checks:
+  fix: pnpm exec biome format --write . && (cd src-tauri && cargo fmt)
+  format: { run: pnpm check:format, on: step }
+  lint: { run: pnpm check:lint, on: step }
+  types: { run: pnpm check:types, timeout: 900, on: step }
+  test:
+    run: pnpm check:test
+    on: ci
+    timeout: 1800
+    files_run: pnpm exec vitest run
+    related_run: pnpm exec vitest related --run
+  architecture: { run: pnpm check:architecture }
+  tokens: { run: pnpm check:tokens }
+  icons: { run: pnpm check:icons }
+  stylesheets: { run: pnpm check:stylesheets }
+  scripts: { run: pnpm check:scripts, timeout: 900 }
+  release: { run: pnpm check:release }
+  bundle: { run: pnpm check:bundle, timeout: 900 }
+  rust: { run: pnpm check:rust, on: ci, heavy: true, timeout: 3600 }
+  migrations: { run: pnpm check:migrations origin/main, when: "changed(set:migrations)" }
+  e2e: { run: pnpm check:e2e, on: ci, heavy: true, timeout: 3600 }
+  component: { run: pnpm check:component, on: ci, heavy: true, timeout: 3600 }
+  desktop: { run: pnpm check:desktop, on: ci, heavy: true, timeout: 3600 }
+servers:
+  gallery: { port: COMPTOIR_GALLERY_PORT, url: COMPTOIR_GALLERY_URL, command: pnpm gallery --port "$COMPTOIR_GALLERY_PORT" --strictPort --host "$PADDOCK_SERVER_HOST" }
+forge: { ci: on_push, pipelines: [ci.yml], merge_method: squash }
+review: { design: ["packages/ui/references/**", "packages/ui/src/tokens.css", "mockups/**"] }
+merge_brief: { must_always_see: [dependencies, data migrations, permissions of the commands] }
