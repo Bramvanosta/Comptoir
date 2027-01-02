@@ -656,6 +656,9 @@ test.describe("the journey of a price to the forecast and its exports, its venue
     await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(BUTTER);
     const prices = page.getByRole("region", { name: "Prix de l'offre retenue" });
     await expect(prices.locator(".article-prices-since").first()).toBeVisible();
+    // What the last change of the price did is read apart and shows above the offers: coming with
+    // the menu open, it would push it out of the window, where Playwright cannot scroll to it.
+    await expect(page.getByRole("region", { name: /^Ce que la hausse a changé/u })).toBeVisible();
     await page
       .getByRole("button", { name: "Autres actions, l'offre Laiterie exemple, plaque de 1 kg" })
       .click();
